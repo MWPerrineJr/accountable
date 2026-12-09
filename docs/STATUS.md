@@ -1,6 +1,6 @@
 # Status
 
-The MVP is built from `docs/plan.md`, all nine phases. `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline were compared with mockup D in Playwright screenshots at 1504 px and brought into line: square follow-up checkboxes, tighter follow-up and timeline rows, follow-ups and recent activity ending level, round axis steps on the three bar and line charts, and narrower Deals won bars. The board shows every card rather than the mockup's "10 more", so a card can be dropped at any place. The by-hand check under the plan's Proof section is still to do.
+The MVP is built from `docs/plan.md`, all nine phases, and committed on the `mvp` branch (`b75f058`, not pushed). `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline match mockup D side by side at 1504 px. The by-hand check under the plan's Proof section is still to do.
 
 ## Install
 
@@ -28,6 +28,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **Backend** (`backend/`): FastAPI, SQLAlchemy Core and SQLite, with Alembic migrations run at start-up. Organizations, contacts, deals and activities with create, read, update and list; the deal rules (TCV, default probabilities by stage, close date set to today on Won or Lost, places on the board); the timeline with stage-change entries; deletes that take what goes with them, Undo, Recently deleted with restore and a 30-day purge; the dashboard and the sales funnel.
 - **Frontend** (`frontend/`): React, Vite, Tailwind and shadcn/ui in the brand. Dashboard (tiles, revenue and deals-won charts, funnel with its period controls, open pipeline by stage, follow-ups, recent activity), pipeline board with drag and drop, the three tables, the three record pages with timelines, and Recently deleted.
 - **Tests**: `tests/` (pytest), `frontend/src/**/*.test.ts(x)` (Vitest), `e2e/` (Playwright on the year-size data). Every end-to-end test fails on a console error or a request leaving localhost.
+- **Checked against mockup D**: Playwright screenshots of the dashboard and pipeline at 1504 px, compared with `docs/mockups/mockup-d.png`. The fixes: square follow-up checkboxes, tighter follow-up and timeline rows, follow-ups and recent activity ending level, round axis steps on the charts (`frontend/src/lib/ticks.ts`) and narrower Deals won bars. The pipeline already matched.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
 ## Where the build differs from the plan
@@ -38,7 +39,11 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - The Deals table takes a stage filter (`/deals?stage=won`), so the board's "View all in Deals" link has somewhere to go.
 - Recently deleted shows a refused restore's reason ("Restore Northwind Ltd first") up front, in place of its Restore button.
 - At 1024 px the Deals table scrolls sideways inside its own panel; the page itself doesn't.
+- The pipeline shows every card in a column, not the mockup's "10 more", so a card can be dropped at any place.
+- When this month's revenue is low, the chart puts "In progress" beside its point rather than under it, clear of the month names.
 
 ## Next
 
+- Push the `mvp` branch and open a pull request, when you're ready.
 - The by-hand check: use the app end to end in Chrome as a salesperson would, with the console open, including stopping and restarting `npm run dev` and running `npm run seed`.
+- `uv run ruff check` fails on `course/check_supabase.py` (23 lines over 100 characters). It's course material, so it was left alone; the project's own `backend/` and `tests/` pass.
