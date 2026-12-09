@@ -1,0 +1,174 @@
+"""Activities: log, edit and mark done, timelines, and stage-change entries."""
+
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import Select, func, or_, select, update
+from sqlalchemy.engine import Connection
+
+from backend import db, stages
+from backend.schemas import ActivityCreate, ActivityRow, ActivityUpdate, FieldErrors
+from backend.tables import activities, contacts, deals, organizations
+
+router = APIRouter()
+
+
+def local_now() -> datetime:
+    """The current local time to the second. Activity times are local, as the user sees them."""
+    return datetime.now().replace(microsecond=0)
+
+
+def as_local(moment: datetime) -> datetime:
+    """A time without time zone info, in local time, as activity times are stored."""
+    if moment.tzinfo is None:
+        return moment
+    return moment.astimezone().replace(tzinfo=None)
+
+
+def select_activity_rows() -> Select:
+    """Live activities with the names of their contact, deal and organization."""
+    live_activities = db.live(activities)
+    live_contacts, live_deals, live_orgs = db.live(contacts), db.live(deals), db.live(organizations)
+    return (
+        select(
+            live_activities.c.id,
+            live_activities.c.type,
+            live_activities.c.description,
+            live_activities.c.occurred_at,
+            live_activities.c.follow_up_date,
+            live_activities.c.done,
+            live_activities.c.contact_id,
+            live_contacts.c.name.label("contact_name"),
+            live_activities.c.deal_id,
+            live_deals.c.name.label("deal_name"),
+            live_orgs.c.name.label("organization_name"),
+            live_activities.c.from_stage,
+            live_activities.c.to_stage,
+        )
+        .select_from(live_activities)
+        .outerjoin(live_contacts, live_contacts.c.id == live_activities.c.contact_id)
+        .outerjoin(live_deals, live_deals.c.id == live_activities.c.deal_id)
+        .outerjoin(
+            live_orgs,
+            live_orgs.c.id
+            == func.coalesce(live_deals.c.organization_id, live_contacts.c.organization_id),
+        )
+    )
+
+
+def newest_first(query: Select) -> Select:
+    """Order activity rows newest first."""
+    columns = query.selected_columns
+    return query.order_by(columns.occurred_at.desc(), columns.id.desc())
+
+
+def timeline(
+    conn: Connection, contact_id: int | None = None, deal_ids: list[int] | None = None
+) -> list[dict]:
+    """A contact's or deals' activities, newest first.
+
+    A contact's timeline also has the activities on deals where they're the main contact.
+    """
+    query = select_activity_rows()
+    columns = query.selected_columns
+    if contact_id is not None:
+        live_deals = db.live(deals)
+        their_deals = select(live_deals.c.id).where(live_deals.c.contact_id == contact_id)
+        query = query.where(
+            or_(
+                columns.contact_id == contact_id, columns.deal_id.in_(their_deals.scalar_subquery())
+            )
+        )
+    else:
+        query = query.where(columns.deal_id.in_(deal_ids or []))
+    return [dict(row._mapping) for row in conn.execute(newest_first(query))]
+
+
+def get_activity(conn: Connection, activity_id: int) -> dict:
+    """One live activity's row, or 404."""
+    query = select_activity_rows()
+    row = conn.execute(query.where(query.selected_columns.id == activity_id)).first()
+    if row is None:
+        raise HTTPException(404, "Activity not found")
+    return dict(row._mapping)
+
+
+def add_stage_change(conn: Connection, deal_id: int, from_stage: str, to_stage: str) -> None:
+    """Add the entry a stage change leaves on its deal's timeline."""
+    now = db.utc_now()
+    conn.execute(
+        activities.insert().values(
+            deal_id=deal_id,
+            type="stage_change",
+            description=f"Moved from {stages.LABELS[from_stage]} to {stages.LABELS[to_stage]}",
+            occurred_at=local_now(),
+            done=False,
+            from_stage=from_stage,
+            to_stage=to_stage,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+
+def _check_record(conn: Connection, table: Any, record_id: int, field: str) -> None:
+    live_table = db.live(table)
+    if conn.execute(select(live_table.c.id).where(live_table.c.id == record_id)).first() is None:
+        raise FieldErrors({field: "That record doesn't exist."})
+
+
+def create_activity(conn: Connection, data: ActivityCreate) -> int:
+    """Log an activity on a contact or a deal and return its id."""
+    if data.contact_id is not None:
+        _check_record(conn, contacts, data.contact_id, "contact_id")
+    else:
+        _check_record(conn, deals, data.deal_id, "deal_id")
+    now = db.utc_now()
+    values = data.model_dump()
+    values["occurred_at"] = as_local(data.occurred_at) if data.occurred_at else local_now()
+    return conn.execute(
+        activities.insert().values(**values, created_at=now, updated_at=now)
+    ).inserted_primary_key[0]
+
+
+def check_not_stage_change(conn: Connection, activity_id: int) -> None:
+    """Stage-change entries are a record of what happened, so they can't be changed by hand."""
+    row = conn.execute(
+        select(activities.c.type).where(
+            activities.c.id == activity_id, activities.c.deleted_at.is_(None)
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(404, "Activity not found")
+    if row.type == "stage_change":
+        raise HTTPException(409, "Stage changes can't be edited or deleted.")
+
+
+def update_activity(conn: Connection, activity_id: int, data: ActivityUpdate) -> None:
+    """Edit an activity or mark its follow-up done."""
+    check_not_stage_change(conn, activity_id)
+    changes = data.model_dump(exclude_unset=True)
+    for field in ("type", "description", "occurred_at", "done"):
+        if field in changes and changes[field] is None:
+            raise FieldErrors({field: "Required."})
+    if "occurred_at" in changes:
+        changes["occurred_at"] = as_local(changes["occurred_at"])
+    conn.execute(
+        update(activities)
+        .where(activities.c.id == activity_id)
+        .values(**changes, updated_at=db.utc_now())
+    )
+
+
+@router.post("/activities", response_model=ActivityRow, status_code=201)
+def create_route(data: ActivityCreate, conn: Connection = Depends(db.connection)) -> dict:
+    return get_activity(conn, create_activity(conn, data))
+
+
+@router.patch("/activities/{activity_id}", response_model=ActivityRow)
+def update_route(
+    activity_id: int, data: ActivityUpdate, conn: Connection = Depends(db.connection)
+) -> dict:
+    update_activity(conn, activity_id, data)
+    return get_activity(conn, activity_id)

@@ -1,10 +1,44 @@
 # Status
 
-The project has not yet started building.
+The MVP is built from `docs/plan.md`, all nine phases. `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline were compared with mockup D in Playwright screenshots at 1504 px and brought into line: square follow-up checkboxes, tighter follow-up and timeline rows, follow-ups and recent activity ending level, round axis steps on the three bar and line charts, and narrower Deals won bars. The board shows every card rather than the mockup's "10 more", so a card can be dropped at any place. The by-hand check under the plan's Proof section is still to do.
 
-## Plan
+## Install
 
-- `docs/intent.md` updated from the interview with the student, on the `mvp` branch: a B2B SaaS salesperson as the user, a realistic sales funnel as the centre of the dashboard, deleting with Undo and a 30-day Recently deleted page, required organization and main contact, ACV and contract term with TCV, default stage probabilities, and a 200 ms speed target.
-- `docs/spec.md` written: requirements (R1–R24) and design for the MVP, following the brand skill. Eight concerns at the top, each with a proposed answer; all eight were accepted. 
-- Three mockups of the dashboard and pipeline in `docs/mockups/` (A Clean grid, B Midnight headline, C Calm editorial), each with a Playwright screenshot beside it. Mockup D combines the parts the student liked from all three, and it's the chosen design. `docs/spec.md` records the choice, the reasons and D's details.
-- `docs/plan.md` written, then simplified after a review for over-engineering: one backend file per feature (13 files plus Alembic), about 40 frontend files, validation in the backend only (no Zod), and one test app on a year's worth of data. Nine phases (each ending with `npm test` passing), 14 risks with an answer to each, four small choices the spec left open, and the proof: 9 backend test files, 5 frontend test files and 11 end-to-end specs mapped to the success criteria. `docs/spec.md` updated to match. Next: build from the plan in a fresh session.
+Once per machine: [Node.js](https://nodejs.org) 20 or later and [uv](https://docs.astral.sh/uv/). The end-to-end tests also use Google Chrome.
+
+Then, in this folder:
+
+```bash
+npm install
+uv sync
+```
+
+## Run
+
+```bash
+npm run dev     # backend on :8000, app on http://localhost:5173
+npm run seed    # empty the database and fill it with sample data (asks first)
+npm test        # pytest, then Vitest, then Playwright; all three run, and it fails if any test fails
+```
+
+The first `npm run dev` creates `data/accountable.db` and fills it with sample data: 60 organizations, 200 contacts, 150 deals and about 600 activities, dated around today. `npm run seed -- --size year` gives a year's worth instead (300 organizations, 1,000 contacts, 400 deals, 3,000 activities). The end-to-end tests use their own database, `data/test.db`, on ports 8100 and 5174, so they can run while `npm run dev` is open.
+
+## What's done
+
+- **Backend** (`backend/`): FastAPI, SQLAlchemy Core and SQLite, with Alembic migrations run at start-up. Organizations, contacts, deals and activities with create, read, update and list; the deal rules (TCV, default probabilities by stage, close date set to today on Won or Lost, places on the board); the timeline with stage-change entries; deletes that take what goes with them, Undo, Recently deleted with restore and a 30-day purge; the dashboard and the sales funnel.
+- **Frontend** (`frontend/`): React, Vite, Tailwind and shadcn/ui in the brand. Dashboard (tiles, revenue and deals-won charts, funnel with its period controls, open pipeline by stage, follow-ups, recent activity), pipeline board with drag and drop, the three tables, the three record pages with timelines, and Recently deleted.
+- **Tests**: `tests/` (pytest), `frontend/src/**/*.test.ts(x)` (Vitest), `e2e/` (Playwright on the year-size data). Every end-to-end test fails on a console error or a request leaving localhost.
+- **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
+
+## Where the build differs from the plan
+
+- The frontend lint is oxlint, which came with the Vite template, not ESLint. It reports seven advisory warnings: six fast-refresh hints about files that export a helper beside their components, and one about React Hook Form's `watch()`.
+- Files the plan didn't list: `frontend/src/forms/FormDialog.tsx` (the shared dialog, fields and save handling), `components/Segmented.tsx`, `components/DealList.tsx`, `lib/format.ts` and `lib/utils.ts`.
+- `httpx2` instead of `httpx` for FastAPI's test client, as Starlette has deprecated httpx for it.
+- The Deals table takes a stage filter (`/deals?stage=won`), so the board's "View all in Deals" link has somewhere to go.
+- Recently deleted shows a refused restore's reason ("Restore Northwind Ltd first") up front, in place of its Restore button.
+- At 1024 px the Deals table scrolls sideways inside its own panel; the page itself doesn't.
+
+## Next
+
+- The by-hand check: use the app end to end in Chrome as a salesperson would, with the console open, including stopping and restarting `npm run dev` and running `npm run seed`.

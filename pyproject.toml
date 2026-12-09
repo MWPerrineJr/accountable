@@ -1,0 +1,39 @@
+[project]
+name = "accountable"
+version = "0.1.0"
+description = "Accountable, a sales CRM for one B2B SaaS salesperson"
+requires-python = "==3.12.*"
+dependencies = [
+    "alembic>=1.20.1",
+    "faker>=40.69.0",
+    "fastapi>=0.166.0",
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["frontend", "e2e", "node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency and parameter markers are meant to be called in defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

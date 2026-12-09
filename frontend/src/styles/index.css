@@ -1,0 +1,102 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource/instrument-sans/400.css';
+@import '@fontsource/instrument-sans/500.css';
+@import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/instrument-sans/700.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+/* Brand tokens from the spec's Colors table. */
+@theme {
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-page: #f0f4f5;
+  --color-panel: #ffffff;
+  --color-ink: #073b4c;
+  --color-muted-text: #4e6973;
+  --color-sea-green: #06d6a0;
+  --color-marigold: #ffc145;
+  --color-coral: #f78c6b;
+  --color-cerulean: #118ab2;
+  --color-raspberry: #ef476f;
+  --color-info-text: #0b7fa5;
+  --color-alert-text: #c9204a;
+  --color-green-text: #047a5c;
+  --color-sea-mist: #cdd8db;
+  --color-lines: #e2e9eb;
+  --color-alert-tint: #fdeef2;
+
+  --radius-panel: 14px;
+  --radius-card: 12px;
+  --shadow-soft: 0 1px 3px rgba(7, 59, 76, 0.06);
+  --shadow-lift: 0 16px 32px rgba(7, 59, 76, 0.2);
+}
+
+/* shadcn/ui reads these names; they point at the brand tokens. */
+:root {
+  --radius: 0.625rem;
+  --background: #f0f4f5;
+  --foreground: #073b4c;
+  --card: #ffffff;
+  --card-foreground: #073b4c;
+  --popover: #ffffff;
+  --popover-foreground: #073b4c;
+  --primary: #06d6a0;
+  --primary-foreground: #073b4c;
+  --secondary: #f0f4f5;
+  --secondary-foreground: #073b4c;
+  --muted: #f0f4f5;
+  --muted-foreground: #4e6973;
+  --accent: #f0f4f5;
+  --accent-foreground: #073b4c;
+  --destructive: #c9204a;
+  --border: #e2e9eb;
+  --input: #cdd8db;
+  --ring: #118ab2;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-page text-ink font-sans text-sm antialiased;
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
