@@ -223,9 +223,9 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 ### Frontend structure
 
 - **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`.
-- **Top bar:**
+- **Top bar**, on the page background with no rule under it:
   - The Accountable wordmark on the left.
-  - The links Dashboard, Pipeline, Deals, Contacts and Organizations.
+  - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a white rounded pill. The current page's link is filled Midnight with white text.
   - A "Recently deleted" icon link on the right.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
@@ -234,6 +234,20 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 ### Visual design
 
 The brand skill comes first. Light mode only.
+
+#### Chosen mockup
+
+The design follows **mockup D** (`docs/mockups/mockup-d.html` and `.png`). It combines the strongest parts of the three earlier directions:
+
+| Part | Taken from |
+| --- | --- |
+| Six figure tiles, the revenue won chart and the sales funnel | A, Clean grid |
+| The deals won chart and the open pipeline by stage chart | B, Midnight headline |
+| The top bar, follow-ups, recent activity and the pipeline board | C, Calm editorial |
+
+**Why:** each of the first three mockups had parts that worked well, and D brings those parts together. Each one is clean and practical and can be read at a glance. Together they guide the eye in a natural order: from the headline figures, to how revenue is trending, to where deals stand, to what needs doing today. The pipeline keeps the same calm, uncluttered style, so moving between the two screens feels consistent.
+
+Where this section and mockup D differ in a detail, this section wins. One adjustment to the mockup: the open pipeline by stage chart is shortened, so its panel ends level with the sales funnel beside it.
 
 #### Type
 
@@ -245,7 +259,7 @@ The brand skill comes first. Light mode only.
 | Labels, table headings | Instrument Sans | 12 px, medium, Muted text |
 | Money, counts, percentages, dates in tables | JetBrains Mono | Same size as the text around it, tabular figures |
 | Big figures in tiles | JetBrains Mono | 28 px, medium |
-| The date line under the dashboard title, and the line in empty states | Instrument Serif | 18 px, italic |
+| The line under each page title (today's date, or "39 open deals"), and the line in empty states | Instrument Serif | 20 px, italic |
 
 #### Colors
 
@@ -268,22 +282,22 @@ The brand skill comes first. Light mode only.
 
 #### Surfaces and shape
 
-- Panels and cards are white, with 12 px rounded corners and no outline.
-- A very soft shadow lifts the cards on the pipeline board and the dialogs, and nothing else.
-- Spacing comes from a 4 px scale: 24 px between panels and 16 px inside them.
+- Panels are white, with 14 px rounded corners and no outline. Cards are white with 12 px corners.
+- A very soft shadow lifts the cards on the pipeline board, the menu pill and the dialogs, and nothing else.
+- Spacing comes from a 4 px scale: 24 px between panels and 24 px inside them, 16 px between tiles.
 - No border along one edge of a panel, no rule across the top of the page, and no gradient fills. The only exception is one faint fill under the revenue line.
 
 #### Stage colors
 
 New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won Midnight, Lost Sea Mist.
 
-They're used for the stage badges, the dot at the top of each pipeline column, the funnel bars and the pipeline chart. Badges are pills that use the stage color as their fill, with the text color the brand gives that color.
+They're used for the stage badges, the header of each pipeline column, the initials on each card, the funnel bars and the open pipeline chart. Badges are pills that use the stage color as their fill, with the text color the brand gives that color.
 
 #### Late and overdue
 
 Late and overdue use Raspberry:
-- A late deal's card and table row get a small "Late" badge, and the close date shows in Alert text.
-- Overdue follow-ups sit under an "Overdue" heading in Alert text, with a Raspberry count.
+- A late deal's card and table row get a small Raspberry "Late" badge, and the close date shows in Alert text on a pale Raspberry tint (`#FDEEF2`).
+- Overdue follow-ups sit under an "Overdue · 6" heading in Alert text. Each one is a row on the pale Raspberry tint, with "7 days late" in Alert text.
 
 #### Tone
 
@@ -297,21 +311,24 @@ Late and overdue use Raspberry:
 **Dashboard**
 - **Header:** the title "Dashboard", with today's date under it in Instrument Serif.
 - **Row 1:** six tiles (R14), each with a big figure and a short label. The overdue follow-ups tile turns its figure red when it's above zero.
-- **Row 2:** "Revenue won" (line chart, 2/3 width) and "Deals won" (bar chart, 1/3 width).
-  - The current month's point is hollow and its line segment dashed, with an "In progress" label.
-  - The current month's bar is drawn with a lighter fill.
-  - Hovering shows the month's figures.
+- **Row 2:** "Revenue won" (2/3 width) and "Deals won" (1/3 width).
+  - **Revenue won** is a Midnight line with a faint Sea Green fill under it. The current month's point is hollow and its segment dashed, with an "In progress" label under it. Hovering over a month shows its name and full amount in a small Midnight label above the point.
+  - **Deals won** is a Midnight bar for each month, with its count above it. The current month's bar is hatched with a dashed outline, to show it's still in progress.
 - **Row 3:** "Sales funnel" (2/3 width) and "Open pipeline by stage" (1/3 width).
-  - **The funnel** is a stack of horizontal bars, centred, each one's width set by its count and colored by its stage. Each row has the stage name, count and ACV on the left and the share that went on between rows, such as "62% to Qualified". The period controls sit at the top of the panel: a choice of Month, Quarter, Half-year and Year, Previous and Next, and the Rolling switch. The lost-deals line sits under the bars.
-  - **Open pipeline by stage** shows, for each open stage, a full bar of its ACV with a darker bar of its expected revenue inside it.
-- **Row 4:** "Follow-ups" (1/2 width), with the Overdue group above Upcoming, and "Recent activity" (1/2 width), a list with an icon for each type, the text, the related record as a link and the time.
+  - **The funnel** is a stack of horizontal bars, centred, each one's width set by its count and colored by its stage, with the count inside it. Each row has the stage name and count on the left and the ACV on the right. Between rows, a line gives the share that went on, such as "65% went on to Qualified". The period controls sit at the top right of the panel: Month, Quarter, Half-year and Year as a segmented control, Previous and Next arrows, and the Rolling switch. Under the bars, the lost-deals line is on the left and "7 of 48 won so far" on the right.
+  - **Open pipeline by stage** is a pair of vertical bars for each open stage, in its stage color: a pale bar for its ACV and a solid bar for its expected revenue, each with its amount above it. A legend says which is which.
+- **Row 4:** "Follow-ups" (1/2 width) and "Recent activity" (1/2 width).
+  - **Follow-ups:** the Overdue group comes first, then Upcoming. Each follow-up is a rounded row with a checkbox, the task, its contact or deal as a link, and how late it is or when it's due. Overdue rows are on the pale Raspberry tint and Upcoming rows on the page grey.
+  - **Recent activity** is a timeline: a thin vertical line with a dot for each entry, colored by type (stage change Midnight, call Marigold, email Cerulean, note Sea Mist). Each entry has its type, its text, the related record as a link, and the time on the right.
 
 **Pipeline**
-- **Header:** the title "Pipeline", with "Open pipeline $X · Expected revenue $Y" on the right.
+- **Header:** the title "Pipeline" with the number of open deals under it, and the open pipeline and expected revenue in large figures on the right.
 - **Columns:** six columns side by side, scrolling sideways below 1440 px.
-  - Each column's header has the stage dot, name, count, total ACV and expected revenue, and an Add button.
-  - The cards stack under it.
-  - While a card is dragged, its new place shows as a gap, and the column under the pointer gets a faint tint.
+  - Each column's header is a rounded bar filled with the stage color, with the stage name on the left and the count on the right.
+  - Under the header: the column's value and expected revenue (for Won and Lost, "Last 90 days" and their value), then an "+ Add deal" button.
+  - The cards stack under that. Won and Lost end with a "View all in Deals" link.
+- **Cards:** the organization's initials in a small rounded square tinted with the stage color, the deal name and organization, the ACV in large figures, and small chips for the probability and close date. A late deal has a Raspberry "Late" chip and its close date in Alert text.
+- **Dragging:** the card lifts with a slight tilt and a deeper shadow, and a Cerulean line shows where it will land.
 
 **Tables (Organizations, Contacts, Deals)**
 - **Header:** the page title, then a search box, any filter, and the Add button on the right.
