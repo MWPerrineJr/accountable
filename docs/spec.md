@@ -111,7 +111,7 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 ### Deleting and restoring
 
 **R16.** Delete always asks first. The confirm dialog names the record and lists what goes with it, with counts and the first few names, such as "Also deletes 4 contacts, 2 deals and 31 activities".
-- An organization takes its contacts, its deals and all their activities.
+- An organization takes its contacts, its deals and all their activities. It never touches another organization's deals. If one of its contacts is still the main contact on a deal at another organization (a contact who moved, Concern 2), the delete is blocked with a message such as "Jane Doe is the main contact on 1 deal at Contoso. Give it a new main contact first." The student chose this on 9 December 2026.
 - A contact takes their activities, plus the deals where they're the main contact and those deals' activities (Concern 1).
 - A deal takes its activities.
 - An activity goes alone.
@@ -211,7 +211,7 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 | `GET/POST /deals`, `GET/PATCH/DELETE /deals/{id}` | Same pattern; read includes TCV and timeline |
 | `POST /deals/{id}/move` | Body `{stage, index}`; changes stage and/or place, renumbers the column, applies R3's stage rules and adds a stage-change entry, all in one transaction |
 | `POST /activities`, `PATCH/DELETE /activities/{id}` | Log, edit, mark done, delete |
-| `GET /deletions/preview/{type}/{id}` | What a delete would take, for the confirm dialog |
+| `GET /deletions/preview/{type}/{id}` | What a delete would take, for the confirm dialog, or why it's blocked |
 | `GET /deletions`, `POST /deletions/{id}/restore` | Recently deleted and restore (also used by Undo) |
 | `GET /dashboard` | Tiles, 12 months of wins, open pipeline by stage, follow-ups, recent activity |
 | `GET /funnel?from=&to=` | Funnel rows for deals created in the range |
