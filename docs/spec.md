@@ -178,7 +178,7 @@ Popular, well-supported libraries do the heavy lifting:
 | Drag and drop | dnd-kit (`@dnd-kit/core`, `@dnd-kit/sortable`) |
 | Components (dialogs, menus, combobox, switch) | shadcn/ui on Radix, styled with Tailwind CSS |
 | Toasts with Undo | Sonner |
-| Forms and validation | React Hook Form with Zod |
+| Forms | React Hook Form, with validation in the backend only, so each rule lives in one place |
 | Dates | date-fns |
 | Icons | lucide-react |
 | Fonts, bundled for offline use | `@fontsource/instrument-sans`, `@fontsource/instrument-serif`, `@fontsource/jetbrains-mono` |
@@ -218,7 +218,7 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 
 - **Lists:** the list endpoints return every record in one response. With 1,000 contacts that's about 200 KB, and it makes search and sort instant in the browser.
 - **Errors:** validation errors return 422 with a message for each field, which the form shows under that field.
-- **Business rules:** R3's stage rules, the furthest stage, deletes and restores all live in the backend's services, never in the frontend.
+- **Business rules:** R3's stage rules, the furthest stage, deletes and restores all live in the backend, in plain functions in each feature's module, never in the frontend.
 
 ### Frontend structure
 
@@ -351,12 +351,12 @@ Late and overdue use Raspberry:
 
 | Layer | Tool | Covers |
 | --- | --- | --- |
-| Backend unit | pytest, on a temporary database | Stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
+| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
 | Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | One test or more for each success criterion in `docs/intent.md`: add, search, sort, edit and delete in each table; refresh and restart keep changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; no errors in the console |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | One test or more for each success criterion in `docs/intent.md`: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
-The Playwright config starts its own backend and frontend on their own ports, with a test database, so `npm test` needs nothing else running and never touches your data.
+The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
 
 ### Proof it's done
 
