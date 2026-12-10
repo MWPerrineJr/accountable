@@ -57,7 +57,7 @@ Work in this order, with two stops:
    - Add the new tokens to `@theme`, with their light values.
    - Point the shadcn names at the brand tokens.
    - Add the `.dark` block with every dark value, and `color-scheme: dark`, so scrollbars and form controls turn dark too.
-   - Add `@custom-variant dark (&:where(.dark, .dark *));`. The shadcn/ui files (`button`, `checkbox`, `dropdown-menu`, `input`, `select`, `switch`, `textarea`) use 19 `dark:` classes, and Tailwind v4 applies those when the device is set to dark, not when the page has the `dark` class. Without this line they'd ignore the toggle, and a device set to dark would darken form controls in light mode, as it already does today. With it, they follow the toggle and need no other change.
+   - **Done, as a review fix:** add `@custom-variant dark (&:where(.dark, .dark *));`. The shadcn/ui files (`button`, `checkbox`, `dropdown-menu`, `input`, `select`, `switch`, `textarea`) use 19 `dark:` classes, and Tailwind v4 applies those when the device is set to dark, not when the page has the `dark` class. Without this line they'd ignore the toggle, and a device set to dark would darken form controls in light mode, as it already does today. With it, they follow the toggle and need no other change.
 2. **Stages: `frontend/src/lib/stages.ts`.** The `color`, `ink` and `text` of each stage become `var(--color-…)` strings for the tokens above, in place of hex.
 3. **Components: hex and fixed white/black replaced with tokens.**
    - `dashboard/Charts.tsx`:
@@ -99,7 +99,7 @@ Work in this order, with two stops:
    - After a reload it's still dark.
    - The toggle is there and works on every route in the spec.
    - Switching back to light also survives a reload.
-   - With the device set to dark (`page.emulateMedia({ colorScheme: 'dark' })`) and the app in light mode, a form input has the same background as with the device set to light. This checks the `@custom-variant` line from step 1.
+   - With the device set to dark (`page.emulateMedia({ colorScheme: 'dark' })`) and the app in light mode, a form input has the same background as with the device set to light. This checks the `@custom-variant` line from step 1. **Done:** it's the first test in `e2e/theme.spec.ts`. The other tests in this step are still to do.
    - There are no console errors (the existing fixture checks this).
 8. **Script that runs before the page appears: `frontend/index.html`.** It reads the saved mode inside a `try`, adds the `dark` class to `<html>` when the saved value is `dark`, and does nothing else.
 9. **Docs.**

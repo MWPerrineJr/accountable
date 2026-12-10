@@ -4,7 +4,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-1. `docs/spec.md`: what Accountable is and does today. Read it first, before anything else. It's the authority on the product: where another document disagrees with it, the spec wins.
+1. `docs/spec.md`: what Accountable is and does. On `main` that's the product today. On a change branch the spec is updated first, so it can describe the change before the code catches up, and they must match by the merge. Read it first, before anything else. It's the authority on the product: where another document disagrees with it, the spec wins.
 2. `docs/changes/<branch name>/`: the change in progress. Each change has a folder named after its branch, with its `intent.md` (why, and what it should achieve) and its `plan.md` (how it gets built). Read only the folder for the current branch (`git branch --show-current`). The other folders are the history of past changes: don't read them. If the current branch has no folder, there's no change in progress, so work from the spec.
 
 Also:
@@ -13,8 +13,13 @@ Also:
 - `docs/STANDARDS.md`: the coding standards every change follows
 - `docs/STATUS.md`: what's done so far
 - `docs/REVIEW.md`: the review policy every change is checked against
+- `docs/IMPROVE.md`: how to improve the harness. Follow it at Deploy, after the review fixes and before the merge
 
 When a change alters what Accountable does, update `docs/spec.md` in the same change, so it still describes the product as it stands.
+
+Before you write a rule or figure for the whole product into the spec or a plan, such as a contrast floor or a time limit, check it against today's code. Say what it's measured on (contrast on Page or on Panel, for example), and name any place that falls short as an exception.
+
+Mark a plan step "Done" only when what it describes exists in the branch. Write anything not built yet as a to-do, and say where anything kept out of the branch lives, such as a git-ignored file.
 
 Update `docs/STATUS.md` when you finish a piece of work
 
