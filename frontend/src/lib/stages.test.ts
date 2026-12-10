@@ -14,8 +14,18 @@ describe('stages', () => {
   })
 
   test('the style and label of a stage', () => {
-    expect(stageStyle('negotiation')).toMatchObject({ color: '#118AB2', ink: '#FFFFFF' })
-    expect(stageStyle('won').color).toBe('#073B4C')
+    expect(stageStyle('negotiation')).toMatchObject({
+      color: 'var(--color-cerulean)',
+      ink: '#FFFFFF',
+    })
+    expect(stageStyle('won')).toMatchObject({
+      color: 'var(--color-ink)',
+      ink: 'var(--color-on-ink)',
+    })
+    expect(stageStyle('lost')).toMatchObject({
+      color: 'var(--color-lost)',
+      ink: 'var(--color-ink)',
+    })
     expect(stageLabel('proposal')).toBe('Proposal')
   })
 

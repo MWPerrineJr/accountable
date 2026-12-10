@@ -43,7 +43,7 @@ function FollowUpRow({ activity, overdue }: { activity: Activity; overdue: boole
       data-testid="follow-up"
     >
       <Checkbox
-        className="size-[18px] rounded-[6px] border-[1.5px] border-[#9DB0B6] bg-white shadow-none"
+        className="size-[18px] rounded-[6px] border-[1.5px] border-subtle bg-panel shadow-none"
         aria-label={`Done: ${activity.description}`}
         onCheckedChange={() => markDone.mutate(activity.id)}
       />

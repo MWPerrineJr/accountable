@@ -40,12 +40,28 @@ const TYPES: { value: LoggedType; label: string }[] = [
 
 export const ACTIVITY_STYLE: Record<
   ActivityType,
-  { label: string; color: string; Icon: typeof Mail }
+  /** `color` fills the dot and `icon` colors the icon on it; both are tokens. */
+  { label: string; color: string; icon: string; Icon: typeof Mail }
 > = {
-  stage_change: { label: 'Stage change', color: '#073B4C', Icon: ArrowRightLeft },
-  call: { label: 'Call', color: '#FFC145', Icon: Phone },
-  email: { label: 'Email', color: '#118AB2', Icon: Mail },
-  note: { label: 'Note', color: '#CDD8DB', Icon: StickyNote },
+  stage_change: {
+    label: 'Stage change',
+    color: 'var(--color-ink)',
+    icon: 'var(--color-on-ink)',
+    Icon: ArrowRightLeft,
+  },
+  call: {
+    label: 'Call',
+    color: 'var(--color-marigold)',
+    icon: 'var(--color-on-bright)',
+    Icon: Phone,
+  },
+  email: {
+    label: 'Email',
+    color: 'var(--color-cerulean)',
+    icon: 'var(--color-on-bright)',
+    Icon: Mail,
+  },
+  note: { label: 'Note', color: 'var(--color-lost)', icon: 'var(--color-ink)', Icon: StickyNote },
 }
 
 type ActivityFields = {
@@ -265,10 +281,7 @@ function Entry({
     <li className="relative flex gap-3 pb-5" data-testid="timeline-entry">
       <span
         className="z-10 grid size-7 shrink-0 place-items-center rounded-full ring-4 ring-panel"
-        style={{
-          background: style.color,
-          color: activity.type === 'stage_change' ? '#fff' : '#073B4C',
-        }}
+        style={{ background: style.color, color: style.icon }}
       >
         <style.Icon className="size-3.5" aria-hidden />
       </span>

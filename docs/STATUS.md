@@ -39,7 +39,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **CI** (`harness` branch): `.github/workflows/ci.yml` has one job, `check`, on every push to any branch. It installs gitleaks and scans every branch's history and the files first, so a leaked secret fails the run straight away, then installs Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv) and runs `npm run check:quick`. It uses no secrets.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
-## In progress: dark mode (`dark-mode` branch)
+## Dark mode (`dark-mode` branch): built, not merged
 
 From `docs/changes/dark-mode/`.
 
@@ -59,7 +59,15 @@ From `docs/changes/dark-mode/`.
   - two rules in `AGENTS.md`, for mistakes made more than once on this change: check a product-wide rule or figure against today's code and name its exceptions, and mark a plan step "Done" only when it exists in the branch;
   - `AGENTS.md` and `docs/REVIEW.md` now allow the spec to run ahead of the code on a change branch, until the merge.
   - Follow `docs/IMPROVE.md` again at Deploy, for what goes wrong during the build.
-- **Next:** plan steps 1–9, with the dark-mode checkpoint after step 3. Don't merge until they're done, because the spec is ahead of the code.
+- **Built, all 9 plan steps:**
+  - colors in `frontend/src/styles/index.css`, with one `.dark` block; the stages, components and charts use them;
+  - the mode button in the top bar (`components/ThemeToggle.tsx`), with `lib/theme.ts` and the script in `index.html` that applies a saved dark choice before the first paint;
+  - the toasts follow the mode;
+  - at the checkpoint, the two faint chart fills were made stronger in dark mode.
+- **Tests:** `lib/theme.test.ts`, `components/ThemeToggle.test.tsx`, `components/ui/sonner.test.tsx`, `styles/contrast.test.ts` (62 pairs in both modes), and 5 tests in `e2e/theme.spec.ts`. `vite.config.ts` lets Vitest read `index.css` raw for the contrast test.
+- **Checked:** `npm run check` passes. Light mode matches the baseline pixel for pixel on all 9 routes, with only the toggle hidden. Dark screenshots of every page are in the git-ignored `tmp/dark-mode-checkpoint/shots/`.
+- **Found during the build:** a fourth light-mode contrast shortfall that predates this change, the initials on Negotiation cards (3.7:1). Concern 7 now lists it.
+- **Next:** the by-hand check in dark mode (dialogs, toasts, dragging on the board, chart hover labels), the review, then `docs/IMPROVE.md` at Deploy, then the merge.
 
 ## Seen once
 

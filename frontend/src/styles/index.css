@@ -12,8 +12,9 @@
 /* `dark:` follows the `dark` class on <html> (R25), not the device's own setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Brand tokens from the spec's Colors table. */
-@theme {
+/* Brand tokens from the spec's Colors table, with their light values. `static` emits every
+   token, since stages.ts and the charts read some of them as var() strings no class uses. */
+@theme static {
   --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -21,7 +22,10 @@
   --color-page: #f0f4f5;
   --color-panel: #ffffff;
   --color-ink: #073b4c;
+  --color-on-ink: #ffffff;
+  --color-on-bright: #073b4c;
   --color-muted-text: #4e6973;
+  --color-subtle: #9db0b6;
   --color-sea-green: #06d6a0;
   --color-marigold: #ffc145;
   --color-coral: #f78c6b;
@@ -29,38 +33,87 @@
   --color-raspberry: #ef476f;
   --color-info-text: #0b7fa5;
   --color-alert-text: #c9204a;
+  --color-alert-badge: #c9204a;
   --color-green-text: #047a5c;
+  --color-qualified-text: #8a5d00;
+  --color-proposal-text: #a8411f;
+  --color-qualified-on-tint: #6b4800;
   --color-sea-mist: #cdd8db;
+  --color-lost: #cdd8db;
   --color-lines: #e2e9eb;
   --color-alert-tint: #fdeef2;
 
   --radius-panel: 14px;
   --radius-card: 12px;
-  --shadow-soft: 0 1px 3px rgba(7, 59, 76, 0.06);
-  --shadow-lift: 0 16px 32px rgba(7, 59, 76, 0.2);
+  /* Tailwind copies a shadow's color into its class, so each color is its own variable,
+     set below for both modes. */
+  --shadow-soft: 0 1px 3px var(--shade-soft);
+  --shadow-lift: 0 16px 32px var(--shade-lift);
+  --shadow-pill: 0 1px 2px var(--shade-pill);
+  --shadow-segment: 0 1px 2px var(--shade-segment);
 }
 
-/* shadcn/ui reads these names; they point at the brand tokens. */
+/* Light values of the shadow colors, and the names shadcn/ui reads. Those point at the brand
+   tokens, so they follow the mode. */
 :root {
+  --shade-soft: rgba(7, 59, 76, 0.06);
+  --shade-lift: rgba(7, 59, 76, 0.2);
+  --shade-pill: rgba(7, 59, 76, 0.05);
+  --shade-segment: rgba(7, 59, 76, 0.08);
+
+  /* The revenue chart's area, and the Value bars of Open pipeline by stage. */
+  --chart-area-opacity: 0.12;
+  --chart-value-opacity: 0.35;
+
   --radius: 0.625rem;
-  --background: #f0f4f5;
-  --foreground: #073b4c;
-  --card: #ffffff;
-  --card-foreground: #073b4c;
-  --popover: #ffffff;
-  --popover-foreground: #073b4c;
-  --primary: #06d6a0;
-  --primary-foreground: #073b4c;
-  --secondary: #f0f4f5;
-  --secondary-foreground: #073b4c;
-  --muted: #f0f4f5;
-  --muted-foreground: #4e6973;
-  --accent: #f0f4f5;
-  --accent-foreground: #073b4c;
-  --destructive: #c9204a;
-  --border: #e2e9eb;
-  --input: #cdd8db;
-  --ring: #118ab2;
+  --background: var(--color-page);
+  --foreground: var(--color-ink);
+  --card: var(--color-panel);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-panel);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-sea-green);
+  --primary-foreground: var(--color-on-bright);
+  --secondary: var(--color-page);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-page);
+  --muted-foreground: var(--color-muted-text);
+  --accent: var(--color-page);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-alert-text);
+  --border: var(--color-lines);
+  /* Input outlines: Sea Mist in light mode, the Lost slate in dark mode. */
+  --input: var(--color-lost);
+  --ring: var(--color-cerulean);
+}
+
+/* Dark mode (R25): the `dark` class on <html>. Every dark value lives here. */
+.dark {
+  color-scheme: dark;
+
+  --color-page: #04232e;
+  --color-panel: #000000;
+  --color-ink: #cdd8db;
+  --color-on-ink: #073b4c;
+  --color-muted-text: #8fa6ad;
+  --color-subtle: #5e7a84;
+  --color-info-text: #4fb8dc;
+  --color-alert-text: #ff6b8d;
+  --color-green-text: #51e2bc;
+  --color-qualified-text: #ffd47d;
+  --color-proposal-text: #f78c6b;
+  --color-qualified-on-tint: #ffd47d;
+  --color-lost: #3e5761;
+  --color-lines: #1c3b46;
+  --color-alert-tint: #3b1220;
+
+  --shade-soft: rgba(0, 0, 0, 0.5);
+  --shade-lift: rgba(0, 0, 0, 0.6);
+  --shade-pill: rgba(0, 0, 0, 0.4);
+  --shade-segment: rgba(0, 0, 0, 0.5);
+
+  --chart-area-opacity: 0.22;
+  --chart-value-opacity: 0.6;
 }
 
 @theme inline {

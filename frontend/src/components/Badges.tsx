@@ -17,7 +17,7 @@ export function StageBadge({ stage }: { stage: Stage }) {
 
 const STATUS: Record<ContactStatus, { label: string; className: string }> = {
   lead: { label: 'Lead', className: 'bg-page text-muted-text' },
-  qualified: { label: 'Qualified', className: 'bg-marigold/30 text-[#6B4800]' },
+  qualified: { label: 'Qualified', className: 'bg-marigold/30 text-qualified-on-tint' },
   customer: { label: 'Customer', className: 'bg-sea-green/20 text-green-text' },
 }
 
@@ -33,5 +33,5 @@ export const STATUS_LABELS: Record<ContactStatus, string> = {
 
 /** The small Raspberry "Late" badge for an open deal past its close date. */
 export function LateBadge() {
-  return <span className={cn(pill, 'rounded-md bg-alert-text px-2 text-white')}>Late</span>
+  return <span className={cn(pill, 'rounded-md bg-alert-badge px-2 text-white')}>Late</span>
 }

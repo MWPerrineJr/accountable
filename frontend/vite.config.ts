@@ -20,7 +20,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     // A stray test.only fails the run instead of quietly skipping every other test.
     allowOnly: false,
-    css: false,
+    // CSS imports are empty in tests, except index.css, which the contrast test reads raw.
+    css: { include: [/index\.css/] },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],

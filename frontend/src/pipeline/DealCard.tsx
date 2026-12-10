@@ -29,7 +29,11 @@ export function CardBody({ deal, lifted = false }: { deal: Deal; lifted?: boolea
       <div className="flex items-center gap-2.5">
         <span
           className="grid size-[30px] shrink-0 place-items-center rounded-[9px] text-[11px] font-bold"
-          style={{ background: `${style.color}2E`, color: style.text }}
+          // 18.04% is the 2E alpha the tint had as a hex suffix, which a token can't take.
+          style={{
+            background: `color-mix(in srgb, ${style.color} 18.04%, transparent)`,
+            color: style.text,
+          }}
           aria-hidden
         >
           {initials(deal.organization_name)}

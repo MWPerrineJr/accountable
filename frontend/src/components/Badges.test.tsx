@@ -6,12 +6,15 @@ describe('StageBadge', () => {
   test("the stage's label on its color", () => {
     render(<StageBadge stage="negotiation" />)
     const badge = screen.getByText('Negotiation')
-    expect(badge).toHaveStyle({ background: '#118AB2', color: '#FFFFFF' })
+    expect(badge.style.background).toBe('var(--color-cerulean)')
+    expect(badge.style.color).toBe('rgb(255, 255, 255)')
   })
 
-  test('Won is Midnight with white text', () => {
+  test('Won is the Ink token with On ink text, so it follows the mode', () => {
     render(<StageBadge stage="won" />)
-    expect(screen.getByText('Won')).toHaveStyle({ background: '#073B4C', color: '#FFFFFF' })
+    const badge = screen.getByText('Won')
+    expect(badge.style.background).toBe('var(--color-ink)')
+    expect(badge.style.color).toBe('var(--color-on-ink)')
   })
 })
 
@@ -29,5 +32,5 @@ describe('StatusBadge', () => {
 
 test('LateBadge', () => {
   render(<LateBadge />)
-  expect(screen.getByText('Late')).toHaveClass('bg-alert-text', 'text-white')
+  expect(screen.getByText('Late')).toHaveClass('bg-alert-badge', 'text-white')
 })

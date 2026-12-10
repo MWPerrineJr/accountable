@@ -7,19 +7,55 @@ export type StageStyle = {
   color: string
   /** Text on the fill. */
   ink: string
-  /** Small text in the stage's color on white, dark enough to read. */
+  /** Small text in the stage's color, dark enough to read on light mode's white and light
+   * enough on dark mode's black. */
   text: string
 }
 
-// The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is
-// Midnight and Lost is Sea Mist, so Raspberry stays for late and overdue only (Concern 8).
+/** A color token as a CSS value, so it follows light and dark mode. */
+const token = (name: string) => `var(--color-${name})`
+
+// The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is the
+// Ink token (Midnight, or Sea Mist in dark mode) and Lost the Lost token, so Raspberry stays
+// for late and overdue only (Concern 8).
 export const STAGES: StageStyle[] = [
-  { key: 'new', label: 'New', color: '#06D6A0', ink: '#073B4C', text: '#047A5C' },
-  { key: 'qualified', label: 'Qualified', color: '#FFC145', ink: '#073B4C', text: '#8A5D00' },
-  { key: 'proposal', label: 'Proposal', color: '#F78C6B', ink: '#073B4C', text: '#A8411F' },
-  { key: 'negotiation', label: 'Negotiation', color: '#118AB2', ink: '#FFFFFF', text: '#0B7FA5' },
-  { key: 'won', label: 'Won', color: '#073B4C', ink: '#FFFFFF', text: '#073B4C' },
-  { key: 'lost', label: 'Lost', color: '#CDD8DB', ink: '#073B4C', text: '#4E6973' },
+  {
+    key: 'new',
+    label: 'New',
+    color: token('sea-green'),
+    ink: token('on-bright'),
+    text: token('green-text'),
+  },
+  {
+    key: 'qualified',
+    label: 'Qualified',
+    color: token('marigold'),
+    ink: token('on-bright'),
+    text: token('qualified-text'),
+  },
+  {
+    key: 'proposal',
+    label: 'Proposal',
+    color: token('coral'),
+    ink: token('on-bright'),
+    text: token('proposal-text'),
+  },
+  {
+    key: 'negotiation',
+    label: 'Negotiation',
+    color: token('cerulean'),
+    // White on Cerulean in both modes, as the brand pairs them (Concern 7).
+    ink: '#FFFFFF',
+    text: token('info-text'),
+  },
+  { key: 'won', label: 'Won', color: token('ink'), ink: token('on-ink'), text: token('ink') },
+  {
+    key: 'lost',
+    label: 'Lost',
+    color: token('lost'),
+    ink: token('ink'),
+    text: token('muted-text'),
+  },
 ]
 
 export const OPEN_STAGES: Stage[] = ['new', 'qualified', 'proposal', 'negotiation']

@@ -21,10 +21,16 @@ import { formatMoney, formatMoneyShort } from '@/lib/money'
 import { stageStyle } from '@/lib/stages'
 import { roundTicks } from '@/lib/ticks'
 
-const INK = '#073B4C'
-const MUTED = '#4E6973'
-const LINES = '#E2E9EB'
-const SEA_GREEN = '#06D6A0'
+// Tokens, not hex, so the charts follow light and dark mode. SVG fill and stroke take var().
+const INK = 'var(--color-ink)'
+const MUTED = 'var(--color-muted-text)'
+const LINES = 'var(--color-lines)'
+const SEA_GREEN = 'var(--color-sea-green)'
+const PANEL = 'var(--color-panel)'
+const CERULEAN = 'var(--color-cerulean)'
+// Faint fills are stronger in dark mode, where a faint color on black turns muddy.
+const AREA_OPACITY = 'var(--chart-area-opacity)'
+const VALUE_OPACITY = 'var(--chart-value-opacity)'
 const AXIS_TICK = { fontSize: 11, fill: MUTED, fontFamily: 'JetBrains Mono' }
 const LABEL_TICK = { fontSize: 11, fill: MUTED }
 
@@ -57,12 +63,12 @@ type RevenuePoint = MonthWon & {
 // Below this share of the highest month, a point sits too near the axis for a label under it.
 const LOW_POINT_SHARE = 0.2
 
-/** The hover label: the month's name and full amount on a small Midnight tag. */
+/** The hover label: the month's name and full amount on a small Ink tag. */
 function RevenueTag({ active, payload }: TooltipContentProps<TooltipValueType, string | number>) {
   const point = payload?.[0]?.payload as RevenuePoint | undefined
   if (!active || !point) return null
   return (
-    <div className="rounded-lg bg-ink px-3 py-1.5 text-center text-white">
+    <div className="rounded-lg bg-ink px-3 py-1.5 text-center text-on-ink">
       <p className="text-[11px]">{format(monthOf(point.month), 'MMMM')}</p>
       <p className="num text-xs font-semibold">{formatMoney(point.revenue)}</p>
     </div>
@@ -75,7 +81,7 @@ function InProgressDot(props: { cx?: number; cy?: number; payload?: RevenuePoint
   if (cx === undefined || cy === undefined || !payload?.in_progress) return null
   return (
     <g>
-      <circle cx={cx} cy={cy} r={5} fill="#fff" stroke={INK} strokeWidth={2.5} />
+      <circle cx={cx} cy={cy} r={5} fill={PANEL} stroke={INK} strokeWidth={2.5} />
       <text
         x={payload.labelBeside ? cx - 12 : cx}
         y={payload.labelBeside ? cy + 4 : cy + 22}
@@ -113,7 +119,7 @@ export function RevenueChart({ months }: { months: MonthWon[] }) {
             {
               label: 'In progress',
               swatch: {
-                background: '#fff',
+                background: PANEL,
                 outline: `2px solid ${INK}`,
                 outlineOffset: -2,
                 borderRadius: '50%',
@@ -150,7 +156,7 @@ export function RevenueChart({ months }: { months: MonthWon[] }) {
               stroke={INK}
               strokeWidth={2.5}
               fill={SEA_GREEN}
-              fillOpacity={0.12}
+              fillOpacity={AREA_OPACITY}
               dot={{ r: 3.5, fill: INK, strokeWidth: 0 }}
               activeDot={{ r: 5, fill: INK }}
               isAnimationActive={false}
@@ -192,7 +198,7 @@ export function DealsWonChart({ months }: { months: MonthWon[] }) {
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <rect width="6" height="6" fill="#fff" />
+                <rect width="6" height="6" fill={PANEL} />
                 <line x1="0" y1="0" x2="0" y2="6" stroke={INK} strokeWidth="2" opacity=".35" />
               </pattern>
             </defs>
@@ -250,8 +256,8 @@ export function PipelineByStage({ stages }: { stages: StagePipeline[] }) {
       actions={
         <Legend
           items={[
-            { label: 'Value', swatch: { background: '#118AB2', opacity: 0.35 } },
-            { label: 'Expected', swatch: { background: '#118AB2' } },
+            { label: 'Value', swatch: { background: CERULEAN, opacity: VALUE_OPACITY } },
+            { label: 'Expected', swatch: { background: CERULEAN } },
           ]}
         />
       }
@@ -286,7 +292,11 @@ export function PipelineByStage({ stages }: { stages: StagePipeline[] }) {
                 isAnimationActive={false}
               >
                 {data.map((s) => (
-                  <Cell key={s.stage} fill={stageStyle(s.stage).color} fillOpacity={0.35} />
+                  <Cell
+                    key={s.stage}
+                    fill={stageStyle(s.stage).color}
+                    fillOpacity={VALUE_OPACITY}
+                  />
                 ))}
                 <LabelList
                   dataKey="value"

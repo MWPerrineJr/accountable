@@ -42,7 +42,7 @@ function StepButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid size-7 place-items-center rounded-full bg-page text-ink hover:bg-lines disabled:text-[#9DB0B6] disabled:hover:bg-page"
+      className="grid size-7 place-items-center rounded-full bg-page text-ink hover:bg-lines disabled:text-subtle disabled:hover:bg-page"
     >
       {children}
     </button>

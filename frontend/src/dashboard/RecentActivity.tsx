@@ -23,7 +23,7 @@ export function RecentActivity({ activities }: { activities: Activity[] }) {
                 data-testid="recent-activity"
               >
                 <span
-                  className="absolute top-[13px] -left-[22px] size-3 rounded-full border-[2.5px] border-white"
+                  className="absolute top-[13px] -left-[22px] size-3 rounded-full border-[2.5px] border-panel"
                   style={{ background: style.color }}
                   aria-hidden
                 />

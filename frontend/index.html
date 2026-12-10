@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Accountable</title>
+    <script>
+      // Dark mode before the first paint, so a saved dark choice never shows light first (R25).
+      // The key matches THEME_STORAGE_KEY in src/lib/theme.ts. Any failure leaves the page light.
+      try {
+        if (localStorage.getItem('accountable-theme') === 'dark') {
+          document.documentElement.classList.add('dark')
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
