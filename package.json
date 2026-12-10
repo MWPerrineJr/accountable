@@ -13,10 +13,12 @@
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "check": "node scripts/check.mjs",
     "check:quick": "node scripts/check.mjs --quick",
-    "format": "prettier --write frontend e2e scripts && uv run ruff format"
+    "format": "prettier --write frontend e2e scripts && uv run ruff format",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "lefthook": "^2.3.2"
   }
 }
