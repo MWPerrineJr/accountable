@@ -1,0 +1,57 @@
+# Runs on every push to any branch: gitleaks first, so a leaked secret fails the run
+# straight away, then `npm run check:quick` (every check and the unit tests, without the
+# end-to-end tests). Uses no secrets.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every commit on every branch, for gitleaks' history scan.
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$tarball"
+          curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $tarball\$" | sha256sum --check
+          tar -xzf "$tarball" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: gitleaks (history)
+        run: gitleaks git --log-opts="--all" --no-banner --redact
+
+      - name: gitleaks (files)
+        run: gitleaks dir . --no-banner --redact
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      # setup-uv has no major version tags, so this is its full latest release.
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: latest
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          uv sync --locked
+
+      - name: npm run check:quick
+        run: npm run check:quick
