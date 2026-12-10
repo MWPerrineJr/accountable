@@ -60,6 +60,9 @@ async function expectTilesMatch(page: Page, tiles: Dashboard['tiles']) {
 /** Open a follow-up group in full, so a row past the first few can be found. */
 async function group(page: Page, name: 'Overdue' | 'Upcoming') {
   const region = page.getByRole('region', { name })
+  // count() doesn't wait, so wait for the dashboard to load first: before then there's
+  // no "Show N more" button to find, and a row past the first few stays hidden.
+  await expect(region).toBeVisible()
   const more = region.getByRole('button', { name: /^Show \d+ more/ })
   if (await more.count()) await more.click()
   return region
