@@ -38,6 +38,24 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **CI** (`harness` branch): `.github/workflows/ci.yml` has one job, `check`, on every push to any branch. It installs gitleaks and scans every branch's history and the files first, so a leaked secret fails the run straight away, then installs Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv) and runs `npm run check:quick`. It uses no secrets.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
+## In progress: dark mode (`dark-mode` branch)
+
+From `docs/changes/dark-mode/`.
+
+- **Done:**
+  - `intent.md` and `plan.md` are agreed.
+  - `docs/spec.md` already describes the product with dark mode: R25, Concerns 9 and 10, and the Colors table with light and dark values.
+  - The light-mode baseline is taken: screenshots of the 9 routes in the git-ignored `tmp/dark-mode-baseline/`.
+- **Review fixes to the docs:**
+  - The spec names three places that fall short of 4.5:1 today and stay as they are (Concern 7).
+  - The Colors table's light figures are now on Page, as its heading says.
+  - The plan adds the `@custom-variant dark` line, so shadcn/ui's `dark:` classes follow the toggle.
+- **Review fix in the code, ahead of plan step 1:**
+  - `frontend/src/styles/index.css` has the `@custom-variant dark` line.
+  - Before it, a device set to dark turned light-mode form controls partly dark, such as the search boxes.
+  - `e2e/theme.spec.ts` checks this, and light mode still matches the baseline pixel for pixel.
+- **Next:** plan steps 1–9, with the dark-mode checkpoint after step 3. Don't merge until they're done, because the spec is ahead of the code.
+
 ## Where the build differs from the plan
 
 - Files the plan didn't list: `frontend/src/forms/FormDialog.tsx` (the shared dialog, fields and save handling), `components/Segmented.tsx`, `components/DealList.tsx`, `lib/format.ts` and `lib/utils.ts`.

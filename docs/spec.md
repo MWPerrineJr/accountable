@@ -26,10 +26,13 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 4. **Stage-change entries in a timeline.** Activities can be edited and deleted, but stage changes are a record of what happened. Stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
 5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization, so the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
 6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
-7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table.
+7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table. Three places fall short of 4.5:1 today and are kept as they are, so that light mode doesn't change. They're left for a later change:
+   - white text on the Cerulean Negotiation badge (4.0:1), in both modes;
+   - white text on Raspberry delete buttons (3.6:1), in both modes;
+   - Information text on Page in light mode (4.1:1), such as the links in Upcoming follow-ups. On Panel it reaches 4.6:1.
 8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention". In dark mode, Midnight would disappear against the dark page, so Won takes Sea Mist, the brand's ink on dark backgrounds, and Lost turns a darker slate, so the two closed stages still look different.
 9. **Where the light or dark choice is kept.** The choice is saved in the browser, not in the database, so it needs no change to the backend. Another browser on the same computer opens in light mode until it's switched there too. The page reads the saved choice before it first draws, so a dark-mode user never sees a flash of light mode.
-10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes.
+10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes, apart from the three places listed in Concern 7.
 
 ## Requirements
 
@@ -165,7 +168,7 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 ### Light and dark mode
 
-**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10).
+**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from three places kept as they were before dark mode (Concern 7).
 
 ### Not in Accountable yet
 
@@ -286,7 +289,7 @@ Where this section and mockup D differ in a detail, this section wins. One adjus
 
 #### Colors
 
-Each color is a token with a light and a dark value. The tokens live in one place, `frontend/src/styles/index.css`, with the dark values in a single `.dark` block. Components and charts use the tokens and never a color of their own. The contrast figures are for text on Page.
+Each color is a token with a light and a dark value. The tokens live in one place, `frontend/src/styles/index.css`, with the dark values in a single `.dark` block. Components and charts use the tokens and never a color of their own. The contrast figures are for text on Page, the harder of the two backgrounds in both modes. On Panel they're higher.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -300,12 +303,12 @@ Each color is a token with a light and a dark value. The tokens live in one plac
 | Secondary | `#FFC145` Marigold, Midnight text | Same | The Qualified stage |
 | Tertiary | `#F78C6B` Coral, Midnight text | Same | The Proposal stage |
 | Information | `#118AB2` Cerulean, white text | Same | The Negotiation stage, links in large text |
-| Information text | `#0B7FA5` (4.6:1) | `#4FB8DC` (7.2:1) | Links and small Cerulean text |
+| Information text | `#0B7FA5` (4.1:1, see Concern 7) | `#4FB8DC` (7.2:1) | Links and small Cerulean text |
 | Alert | `#EF476F` Raspberry, white text | Same | Late and overdue fills, delete buttons |
-| Alert text | `#C9204A` (5.5:1) | `#FF6B8D` (6.0:1) | Small red text |
+| Alert text | `#C9204A` (5.0:1) | `#FF6B8D` (6.0:1) | Small red text |
 | Late badge | `#C9204A`, white text | Same | The "Late" badge |
 | Alert tint | `#FDEEF2` | `#3B1220` | Late close dates, overdue follow-up rows |
-| Green text | `#047A5C` (5.3:1) | `#51E2BC` (10.1:1) | Small Sea Green text, such as "Won" |
+| Green text | `#047A5C` (4.8:1) | `#51E2BC` (10.1:1) | Small Sea Green text, such as "Won" |
 | Qualified text | `#8A5D00` | `#FFD47D` | Small Marigold text |
 | Proposal text | `#A8411F` | `#F78C6B` | Small Coral text |
 | Qualified status text | `#6B4800` | `#FFD47D` | The Qualified contact status, on its Marigold tint |

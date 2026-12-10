@@ -2,6 +2,8 @@
 
 Builds what `intent.md` asks for. Frontend and docs only: no backend, database or API change, and no new dependencies.
 
+**Don't merge this branch until every step is done.** `docs/spec.md` was updated first and already describes dark mode, so until the build catches up, the spec describes a product that doesn't exist yet.
+
 ## How it works
 
 - **The mode is a class on `<html>`.** Dark mode adds `class="dark"` to `<html>`. Light mode is the page with no class, so today's light styles stay the default.
@@ -43,7 +45,7 @@ The light values are the ones in the code today. Dark values follow the brand sk
 
 Work in this order, with two stops:
 
-- **Before step 1: light-mode baseline. Done.** Screenshots of the 9 routes are in `tmp/dark-mode-baseline/screens/`, which git ignores. `tmp/dark-mode-baseline/screens.spec.ts` takes them on the e2e servers and seeded data, with the browser clock frozen at 23:59 today so the time fields don't change. A second run, a minute later and after a fresh seed, matched to the pixel. The sample data is dated from the day it's made, so the baseline only compares on the day it was taken, 10 Dec 2026. On a later day, take it again from the commit before this change (`a6253c3`) in a git worktree, then compare.
+- **Before step 1: light-mode baseline. Done.** Screenshots of the 9 routes are in `tmp/dark-mode-baseline/screens/`, which git ignores. `tmp/dark-mode-baseline/screens.spec.ts` takes them on the e2e servers and seeded data, with the browser clock frozen at 23:59 today so the time fields don't change. A second run, a minute later and after a fresh seed, matched to the pixel. The sample data is dated from the day it's made, so the baseline only compares on the day it was taken, 10 Dec 2026. On a later day, take it again from the commit before this change (`a6253c3`) in a git worktree, then compare. The baseline and its script stay on this machine and aren't committed: font rendering differs from one machine to another, so the screenshots would fail in CI or on another computer.
 - **After step 3: dark-mode checkpoint.** Turn on dark mode by adding the `dark` class in the browser (the toggle comes in step 5). Take dark screenshots of the Dashboard and the Pipeline and check them with the user before any tests are written. Things to look at:
   - whether black cards stand out enough from the `#04232E` page, now that the shadows hardly show;
   - the Lost slate;
@@ -55,6 +57,7 @@ Work in this order, with two stops:
    - Add the new tokens to `@theme`, with their light values.
    - Point the shadcn names at the brand tokens.
    - Add the `.dark` block with every dark value, and `color-scheme: dark`, so scrollbars and form controls turn dark too.
+   - Add `@custom-variant dark (&:where(.dark, .dark *));`. The shadcn/ui files (`button`, `checkbox`, `dropdown-menu`, `input`, `select`, `switch`, `textarea`) use 19 `dark:` classes, and Tailwind v4 applies those when the device is set to dark, not when the page has the `dark` class. Without this line they'd ignore the toggle, and a device set to dark would darken form controls in light mode, as it already does today. With it, they follow the toggle and need no other change.
 2. **Stages: `frontend/src/lib/stages.ts`.** The `color`, `ink` and `text` of each stage become `var(--color-…)` strings for the tokens above, in place of hex.
 3. **Components: hex and fixed white/black replaced with tokens.**
    - `dashboard/Charts.tsx`:
@@ -87,7 +90,8 @@ Work in this order, with two stops:
    - A test that the toaster gets the current mode and follows a switch.
    - `styles/contrast.test.ts`:
      - reads `index.css` and takes the light values from `@theme` and the dark values from `.dark`, so the colors still live in one place;
-     - checks a list of text and background pairs in both modes, at 4.5:1 for small text and 3:1 for large text and text on Cerulean.
+     - checks a list of text and background pairs in both modes, at 4.5:1 for small text and 3:1 for large text;
+     - holds the three exceptions in the spec's Concern 7 to 3:1 in a separate, named list, so nothing else can slip under 4.5:1 and the three can't get worse. They are white on Cerulean, white on Raspberry, and `info-text` on `page` in light mode.
    - Update `components/Badges.test.tsx`, `lib/stages.test.ts` and `components/TopBar.test.tsx` so they expect tokens in place of hex values.
 7. **End-to-end test: `e2e/theme.spec.ts` (new).**
    - The app opens in light mode.
@@ -95,6 +99,7 @@ Work in this order, with two stops:
    - After a reload it's still dark.
    - The toggle is there and works on every route in the spec.
    - Switching back to light also survives a reload.
+   - With the device set to dark (`page.emulateMedia({ colorScheme: 'dark' })`) and the app in light mode, a form input has the same background as with the device set to light. This checks the `@custom-variant` line from step 1.
    - There are no console errors (the existing fixture checks this).
 8. **Script that runs before the page appears: `frontend/index.html`.** It reads the saved mode inside a `try`, adds the `dark` class to `<html>` when the saved value is `dark`, and does nothing else.
 9. **Docs.**
@@ -106,5 +111,5 @@ Work in this order, with two stops:
 ## Verification
 
 - `npm run check` passes.
-- **Light mode unchanged:** run `npx playwright test -c tmp/dark-mode-baseline/screens.config.ts`, which compares every route with the baseline pixel by pixel (see the baseline stop above for when it has to be taken again). The only difference allowed is the toggle in the top bar, so that run masks the top bar's right-hand cell.
+- **Light mode unchanged:** run `npx playwright test -c tmp/dark-mode-baseline/screens.config.ts`, which compares every route with the baseline pixel by pixel (see the baseline stop above for when it has to be taken again). The only difference allowed is the toggle in the top bar. To do before this run: add a mask over the top bar's right-hand cell to `tmp/dark-mode-baseline/screens.spec.ts` (it has none yet).
 - **Dark mode by eye in Chrome:** every page, the dialogs, toasts, the delete dialog, dragging on the board, and each chart's hover label, checked against the brand. No console errors.
