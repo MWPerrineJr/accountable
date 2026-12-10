@@ -1,13 +1,25 @@
 import { expect, test } from './fixtures'
-import { getJson, makeBook, makeContact, makeOrganization, pick, row, rowAction, search, unique } from './helpers'
+import {
+  getJson,
+  makeBook,
+  makeContact,
+  makeOrganization,
+  pick,
+  row,
+  rowAction,
+  search,
+  unique,
+} from './helpers'
 
 type Page = import('@playwright/test').Page
 
 async function firstNames(page: Page, count = 6): Promise<string[]> {
-  return page.locator('tbody tr').evaluateAll(
-    (rows, n) => rows.slice(0, n).map((r) => (r.querySelector('td')?.textContent ?? '').trim()),
-    count,
-  )
+  return page
+    .locator('tbody tr')
+    .evaluateAll(
+      (rows, n) => rows.slice(0, n).map((r) => (r.querySelector('td')?.textContent ?? '').trim()),
+      count,
+    )
 }
 
 function isSorted(names: string[], direction: 'asc' | 'desc'): boolean {
@@ -54,7 +66,10 @@ test('organizations: add, search, sort, edit and delete, 50 a page', async ({ pa
   await expect(row(page, name)).toHaveCount(0)
 })
 
-test('contacts: add, search, sort, edit, delete, and the status filter', async ({ page, request }) => {
+test('contacts: add, search, sort, edit, delete, and the status filter', async ({
+  page,
+  request,
+}) => {
   const organization = unique('Contactco')
   await makeOrganization(request, organization)
   const name = unique('Zed Person')
@@ -146,9 +161,18 @@ test('deals: add, search, sort, edit, delete, TCV and Late', async ({ page, requ
   await expect(page.locator('tbody tr')).toHaveCount(0)
 })
 
-test("the contact picker only offers the deal organization's contacts", async ({ page, request }) => {
-  const here = await makeBook(request, { organization: unique('Here Co'), contact: unique('Here Person') })
-  const there = await makeBook(request, { organization: unique('There Co'), contact: unique('There Person') })
+test("the contact picker only offers the deal organization's contacts", async ({
+  page,
+  request,
+}) => {
+  const here = await makeBook(request, {
+    organization: unique('Here Co'),
+    contact: unique('Here Person'),
+  })
+  const there = await makeBook(request, {
+    organization: unique('There Co'),
+    contact: unique('There Person'),
+  })
   const [hereOrg, hereContact, thereContact] = await Promise.all([
     getJson<{ name: string }>(request, `/organizations/${here.organizationId}`),
     getJson<{ name: string }>(request, `/contacts/${here.contactId}`),

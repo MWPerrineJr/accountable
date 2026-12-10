@@ -1,9 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
 import { addDays } from 'date-fns'
 import { useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
-import { api, type Deal, type DealInput, type Stage } from '@/api'
-import { RecordCombobox } from '@/components/RecordCombobox'
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type Control,
+  type FormState,
+  type UseFormReturn,
+} from 'react-hook-form'
+import { api, type Contact, type Deal, type DealInput, type Stage } from '@/api'
+import { RecordCombobox, type ComboOption } from '@/components/RecordCombobox'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -16,6 +22,7 @@ import { formatMoney } from '@/lib/money'
 import { isoDate } from '@/lib/periods'
 import { DEFAULT_PROBABILITY, STAGES } from '@/lib/stages'
 import { Field, FormDialog, useSaveHandler } from './FormDialog'
+import { contactOptions, useContacts, useOrganizationOptions } from './options'
 
 const FIELDS = [
   'name',
@@ -28,6 +35,52 @@ const FIELDS = [
   'close_date',
 ]
 const DEFAULT_CLOSE_DAYS = 30
+const DEFAULT_TERM_MONTHS = 12
+const MONTHS_IN_YEAR = 12
+
+type Starting = {
+  deal?: Deal
+  stage?: Stage
+  organizationId?: number
+  contactId?: number
+}
+
+/** What the form starts with: the deal being edited, or a new one with the defaults. */
+function dealValues({ deal, stage, organizationId, contactId }: Starting): DealInput {
+  if (deal) {
+    return {
+      name: deal.name,
+      organization_id: deal.organization_id,
+      contact_id: deal.contact_id,
+      stage: deal.stage,
+      value_usd: deal.value_usd,
+      term_months: deal.term_months,
+      probability: deal.probability,
+      close_date: deal.close_date,
+    }
+  }
+  const startStage = stage ?? 'new'
+  return {
+    name: '',
+    organization_id: organizationId ?? null,
+    contact_id: contactId ?? null,
+    stage: startStage,
+    value_usd: 0,
+    term_months: DEFAULT_TERM_MONTHS,
+    probability: DEFAULT_PROBABILITY[startStage],
+    close_date: isoDate(addDays(new Date(), DEFAULT_CLOSE_DAYS)),
+  }
+}
+
+// Send only what changed, so a stage change can reset the probability (R3).
+function changedValues(
+  values: DealInput,
+  dirtyFields: FormState<DealInput>['dirtyFields'],
+): Partial<DealInput> {
+  return Object.fromEntries(
+    Object.entries(values).filter(([key]) => dirtyFields[key as keyof DealInput]),
+  )
+}
 
 export function DealForm({
   open,
@@ -47,39 +100,21 @@ export function DealForm({
   contactId?: number
   onSaved?: (saved: Deal) => void
 }) {
-  const organizations = useQuery({ queryKey: ['organizations'], queryFn: api.organizations, enabled: open })
-  const contacts = useQuery({ queryKey: ['contacts'], queryFn: api.contacts, enabled: open })
-  const startStage = deal?.stage ?? stage ?? 'new'
+  const organizationOptions = useOrganizationOptions(open)
+  const contacts = useContacts(open)
   const form = useForm<DealInput>({
-    values: {
-      name: deal?.name ?? '',
-      organization_id: deal?.organization_id ?? organizationId ?? null,
-      contact_id: deal?.contact_id ?? contactId ?? null,
-      stage: startStage,
-      value_usd: deal?.value_usd ?? 0,
-      term_months: deal?.term_months ?? 12,
-      probability: deal?.probability ?? DEFAULT_PROBABILITY[startStage],
-      close_date: deal?.close_date ?? isoDate(addDays(new Date(), DEFAULT_CLOSE_DAYS)),
-    },
+    values: dealValues({ deal, stage, organizationId, contactId }),
   })
-  const { errors, isSubmitting, dirtyFields } = form.formState
+  const { isSubmitting, dirtyFields } = form.formState
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, FIELDS)
-  const chosenOrganization = form.watch('organization_id')
-  const [value, term] = form.watch(['value_usd', 'term_months'])
 
   const submit = form.handleSubmit(async (values) => {
     let saved: Deal | undefined
     const result = await handleSave(async () => {
-      if (deal) {
-        // Send only what changed, so a stage change can reset the probability (R3).
-        const changed = Object.fromEntries(
-          Object.entries(values).filter(([key]) => dirtyFields[key as keyof DealInput]),
-        )
-        saved = await api.updateDeal(deal.id, changed)
-      } else {
-        saved = await api.createDeal(values)
-      }
+      saved = deal
+        ? await api.updateDeal(deal.id, changedValues(values, dirtyFields))
+        : await api.createDeal(values)
     })
     setFormError(result.message)
     if (result.ok && saved) {
@@ -88,16 +123,6 @@ export function DealForm({
       onSaved?.(saved)
     }
   })
-
-  const organizationOptions = (organizations.data ?? []).map((o) => ({
-    id: o.id,
-    label: o.name,
-    detail: o.industry,
-  }))
-  const contactOptions = (contacts.data ?? [])
-    .filter((c) => c.organization_id === chosenOrganization)
-    .map((c) => ({ id: c.id, label: c.name, detail: c.job_title }))
-  const tcv = Math.round((Number(value) * Number(term)) / 12)
 
   return (
     <FormDialog
@@ -108,16 +133,39 @@ export function DealForm({
       saving={isSubmitting}
       formError={formError}
     >
+      <DealFields form={form} organizationOptions={organizationOptions} contacts={contacts} />
+    </FormDialog>
+  )
+}
+
+function DealFields({
+  form,
+  organizationOptions,
+  contacts,
+}: {
+  form: UseFormReturn<DealInput>
+  organizationOptions: ComboOption[]
+  contacts: Contact[]
+}) {
+  const { errors } = form.formState
+  const chosenOrganization = useWatch({ control: form.control, name: 'organization_id' })
+
+  return (
+    <>
       <Field id="deal-name" label="Name" required error={errors.name?.message}>
         <Input
           id="deal-name"
-          autoFocus
           aria-invalid={!!errors.name}
           {...form.register('name', { validate: (v) => v.trim() !== '' || 'Required.' })}
         />
       </Field>
       <div className="grid grid-cols-2 gap-4">
-        <Field id="deal-organization" label="Organization" required error={errors.organization_id?.message}>
+        <Field
+          id="deal-organization"
+          label="Organization"
+          required
+          error={errors.organization_id?.message}
+        >
           <Controller
             control={form.control}
             name="organization_id"
@@ -147,10 +195,12 @@ export function DealForm({
             render={({ field }) => (
               <RecordCombobox
                 id="deal-contact"
-                options={contactOptions}
+                options={contactOptions(contacts, chosenOrganization)}
                 value={field.value}
                 onChange={field.onChange}
-                placeholder={chosenOrganization ? 'Choose a contact' : 'Choose the organization first'}
+                placeholder={
+                  chosenOrganization ? 'Choose a contact' : 'Choose the organization first'
+                }
                 emptyText="No contact at this organization matches."
                 invalid={!!errors.contact_id}
                 disabled={!chosenOrganization}
@@ -185,7 +235,12 @@ export function DealForm({
             )}
           />
         </Field>
-        <Field id="deal-probability" label="Probability of close (%)" required error={errors.probability?.message}>
+        <Field
+          id="deal-probability"
+          label="Probability of close (%)"
+          required
+          error={errors.probability?.message}
+        >
           <Input
             id="deal-probability"
             type="number"
@@ -194,7 +249,12 @@ export function DealForm({
             {...form.register('probability', { valueAsNumber: true })}
           />
         </Field>
-        <Field id="deal-value" label="ACV (US dollars a year)" required error={errors.value_usd?.message}>
+        <Field
+          id="deal-value"
+          label="ACV (US dollars a year)"
+          required
+          error={errors.value_usd?.message}
+        >
           <Input
             id="deal-value"
             type="number"
@@ -203,7 +263,12 @@ export function DealForm({
             {...form.register('value_usd', { valueAsNumber: true })}
           />
         </Field>
-        <Field id="deal-term" label="Contract term (months)" required error={errors.term_months?.message}>
+        <Field
+          id="deal-term"
+          label="Contract term (months)"
+          required
+          error={errors.term_months?.message}
+        >
           <Input
             id="deal-term"
             type="number"
@@ -220,13 +285,22 @@ export function DealForm({
             {...form.register('close_date', { required: 'Required.' })}
           />
         </Field>
-        <div className="grid content-end gap-1.5">
-          <span className="text-xs font-medium text-muted-text">TCV</span>
-          <span className="num flex h-9 items-center" data-testid="form-tcv">
-            {Number.isFinite(tcv) ? formatMoney(tcv) : '–'}
-          </span>
-        </div>
+        <DealTcv control={form.control} />
       </div>
-    </FormDialog>
+    </>
+  )
+}
+
+/** The total contract value, worked out as the ACV and term are typed. */
+function DealTcv({ control }: { control: Control<DealInput> }) {
+  const [value, term] = useWatch({ control, name: ['value_usd', 'term_months'] })
+  const tcv = Math.round((Number(value) * Number(term)) / MONTHS_IN_YEAR)
+  return (
+    <div className="grid content-end gap-1.5">
+      <span className="text-xs font-medium text-muted-text">TCV</span>
+      <span className="num flex h-9 items-center" data-testid="form-tcv">
+        {Number.isFinite(tcv) ? formatMoney(tcv) : '–'}
+      </span>
+    </div>
   )
 }

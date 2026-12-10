@@ -44,7 +44,9 @@ test("one logged on a deal shows on its main contact's timeline", async ({ page,
 
 test('a stage change adds its entry, with no Edit or Delete', async ({ page, request }) => {
   const ids = await makeBook(request, {}, { stage: 'proposal' })
-  const moved = await request.post(`/api/deals/${ids.dealId}/move`, { data: { stage: 'negotiation', index: 0 } })
+  const moved = await request.post(`/api/deals/${ids.dealId}/move`, {
+    data: { stage: 'negotiation', index: 0 },
+  })
   expect(moved.ok()).toBeTruthy()
   await page.goto(`/deals/${ids.dealId}`)
   const entry = entries(page).filter({ hasText: 'Moved from Proposal to Negotiation' })
@@ -57,13 +59,19 @@ test('edit and delete an activity', async ({ page, request }) => {
   const ids = await makeBook(request)
   await page.goto(`/contacts/${ids.contactId}`)
   await log(page, 'Note', 'First draft')
-  await entries(page).first().getByRole('button', { name: /Actions/ }).click()
+  await entries(page)
+    .first()
+    .getByRole('button', { name: /Actions/ })
+    .click()
   await page.getByRole('menuitem', { name: 'Edit' }).click()
   await page.getByRole('dialog').getByLabel('What happened').fill('Second draft')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(entries(page).first()).toContainText('Second draft')
 
-  await entries(page).first().getByRole('button', { name: /Actions/ }).click()
+  await entries(page)
+    .first()
+    .getByRole('button', { name: /Actions/ })
+    .click()
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('Nothing else goes with it.')
   await page.getByRole('button', { name: 'Delete' }).click()

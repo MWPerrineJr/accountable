@@ -35,11 +35,25 @@ function fullAmount(page: Page, tile: string) {
 }
 
 async function expectTilesMatch(page: Page, tiles: Dashboard['tiles']) {
-  await expect(fullAmount(page, 'won-this-month')).toHaveAttribute('title', dollars(tiles.won_this_month))
-  await expect(fullAmount(page, 'won-last-12-months')).toHaveAttribute('title', dollars(tiles.won_last_12_months))
-  await expect(fullAmount(page, 'open-pipeline')).toHaveAttribute('title', dollars(tiles.open_pipeline))
-  await expect(fullAmount(page, 'expected-revenue')).toHaveAttribute('title', dollars(tiles.expected_revenue))
-  await expect(page.getByTestId('tile-win-rate-figure')).toHaveText(tiles.win_rate === null ? '–' : `${tiles.win_rate}%`)
+  await expect(fullAmount(page, 'won-this-month')).toHaveAttribute(
+    'title',
+    dollars(tiles.won_this_month),
+  )
+  await expect(fullAmount(page, 'won-last-12-months')).toHaveAttribute(
+    'title',
+    dollars(tiles.won_last_12_months),
+  )
+  await expect(fullAmount(page, 'open-pipeline')).toHaveAttribute(
+    'title',
+    dollars(tiles.open_pipeline),
+  )
+  await expect(fullAmount(page, 'expected-revenue')).toHaveAttribute(
+    'title',
+    dollars(tiles.expected_revenue),
+  )
+  await expect(page.getByTestId('tile-win-rate-figure')).toHaveText(
+    tiles.win_rate === null ? '–' : `${tiles.win_rate}%`,
+  )
   await expect(page.getByTestId('tile-overdue-figure')).toHaveText(String(tiles.overdue_follow_ups))
 }
 
@@ -56,12 +70,17 @@ test('the tiles match /api/dashboard', async ({ page, request }) => {
   const dashboard = await getJson<Dashboard>(request, '/dashboard')
   await expectTilesMatch(page, dashboard.tiles)
   const overdue = page.getByTestId('tile-overdue-figure')
-  if (dashboard.tiles.overdue_follow_ups > 0) await expect(overdue).toHaveCSS('color', 'rgb(201, 32, 74)')
+  if (dashboard.tiles.overdue_follow_ups > 0)
+    await expect(overdue).toHaveCSS('color', 'rgb(201, 32, 74)')
 })
 
 test('marking a deal Won changes revenue won and the tiles', async ({ page, request }) => {
   const name = unique('Winner deal')
-  const { dealId } = await makeBook(request, { deal: name }, { stage: 'negotiation', value_usd: 40_000 })
+  const { dealId } = await makeBook(
+    request,
+    { deal: name },
+    { stage: 'negotiation', value_usd: 40_000 },
+  )
   await page.goto('/')
   const before = (await getJson<Dashboard>(request, '/dashboard')).tiles
   await expectTilesMatch(page, before)
@@ -82,12 +101,23 @@ test('marking a deal Won changes revenue won and the tiles', async ({ page, requ
   await expectTilesMatch(page, after)
 })
 
-test('a new follow-up shows under Upcoming, an old one under Overdue, and ticking one removes it', async ({ page, request }) => {
+test('a new follow-up shows under Upcoming, an old one under Overdue, and ticking one removes it', async ({
+  page,
+  request,
+}) => {
   const { contactId, dealId } = await makeBook(request)
   const soon = unique('Call back soon')
   const old = unique('Long overdue chase')
-  await logActivity(request, { contact_id: contactId, description: soon, follow_up_date: daysFromToday(3) })
-  await logActivity(request, { deal_id: dealId, description: old, follow_up_date: daysFromToday(-40) })
+  await logActivity(request, {
+    contact_id: contactId,
+    description: soon,
+    follow_up_date: daysFromToday(3),
+  })
+  await logActivity(request, {
+    deal_id: dealId,
+    description: old,
+    follow_up_date: daysFromToday(-40),
+  })
   await page.goto('/')
 
   const upcoming = await group(page, 'Upcoming')
@@ -100,9 +130,9 @@ test('a new follow-up shows under Upcoming, an old one under Overdue, and tickin
   await oldRow.getByRole('checkbox', { name: `Done: ${old}` }).click()
   await expect(oldRow).toHaveCount(0)
   await expect(page.getByTestId('tile-overdue-figure')).toHaveText(String(overdueCount - 1))
-  await expect.poll(async () => (await getJson<Dashboard>(request, '/dashboard')).tiles.overdue_follow_ups).toBe(
-    overdueCount - 1,
-  )
+  await expect
+    .poll(async () => (await getJson<Dashboard>(request, '/dashboard')).tiles.overdue_follow_ups)
+    .toBe(overdueCount - 1)
 
   await page.reload()
   // It stays in Recent activity, as it was logged just now, but not among the follow-ups.
@@ -113,11 +143,19 @@ test('the charts, the funnel and the pipeline visual are there', async ({ page }
   await page.goto('/')
   await expect(page.getByTestId('revenue-chart').locator('.recharts-area-curve')).toHaveCount(1)
   await expect(page.getByTestId('revenue-chart').getByText('In progress')).toBeVisible()
-  await expect(page.getByTestId('deals-won-chart').locator('.recharts-bar-rectangle')).toHaveCount(12)
-  await expect(page.getByTestId('deals-won-chart').locator('[fill="url(#in-progress-hatch)"]')).toHaveCount(1)
-  await expect(page.getByTestId('pipeline-by-stage').locator('.recharts-bar-rectangle')).toHaveCount(8)
+  await expect(page.getByTestId('deals-won-chart').locator('.recharts-bar-rectangle')).toHaveCount(
+    12,
+  )
+  await expect(
+    page.getByTestId('deals-won-chart').locator('[fill="url(#in-progress-hatch)"]'),
+  ).toHaveCount(1)
+  await expect(
+    page.getByTestId('pipeline-by-stage').locator('.recharts-bar-rectangle'),
+  ).toHaveCount(8)
   for (const stage of ['New', 'Qualified', 'Proposal', 'Negotiation']) {
-    await expect(page.getByTestId('pipeline-by-stage').getByText(stage, { exact: true })).toBeVisible()
+    await expect(
+      page.getByTestId('pipeline-by-stage').getByText(stage, { exact: true }),
+    ).toBeVisible()
   }
   await expect(page.getByTestId('funnel-won-count')).toBeVisible()
   await expect(page.getByTestId('recent-activity')).toHaveCount(10)

@@ -1,0 +1,7 @@
+# Prettier formats the app's frontend, end-to-end tests and scripts only.
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+package-lock.json

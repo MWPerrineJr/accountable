@@ -66,7 +66,11 @@ export default function Organizations() {
           onOpen={(o) => navigate(`/organizations/${o.id}`)}
           onEdit={setEditing}
           onDelete={setDeleting}
-          empty={search ? 'No organization matches your search.' : 'No organizations yet. Add the first one.'}
+          empty={
+            search
+              ? 'No organization matches your search.'
+              : 'No organizations yet. Add the first one.'
+          }
         />
       ) : (
         <Loading error={organizations.error} />

@@ -49,7 +49,12 @@ const COLUMNS: Column<Contact>[] = [
   },
   { id: 'job_title', header: 'Job title', value: (c) => c.job_title },
   { id: 'email', header: 'Email', value: (c) => c.email, className: 'text-muted-text' },
-  { id: 'phone', header: 'Phone', value: (c) => c.phone, className: 'num whitespace-nowrap text-muted-text' },
+  {
+    id: 'phone',
+    header: 'Phone',
+    value: (c) => c.phone,
+    className: 'num whitespace-nowrap text-muted-text',
+  },
   {
     id: 'status',
     header: 'Status',
@@ -89,7 +94,11 @@ export default function Contacts() {
           onOpen={(c) => navigate(`/contacts/${c.id}`)}
           onEdit={setEditing}
           onDelete={setDeleting}
-          empty={search || status !== 'all' ? 'No contact matches.' : 'No contacts yet. Add the first one.'}
+          empty={
+            search || status !== 'all'
+              ? 'No contact matches.'
+              : 'No contacts yet. Add the first one.'
+          }
         />
       ) : (
         <Loading error={contacts.error} />

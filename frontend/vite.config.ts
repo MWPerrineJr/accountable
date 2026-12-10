@@ -21,5 +21,12 @@ export default defineConfig({
     // A stray test.only fails the run instead of quietly skipping every other test.
     allowOnly: false,
     css: false,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+      // npm test fails if the unit tests cover less than this.
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 80 },
+    },
   },
 })

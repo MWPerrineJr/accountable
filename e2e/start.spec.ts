@@ -4,7 +4,10 @@ import { getJson } from './helpers'
 test('the app opens on the dashboard', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.getByTestId('tile-open-pipeline-figure')).toHaveText(/^\$/)
   await expect(page.getByTestId('funnel-new-count')).toBeVisible()
 })

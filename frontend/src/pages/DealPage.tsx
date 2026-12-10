@@ -17,7 +17,15 @@ import { stageLabel } from '@/lib/stages'
 import { cn } from '@/lib/utils'
 import { NotFound } from './OrganizationPage'
 
-function Figure({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
+function Figure({
+  label,
+  children,
+  testId,
+}: {
+  label: string
+  children: ReactNode
+  testId: string
+}) {
   return (
     <div className="rounded-[14px] bg-panel px-5 py-4">
       <p className="text-xs font-medium text-muted-text">{label}</p>
@@ -43,7 +51,10 @@ export default function DealPage() {
 
   return (
     <>
-      <PageHeader title={deal.name} subtitle={`${deal.organization_name} · ${stageLabel(deal.stage)}`}>
+      <PageHeader
+        title={deal.name}
+        subtitle={`${deal.organization_name} · ${stageLabel(deal.stage)}`}
+      >
         <Button variant="outline" onClick={() => setDialog('edit')}>
           <Pencil /> Edit
         </Button>
@@ -66,7 +77,9 @@ export default function DealPage() {
         </Figure>
         <Figure label="Close date" testId="deal-close-date">
           <span className="flex items-center gap-2">
-            <span className={cn(deal.late && 'text-alert-text')}>{formatDate(deal.close_date)}</span>
+            <span className={cn(deal.late && 'text-alert-text')}>
+              {formatDate(deal.close_date)}
+            </span>
             {deal.late && <LateBadge />}
           </span>
         </Figure>
@@ -75,7 +88,10 @@ export default function DealPage() {
         <Panel title="Details">
           <dl className="grid grid-cols-2 gap-4">
             <Detail label="Organization">
-              <Link to={`/organizations/${deal.organization_id}`} className="text-info-text hover:underline">
+              <Link
+                to={`/organizations/${deal.organization_id}`}
+                className="text-info-text hover:underline"
+              >
                 {deal.organization_name}
               </Link>
             </Detail>

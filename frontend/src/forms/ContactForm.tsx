@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, type UseFormReturn } from 'react-hook-form'
 import { api, type Contact, type ContactInput } from '@/api'
 import { STATUS_LABELS } from '@/components/Badges'
-import { RecordCombobox } from '@/components/RecordCombobox'
+import { RecordCombobox, type ComboOption } from '@/components/RecordCombobox'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -13,8 +12,31 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Field, FormDialog, useSaveHandler } from './FormDialog'
+import { useOrganizationOptions } from './options'
 
 const FIELDS = ['name', 'organization_id', 'email', 'phone', 'job_title', 'status']
+
+/** What the form starts with: the contact being edited, or a blank new one. */
+function contactValues(contact?: Contact, organizationId?: number): ContactInput {
+  if (!contact) {
+    return {
+      name: '',
+      organization_id: organizationId ?? null,
+      email: '',
+      phone: '',
+      job_title: '',
+      status: 'lead',
+    }
+  }
+  return {
+    name: contact.name,
+    organization_id: contact.organization_id,
+    email: contact.email,
+    phone: contact.phone,
+    job_title: contact.job_title,
+    status: contact.status,
+  }
+}
 
 export function ContactForm({
   open,
@@ -30,18 +52,8 @@ export function ContactForm({
   organizationId?: number
   onSaved?: (saved: Contact) => void
 }) {
-  const organizations = useQuery({ queryKey: ['organizations'], queryFn: api.organizations, enabled: open })
-  const form = useForm<ContactInput>({
-    values: {
-      name: contact?.name ?? '',
-      organization_id: contact?.organization_id ?? organizationId ?? null,
-      email: contact?.email ?? '',
-      phone: contact?.phone ?? '',
-      job_title: contact?.job_title ?? '',
-      status: contact?.status ?? 'lead',
-    },
-  })
-  const { errors, isSubmitting } = form.formState
+  const organizationOptions = useOrganizationOptions(open)
+  const form = useForm<ContactInput>({ values: contactValues(contact, organizationId) })
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, FIELDS)
 
@@ -60,26 +72,43 @@ export function ContactForm({
     }
   })
 
-  const options = (organizations.data ?? []).map((o) => ({ id: o.id, label: o.name, detail: o.industry }))
-
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
       title={contact ? 'Edit contact' : 'Add contact'}
       onSubmit={submit}
-      saving={isSubmitting}
+      saving={form.formState.isSubmitting}
       formError={formError}
     >
+      <ContactFields form={form} organizationOptions={organizationOptions} />
+    </FormDialog>
+  )
+}
+
+function ContactFields({
+  form,
+  organizationOptions,
+}: {
+  form: UseFormReturn<ContactInput>
+  organizationOptions: ComboOption[]
+}) {
+  const { errors } = form.formState
+  return (
+    <>
       <Field id="contact-name" label="Name" required error={errors.name?.message}>
         <Input
           id="contact-name"
-          autoFocus
           aria-invalid={!!errors.name}
           {...form.register('name', { validate: (v) => v.trim() !== '' || 'Required.' })}
         />
       </Field>
-      <Field id="contact-organization" label="Organization" required error={errors.organization_id?.message}>
+      <Field
+        id="contact-organization"
+        label="Organization"
+        required
+        error={errors.organization_id?.message}
+      >
         <Controller
           control={form.control}
           name="organization_id"
@@ -87,7 +116,7 @@ export function ContactForm({
           render={({ field }) => (
             <RecordCombobox
               id="contact-organization"
-              options={options}
+              options={organizationOptions}
               value={field.value}
               onChange={field.onChange}
               placeholder="Choose an organization"
@@ -128,6 +157,6 @@ export function ContactForm({
           <Input id="contact-phone" type="tel" {...form.register('phone')} />
         </Field>
       </div>
-    </FormDialog>
+    </>
   )
 }

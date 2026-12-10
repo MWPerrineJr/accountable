@@ -50,7 +50,7 @@ def busiest(table, column) -> int:
             .group_by(column)
             .order_by(func.count().desc())
             .limit(1)
-        ).scalar()
+        ).scalar_one()
 
 
 def median_ms(call: Callable[[], object]) -> float:

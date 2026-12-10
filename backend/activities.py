@@ -122,14 +122,16 @@ def create_activity(conn: Connection, data: ActivityCreate) -> int:
     """Log an activity on a contact or a deal and return its id."""
     if data.contact_id is not None:
         _check_record(conn, contacts, data.contact_id, "contact_id")
-    else:
+    if data.deal_id is not None:
         _check_record(conn, deals, data.deal_id, "deal_id")
     now = db.utc_now()
     values = data.model_dump()
     values["occurred_at"] = as_local(data.occurred_at) if data.occurred_at else local_now()
     return conn.execute(
-        activities.insert().values(**values, created_at=now, updated_at=now)
-    ).inserted_primary_key[0]
+        activities.insert()
+        .values(**values, created_at=now, updated_at=now)
+        .returning(activities.c.id)
+    ).scalar_one()
 
 
 def check_not_stage_change(conn: Connection, activity_id: int) -> None:

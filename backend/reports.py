@@ -185,19 +185,26 @@ def funnel(conn: Connection, start: date, end: date) -> dict:
         )
     ).one()
     reached = {row.furthest_stage: row for row in rows}
-    funnel_rows = []
-    for index, stage in enumerate(stages.FUNNEL_STAGES):
+    counts: list[int] = []
+    values: list[int] = []
+    for index in range(len(stages.FUNNEL_STAGES)):
         at_or_beyond = [reached[s] for s in stages.FUNNEL_STAGES[index:] if s in reached]
-        funnel_rows.append(
-            {
-                "stage": stage,
-                "count": sum(r.count for r in at_or_beyond),
-                "value": sum(r.value for r in at_or_beyond),
-            }
+        counts.append(sum(r.count for r in at_or_beyond))
+        values.append(sum(r.value for r in at_or_beyond))
+    next_counts = counts[1:] + [None]
+    funnel_rows = [
+        {
+            "stage": stage,
+            "count": count,
+            "value": value,
+            "share_to_next": (
+                percent(next_count, count) if next_count is not None and count > 0 else None
+            ),
+        }
+        for stage, count, value, next_count in zip(
+            stages.FUNNEL_STAGES, counts, values, next_counts, strict=True
         )
-    for row, next_row in zip(funnel_rows, funnel_rows[1:] + [None], strict=True):
-        has_next = next_row is not None and row["count"] > 0
-        row["share_to_next"] = percent(next_row["count"], row["count"]) if has_next else None
+    ]
     return {
         "start": start,
         "end": end,

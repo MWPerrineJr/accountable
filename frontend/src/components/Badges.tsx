@@ -2,7 +2,8 @@ import type { ContactStatus, Stage } from '@/api'
 import { stageStyle } from '@/lib/stages'
 import { cn } from '@/lib/utils'
 
-const pill = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
+const pill =
+  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap'
 
 /** A pill in the stage's color with the text color the brand gives that color. */
 export function StageBadge({ stage }: { stage: Stage }) {

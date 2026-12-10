@@ -2,7 +2,11 @@ import { expect, test } from './fixtures'
 import { makeBook, makeContact, unique } from './helpers'
 
 test("each record's page shows its linked records", async ({ page, request }) => {
-  const names = { organization: unique('Linked Co'), contact: unique('Linked Person'), deal: unique('Linked deal') }
+  const names = {
+    organization: unique('Linked Co'),
+    contact: unique('Linked Person'),
+    deal: unique('Linked deal'),
+  }
   const ids = await makeBook(request, names)
   const second = unique('Second Person')
   await makeContact(request, ids.organizationId, second)
@@ -25,11 +29,17 @@ test("each record's page shows its linked records", async ({ page, request }) =>
   await expect(page.getByRole('link', { name: names.contact })).toBeVisible()
 })
 
-test("the deal page shows ACV, TCV, probability and close date", async ({ page, request }) => {
+test('the deal page shows ACV, TCV, probability and close date', async ({ page, request }) => {
   const ids = await makeBook(
     request,
     {},
-    { value_usd: 36_000, term_months: 36, stage: 'negotiation', probability: 80, close_date: '2027-03-31' },
+    {
+      value_usd: 36_000,
+      term_months: 36,
+      stage: 'negotiation',
+      probability: 80,
+      close_date: '2027-03-31',
+    },
   )
   await page.goto(`/deals/${ids.dealId}`)
   await expect(page.getByTestId('deal-stage')).toHaveText('Negotiation')

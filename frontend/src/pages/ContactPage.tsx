@@ -46,7 +46,10 @@ export default function ContactPage() {
           <Panel title="Details">
             <dl className="grid grid-cols-2 gap-4">
               <Detail label="Organization">
-                <Link to={`/organizations/${contact.organization_id}`} className="text-info-text hover:underline">
+                <Link
+                  to={`/organizations/${contact.organization_id}`}
+                  className="text-info-text hover:underline"
+                >
                   {contact.organization_name}
                 </Link>
               </Detail>
@@ -61,7 +64,9 @@ export default function ContactPage() {
                   </a>
                 )}
               </Detail>
-              <Detail label="Phone">{contact.phone && <span className="num">{contact.phone}</span>}</Detail>
+              <Detail label="Phone">
+                {contact.phone && <span className="num">{contact.phone}</span>}
+              </Detail>
             </dl>
           </Panel>
           <Panel

@@ -17,7 +17,9 @@ function deal(id: number, stage: Stage, position: number, extra: Partial<Deal> =
     value_usd: 10_000,
     term_months: 12,
     tcv: 10_000,
-    probability: { new: 10, qualified: 25, proposal: 50, negotiation: 75, won: 100, lost: 0 }[stage],
+    probability: { new: 10, qualified: 25, proposal: 50, negotiation: 75, won: 100, lost: 0 }[
+      stage
+    ],
     close_date: '2027-01-15',
     position,
     created_at: '2026-11-01T10:00:00',

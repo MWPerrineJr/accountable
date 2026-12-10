@@ -24,7 +24,9 @@ describe('periodContaining', () => {
     expect(asText(periodContaining('month', TODAY))).toBe('2026-12-01..2026-12-31')
     expect(asText(periodContaining('half', TODAY))).toBe('2026-07-01..2026-12-31')
     expect(asText(periodContaining('year', TODAY))).toBe('2026-01-01..2026-12-31')
-    expect(asText(periodContaining('quarter', new Date(2026, 1, 28)))).toBe('2026-01-01..2026-03-31')
+    expect(asText(periodContaining('quarter', new Date(2026, 1, 28)))).toBe(
+      '2026-01-01..2026-03-31',
+    )
     expect(asText(periodContaining('half', new Date(2026, 5, 30)))).toBe('2026-01-01..2026-06-30')
   })
 

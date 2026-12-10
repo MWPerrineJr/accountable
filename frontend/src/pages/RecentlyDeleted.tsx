@@ -7,7 +7,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { formatWhen, plural } from '@/lib/format'
 
-const TYPE_LABELS = { organization: 'Organization', contact: 'Contact', deal: 'Deal', activity: 'Activity' }
+const TYPE_LABELS = {
+  organization: 'Organization',
+  contact: 'Contact',
+  deal: 'Deal',
+  activity: 'Activity',
+}
 
 function RestoreButton({ deletion }: { deletion: Deletion }) {
   const queryClient = useQueryClient()
@@ -17,7 +22,8 @@ function RestoreButton({ deletion }: { deletion: Deletion }) {
       toast.success(`Restored ${deletion.label}`)
       await queryClient.invalidateQueries()
     },
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Couldn't restore it."),
+    onError: (error) =>
+      toast.error(error instanceof ApiError ? error.message : "Couldn't restore it."),
   })
   return (
     <Button
@@ -76,7 +82,9 @@ export default function RecentlyDeleted() {
                   <td className="num px-4 py-3 text-right">{plural(deletion.days_left, 'day')}</td>
                   <td className="px-4 py-3 pr-6 text-right">
                     {deletion.blocked ? (
-                      <span className="text-xs font-medium text-alert-text">{deletion.blocked}</span>
+                      <span className="text-xs font-medium text-alert-text">
+                        {deletion.blocked}
+                      </span>
                     ) : (
                       <RestoreButton deletion={deletion} />
                     )}

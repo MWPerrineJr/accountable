@@ -57,7 +57,6 @@ export function OrganizationForm({
       <Field id="org-name" label="Name" required error={errors.name?.message}>
         <Input
           id="org-name"
-          autoFocus
           aria-invalid={!!errors.name}
           {...form.register('name', { validate: (v) => v.trim() !== '' || 'Required.' })}
         />

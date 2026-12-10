@@ -13,13 +13,19 @@ const SHOWN_AT_FIRST = 4
 export function RecordLink({ activity }: { activity: Activity }) {
   if (activity.deal_id) {
     return (
-      <Link to={`/deals/${activity.deal_id}`} className="block w-fit text-xs text-info-text hover:underline">
+      <Link
+        to={`/deals/${activity.deal_id}`}
+        className="block w-fit text-xs text-info-text hover:underline"
+      >
         {activity.deal_name}
       </Link>
     )
   }
   return (
-    <Link to={`/contacts/${activity.contact_id}`} className="block w-fit text-xs text-info-text hover:underline">
+    <Link
+      to={`/contacts/${activity.contact_id}`}
+      className="block w-fit text-xs text-info-text hover:underline"
+    >
       {activity.contact_name}
       {activity.organization_name && ` · ${activity.organization_name}`}
     </Link>
@@ -30,7 +36,10 @@ function FollowUpRow({ activity, overdue }: { activity: Activity; overdue: boole
   const markDone = useMarkDone()
   return (
     <li
-      className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5', overdue ? 'bg-alert-tint' : 'bg-page')}
+      className={cn(
+        'flex items-center gap-3 rounded-xl px-3 py-2.5',
+        overdue ? 'bg-alert-tint' : 'bg-page',
+      )}
       data-testid="follow-up"
     >
       <Checkbox
@@ -42,7 +51,12 @@ function FollowUpRow({ activity, overdue }: { activity: Activity; overdue: boole
         <p className="truncate leading-tight font-medium">{activity.description}</p>
         <RecordLink activity={activity} />
       </div>
-      <span className={cn('ml-auto text-xs font-semibold whitespace-nowrap', overdue && 'text-alert-text')}>
+      <span
+        className={cn(
+          'ml-auto text-xs font-semibold whitespace-nowrap',
+          overdue && 'text-alert-text',
+        )}
+      >
         {describeDue(activity.follow_up_date ?? '')}
       </span>
     </li>
@@ -59,7 +73,9 @@ function Group({ title, items, overdue }: { title: string; items: Activity[]; ov
         {title} · {items.length}
       </h3>
       {items.length === 0 ? (
-        <p className="text-xs text-muted-text">{overdue ? 'Nothing overdue.' : 'Nothing due in the next 14 days.'}</p>
+        <p className="text-xs text-muted-text">
+          {overdue ? 'Nothing overdue.' : 'Nothing due in the next 14 days.'}
+        </p>
       ) : (
         <ul className="space-y-1.5">
           {shown.map((activity) => (

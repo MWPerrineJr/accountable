@@ -14,7 +14,7 @@ from backend.tables import organizations
 
 def count(table) -> int:
     with db.get_engine().connect() as conn:
-        return conn.execute(select(func.count()).select_from(table)).scalar()
+        return conn.execute(select(func.count()).select_from(table)).scalar_one()
 
 
 def test_data_survives_a_restart() -> None:

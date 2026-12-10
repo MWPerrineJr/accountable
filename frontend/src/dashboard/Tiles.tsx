@@ -20,7 +20,10 @@ function Tile({ id, label, figure, full, note, alert = false }: TileProps) {
     <div className="rounded-[14px] bg-panel p-5" data-testid={`tile-${id}`}>
       <p className="text-xs font-medium text-muted-text">{label}</p>
       <p
-        className={cn('num mt-2.5 text-[28px] leading-tight font-medium tracking-[-0.02em]', alert && 'text-alert-text')}
+        className={cn(
+          'num mt-2.5 text-[28px] leading-tight font-medium tracking-[-0.02em]',
+          alert && 'text-alert-text',
+        )}
         title={full}
         data-testid={`tile-${id}-figure`}
       >
@@ -59,18 +62,31 @@ export function Tiles({ dashboard }: { dashboard: Dashboard }) {
         {...money(tiles.open_pipeline)}
         note={plural(tiles.open_deals, 'open deal')}
       />
-      <Tile id="expected-revenue" label="Expected revenue" {...money(tiles.expected_revenue)} note="Value × probability" />
+      <Tile
+        id="expected-revenue"
+        label="Expected revenue"
+        {...money(tiles.expected_revenue)}
+        note="Value × probability"
+      />
       <Tile
         id="win-rate"
         label="Win rate, last 90 days"
         figure={tiles.win_rate === null ? '–' : `${tiles.win_rate}%`}
-        note={closed ? `${tiles.won_last_90_days} won, ${tiles.lost_last_90_days} lost` : 'No deals closed'}
+        note={
+          closed
+            ? `${tiles.won_last_90_days} won, ${tiles.lost_last_90_days} lost`
+            : 'No deals closed'
+        }
       />
       <Tile
         id="overdue"
         label="Overdue follow-ups"
         figure={String(tiles.overdue_follow_ups)}
-        note={tiles.oldest_overdue ? `Oldest due ${format(parseIsoDate(tiles.oldest_overdue), 'd MMM')}` : 'All caught up'}
+        note={
+          tiles.oldest_overdue
+            ? `Oldest due ${format(parseIsoDate(tiles.oldest_overdue), 'd MMM')}`
+            : 'All caught up'
+        }
         alert={tiles.overdue_follow_ups > 0}
       />
     </div>

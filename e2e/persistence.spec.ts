@@ -2,7 +2,9 @@ import { expect, test } from './fixtures'
 import { row, rowAction, search, unique } from './helpers'
 
 // A restart is tested in tests/test_startup.py.
-test('added, edited and deleted records are as they were left after a refresh', async ({ page }) => {
+test('added, edited and deleted records are as they were left after a refresh', async ({
+  page,
+}) => {
   const kept = unique('Kept Ltd')
   const gone = unique('Gone Ltd')
   await page.goto('/organizations')

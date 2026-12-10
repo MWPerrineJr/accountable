@@ -3,11 +3,25 @@ import { expect, test } from './fixtures'
 import { getJson } from './helpers'
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ]
 const STAGE_LABELS: Record<string, string> = {
-  new: 'New', qualified: 'Qualified', proposal: 'Proposal', negotiation: 'Negotiation', won: 'Won',
+  new: 'New',
+  qualified: 'Qualified',
+  proposal: 'Proposal',
+  negotiation: 'Negotiation',
+  won: 'Won',
 }
 
 type FunnelRow = { stage: string; count: number; value: number; share_to_next: number | null }
@@ -86,7 +100,10 @@ test('opens on the current quarter and matches the API', async ({ page, request 
   await expect(page.getByRole('button', { name: 'Next period' })).toBeDisabled()
 })
 
-test('month, half-year and year, with Previous and Next, match the API', async ({ page, request }) => {
+test('month, half-year and year, with Previous and Next, match the API', async ({
+  page,
+  request,
+}) => {
   const today = new Date()
   await page.goto('/')
   await checkMatchesApi(page, request)

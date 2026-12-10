@@ -7,7 +7,7 @@ from conftest import make_contact, make_deal, make_org
 from sqlalchemy import select
 
 from backend import deals, stages
-from backend.schemas import DealMove, DealUpdate
+from backend.schemas import DealMove, DealUpdate, Stage
 from backend.tables import activities
 
 DEFAULTS = {"new": 10, "qualified": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0}
@@ -17,7 +17,7 @@ def read(conn, deal_id: int, today: date) -> dict:
     return deals.get_deal(conn, deal_id, today)
 
 
-def move(conn, deal_id: int, stage: str, today: date, index: int = 0) -> dict:
+def move(conn, deal_id: int, stage: Stage, today: date, index: int = 0) -> dict:
     deals.move_deal(conn, deal_id, DealMove(stage=stage, index=index), today)
     return read(conn, deal_id, today)
 

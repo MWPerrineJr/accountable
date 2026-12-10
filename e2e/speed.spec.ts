@@ -75,14 +75,24 @@ test('moving between pages, searching and sorting', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('funnel-new-count')).toBeVisible()
   const visits: [string, string][] = [
-    ['Pipeline', `return ${titled('Pipeline')} && !!document.querySelector('[data-testid=deal-card]')`],
+    [
+      'Pipeline',
+      `return ${titled('Pipeline')} && !!document.querySelector('[data-testid=deal-card]')`,
+    ],
     ['Deals', tableShows('Deals')],
     ['Contacts', tableShows('Contacts')],
     ['Organizations', tableShows('Organizations')],
-    ['Dashboard', `return ${titled('Dashboard')} && !!document.querySelector('[data-testid=funnel-new-count]')`],
+    [
+      'Dashboard',
+      `return ${titled('Dashboard')} && !!document.querySelector('[data-testid=funnel-new-count]')`,
+    ],
   ]
   for (const [link, isDone] of visits) {
-    const ms = await timed(page, () => page.getByRole('link', { name: link, exact: true }).click(), isDone)
+    const ms = await timed(
+      page,
+      () => page.getByRole('link', { name: link, exact: true }).click(),
+      isDone,
+    )
     expectFast(`open ${link}`, ms)
   }
 
@@ -91,7 +101,10 @@ test('moving between pages, searching and sorting', async ({ page }) => {
   const name = (await page.locator('tbody tr td').first().innerText()).trim()
   const search = page.getByRole('searchbox', { name: 'Search contacts' })
   // A search for one name leaves a handful of the 1,000 contacts.
-  expectFast('search', await timed(page, () => search.fill(name), `return ${rowCount} < 50 && ${rowsInclude(name)}`))
+  expectFast(
+    'search',
+    await timed(page, () => search.fill(name), `return ${rowCount} < 50 && ${rowsInclude(name)}`),
+  )
   await search.fill('')
   await expect(page.locator('tbody tr')).toHaveCount(50)
 
@@ -111,22 +124,39 @@ test('saving, deleting and undoing', async ({ page, request }) => {
   await page.getByLabel('Industry').fill('Logistics')
   await settledDialog(page, 'dialog')
   const saved = `return ${noDialog} && ${rowsInclude('Logistics')}`
-  expectFast('save', await timed(page, () => page.getByRole('button', { name: 'Save' }).click(), saved))
+  expectFast(
+    'save',
+    await timed(page, () => page.getByRole('button', { name: 'Save' }).click(), saved),
+  )
 
   await rowAction(page, name, 'Delete')
   const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Delete' })
   await expect(confirm).toBeEnabled()
   await settledDialog(page, 'alertdialog')
-  expectFast('delete', await timed(page, () => confirm.click(), `return ${noDialog} && ${rowCount} === 0`))
+  expectFast(
+    'delete',
+    await timed(page, () => confirm.click(), `return ${noDialog} && ${rowCount} === 0`),
+  )
 
-  expectFast('undo', await timed(page, () => page.getByRole('button', { name: 'Undo' }).click(), `return ${rowCount} === 1`))
+  expectFast(
+    'undo',
+    await timed(
+      page,
+      () => page.getByRole('button', { name: 'Undo' }).click(),
+      `return ${rowCount} === 1`,
+    ),
+  )
 })
 
 test('dropping a dragged card', async ({ page, request }) => {
   const { dealId } = await makeBook(request, {}, { stage: 'new' })
   await page.goto('/pipeline')
   const from = await page.locator(`[data-deal-id="${dealId}"]`).boundingBox()
-  const to = await page.getByTestId('column-qualified').getByTestId('deal-card').first().boundingBox()
+  const to = await page
+    .getByTestId('column-qualified')
+    .getByTestId('deal-card')
+    .first()
+    .boundingBox()
   if (!from || !to) throw new Error('No cards to drag between')
   // The drag itself is the person's hand; the timing starts when the card is let go.
   const point = { x: to.x + to.width / 2, y: to.y + to.height * 0.25 }

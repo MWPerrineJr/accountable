@@ -31,7 +31,10 @@ export function NotFound({ what, back }: { what: string; back: string }) {
 export default function OrganizationPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
-  const organization = useQuery({ queryKey: ['organizations', id], queryFn: () => api.organization(id) })
+  const organization = useQuery({
+    queryKey: ['organizations', id],
+    queryFn: () => api.organization(id),
+  })
   const [dialog, setDialog] = useState<'edit' | 'delete' | 'contact' | 'deal' | null>(null)
   const close = (open: boolean) => !open && setDialog(null)
 
@@ -43,7 +46,10 @@ export default function OrganizationPage() {
 
   return (
     <>
-      <PageHeader title={org.name} subtitle={[org.industry, org.website].filter(Boolean).join(' · ') || ' '}>
+      <PageHeader
+        title={org.name}
+        subtitle={[org.industry, org.website].filter(Boolean).join(' · ') || ' '}
+      >
         <Button variant="outline" onClick={() => setDialog('edit')}>
           <Pencil /> Edit
         </Button>
@@ -94,7 +100,11 @@ export default function OrganizationPage() {
             title="Deals"
             subtitle={plural(org.deals.length, 'deal')}
             actions={
-              <Button size="sm" onClick={() => setDialog('deal')} disabled={org.contacts.length === 0}>
+              <Button
+                size="sm"
+                onClick={() => setDialog('deal')}
+                disabled={org.contacts.length === 0}
+              >
                 <Plus /> Add deal
               </Button>
             }

@@ -71,8 +71,10 @@ def create_organization(conn: Connection, data: OrganizationCreate) -> int:
     """Add an organization and return its id."""
     now = db.utc_now()
     return conn.execute(
-        organizations.insert().values(**data.model_dump(), created_at=now, updated_at=now)
-    ).inserted_primary_key[0]
+        organizations.insert()
+        .values(**data.model_dump(), created_at=now, updated_at=now)
+        .returning(organizations.c.id)
+    ).scalar_one()
 
 
 def update_organization(conn: Connection, organization_id: int, data: OrganizationUpdate) -> None:

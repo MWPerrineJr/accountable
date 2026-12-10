@@ -1,8 +1,15 @@
 import { expect, test } from './fixtures'
 import { logActivity, makeBook, makeContact, makeDeal, makeOrganization, unique } from './helpers'
 
-test('the dialog names what goes with an organization, a contact and a deal', async ({ page, request }) => {
-  const names = { organization: unique('Named Co'), contact: unique('Named Person'), deal: unique('Named deal') }
+test('the dialog names what goes with an organization, a contact and a deal', async ({
+  page,
+  request,
+}) => {
+  const names = {
+    organization: unique('Named Co'),
+    contact: unique('Named Person'),
+    deal: unique('Named deal'),
+  }
   const ids = await makeBook(request, names)
   await makeContact(request, ids.organizationId, unique('Other Person'))
   await logActivity(request, { contact_id: ids.contactId, description: 'A note' })
@@ -27,7 +34,10 @@ test('the dialog names what goes with an organization, a contact and a deal', as
   await expect(dialog).toContainText('Also deletes 1 activity.')
 })
 
-test("a blocked organization delete leaves the other organization's deal alone", async ({ page, request }) => {
+test("a blocked organization delete leaves the other organization's deal alone", async ({
+  page,
+  request,
+}) => {
   const leaving = unique('Leaving Co')
   const person = unique('Mover Person')
   const leavingId = await makeOrganization(request, leaving)
@@ -47,7 +57,11 @@ test("a blocked organization delete leaves the other organization's deal alone",
 })
 
 test('Undo brings it all back', async ({ page, request }) => {
-  const names = { organization: unique('Undo Co'), contact: unique('Undo Person'), deal: unique('Undo deal') }
+  const names = {
+    organization: unique('Undo Co'),
+    contact: unique('Undo Person'),
+    deal: unique('Undo deal'),
+  }
   const ids = await makeBook(request, names)
   await page.goto(`/organizations/${ids.organizationId}`)
   await page.getByRole('button', { name: 'Delete' }).click()
@@ -56,14 +70,20 @@ test('Undo brings it all back', async ({ page, request }) => {
   await expect(page.getByText(`Deleted ${names.organization}`)).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
 
-  await expect.poll(async () => (await request.get(`/api/contacts/${ids.contactId}`)).status()).toBe(200)
+  await expect
+    .poll(async () => (await request.get(`/api/contacts/${ids.contactId}`)).status())
+    .toBe(200)
   await page.goto(`/organizations/${ids.organizationId}`)
   await expect(page.getByRole('list', { name: 'Contacts' })).toContainText(names.contact)
   await expect(page.getByRole('list', { name: 'Deals' })).toContainText(names.deal)
 })
 
 test('Recently deleted restores with linked records', async ({ page, request }) => {
-  const names = { organization: unique('Restore Co'), contact: unique('Restore Person'), deal: unique('Restore deal') }
+  const names = {
+    organization: unique('Restore Co'),
+    contact: unique('Restore Person'),
+    deal: unique('Restore deal'),
+  }
   const ids = await makeBook(request, names)
   await request.delete(`/api/organizations/${ids.organizationId}`)
 

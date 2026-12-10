@@ -45,10 +45,18 @@ export function CardBody({ deal, lifted = false }: { deal: Deal; lifted?: boolea
           <p className="truncate text-xs text-muted-text">{deal.organization_name}</p>
         </div>
       </div>
-      <p className="num mt-3 mb-2.5 text-lg font-medium tracking-[-0.02em]">{formatMoney(deal.value_usd)}</p>
+      <p className="num mt-3 mb-2.5 text-lg font-medium tracking-[-0.02em]">
+        {formatMoney(deal.value_usd)}
+      </p>
       <div className="flex flex-wrap gap-1.5 text-[11.5px] font-medium">
-        <span className="num rounded-[7px] bg-page px-2 py-0.5 text-muted-text">{deal.probability}%</span>
-        {deal.late && <span className="rounded-[7px] bg-raspberry px-2 py-0.5 font-semibold text-white">Late</span>}
+        <span className="num rounded-[7px] bg-page px-2 py-0.5 text-muted-text">
+          {deal.probability}%
+        </span>
+        {deal.late && (
+          <span className="rounded-[7px] bg-raspberry px-2 py-0.5 font-semibold text-white">
+            Late
+          </span>
+        )}
         <span
           className={cn(
             'rounded-[7px] px-2 py-0.5',
@@ -67,7 +75,10 @@ export function CardBody({ deal, lifted = false }: { deal: Deal; lifted?: boolea
  * Cerulean line shows where the dragged card will land instead.
  */
 export function DealCard({ deal, dimmed }: { deal: Deal; dimmed: boolean }) {
-  const { setNodeRef, attributes, listeners } = useSortable({ id: deal.id, data: { stage: deal.stage } })
+  const { setNodeRef, attributes, listeners } = useSortable({
+    id: deal.id,
+    data: { stage: deal.stage },
+  })
   return (
     <div
       ref={setNodeRef}
@@ -77,7 +88,10 @@ export function DealCard({ deal, dimmed }: { deal: Deal; dimmed: boolean }) {
       aria-label={`${deal.name}, ${formatMoney(deal.value_usd)}, ${deal.probability}%`}
       data-testid="deal-card"
       data-deal-id={deal.id}
-      className={cn('cursor-grab touch-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-cerulean', dimmed && 'opacity-40')}
+      className={cn(
+        'cursor-grab touch-none rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-cerulean',
+        dimmed && 'opacity-40',
+      )}
     >
       <CardBody deal={deal} />
     </div>

@@ -34,6 +34,7 @@ export function FormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Radix focuses the first field when the dialog opens, so no field needs autoFocus. */}
       <DialogContent className="sm:max-w-lg">
         <form
           noValidate
@@ -103,7 +104,10 @@ export function Field({
  * Saves a form: refreshes every query afterwards, and on a 422 puts each message under its
  * field. Returns the message to show above the buttons when it isn't about one field.
  */
-export function useSaveHandler<T extends FieldValues>(setError: UseFormSetError<T>, fields: string[]) {
+export function useSaveHandler<T extends FieldValues>(
+  setError: UseFormSetError<T>,
+  fields: string[],
+) {
   const queryClient = useQueryClient()
   return async (save: () => Promise<unknown>): Promise<{ ok: boolean; message?: string }> => {
     try {

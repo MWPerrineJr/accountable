@@ -15,7 +15,10 @@ function byPlace(a: Deal, b: Deal): number {
 
 /** The deals each column shows, in place order. Won and Lost only show the last 90 days. */
 export function boardColumns(deals: Deal[]): Record<Stage, Deal[]> {
-  const columns = Object.fromEntries(STAGES.map((s) => [s.key, [] as Deal[]])) as Record<Stage, Deal[]>
+  const columns = Object.fromEntries(STAGES.map((s) => [s.key, [] as Deal[]])) as Record<
+    Stage,
+    Deal[]
+  >
   for (const deal of deals) if (deal.on_board) columns[deal.stage].push(deal)
   for (const stage of Object.keys(columns) as Stage[]) columns[stage].sort(byPlace)
   return columns
@@ -41,7 +44,13 @@ export function boardTotals(deals: Deal[]): BoardTotals {
  * backend: a new stage takes its default probability, closing with a future date closes
  * today, and the column is renumbered with the deal at the index among the shown deals.
  */
-export function moveDeal(deals: Deal[], id: number, stage: Stage, index: number, today: Date): Deal[] {
+export function moveDeal(
+  deals: Deal[],
+  id: number,
+  stage: Stage,
+  index: number,
+  today: Date,
+): Deal[] {
   const moving = deals.find((d) => d.id === id)
   if (!moving) return deals
   const todayIso = isoDate(today)
@@ -49,7 +58,11 @@ export function moveDeal(deals: Deal[], id: number, stage: Stage, index: number,
   if (stage !== moving.stage) {
     moved = { ...moved, probability: DEFAULT_PROBABILITY[stage] }
     if (CLOSED_STAGES.includes(stage)) {
-      moved = { ...moved, late: false, close_date: moved.close_date > todayIso ? todayIso : moved.close_date }
+      moved = {
+        ...moved,
+        late: false,
+        close_date: moved.close_date > todayIso ? todayIso : moved.close_date,
+      }
     }
   }
   const column = deals.filter((d) => d.stage === stage && d.id !== id).sort(byPlace)

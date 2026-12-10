@@ -143,6 +143,8 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 **R21.** The commands work the same on Mac, Linux and Windows, and need no internet to run:
 - `npm run dev` starts the app;
 - `npm test` runs every test;
+- `npm run check` runs the formatting, lint, complexity, type, secret and coverage checks, then every test, and `npm run check:quick` does the same without the end-to-end tests;
+- `npm run format` fixes the formatting;
 - `npm run seed` asks for `yes`, then resets the data to the sample data, which also empties Recently deleted.
 
 The database is filled with the sample data the first time the app starts.
@@ -374,4 +376,4 @@ The Playwright config starts its own backend and frontend on their own ports, wi
 
 ### When a change is done
 
-All of `npm test` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand, with no errors in the console.
+All of `npm run check` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand, with no errors in the console.

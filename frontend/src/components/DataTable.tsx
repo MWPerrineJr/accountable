@@ -79,7 +79,10 @@ export function DataTable<T extends { id: number }>({
   empty: ReactNode
 }) {
   const [sorting, setSorting] = useState<SortingState>([])
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: PAGE_SIZE })
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  })
 
   // A new search starts again from the first page. Done during render, not in an effect,
   // so the table never shows the old page of the new results.
@@ -138,7 +141,9 @@ export function DataTable<T extends { id: number }>({
                     <th
                       key={header.id}
                       scope="col"
-                      aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
+                      aria-sort={
+                        sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined
+                      }
                       className={cn(
                         'px-4 py-3 text-xs font-medium whitespace-nowrap text-muted-text first:pl-6',
                         column?.numeric && 'text-right',
@@ -190,12 +195,18 @@ export function DataTable<T extends { id: number }>({
                 <td className="pr-4 text-right" onClick={(event) => event.stopPropagation()}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Actions for row ${row.id}`}>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Actions for row ${row.id}`}
+                      >
                         <MoreHorizontal />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => onEdit(row.original)}>Edit</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => onEdit(row.original)}>
+                        Edit
+                      </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-alert-text focus:text-alert-text"
                         onSelect={() => onDelete(row.original)}

@@ -23,7 +23,9 @@ async function pages(page: Page): Promise<string[]> {
 
 /** How far the page itself scrolls sideways. */
 function sidewaysScroll(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
 }
 
 for (const width of WIDTHS) {

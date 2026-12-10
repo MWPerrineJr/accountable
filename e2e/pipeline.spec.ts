@@ -1,6 +1,17 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { drag, getJson, makeBook, makeContact, makeDeal, makeOrganization, pick, row, search, unique } from './helpers'
+import {
+  drag,
+  getJson,
+  makeBook,
+  makeContact,
+  makeDeal,
+  makeOrganization,
+  pick,
+  row,
+  search,
+  unique,
+} from './helpers'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -28,7 +39,10 @@ async function dollars(locator: Locator): Promise<number> {
   return Number((await locator.innerText()).replace(/[^\d]/g, ''))
 }
 
-test('drag between columns changes stage and probability, and the Deals table shows both', async ({ page, request }) => {
+test('drag between columns changes stage and probability, and the Deals table shows both', async ({
+  page,
+  request,
+}) => {
   const name = unique('Across deal')
   const { dealId } = await makeBook(request, { deal: name }, { stage: 'new' })
   await page.goto('/pipeline')
@@ -62,7 +76,10 @@ test('drag within a column keeps its place after a refresh', async ({ page, requ
   await expect(cards(page, 'qualified').nth(1)).toHaveAttribute('data-deal-id', String(upper))
 })
 
-test('with the save held back, the board and column totals have already changed', async ({ page, request }) => {
+test('with the save held back, the board and column totals have already changed', async ({
+  page,
+  request,
+}) => {
   const { dealId } = await makeBook(request, {}, { stage: 'new', value_usd: 10_000 })
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
@@ -80,8 +97,12 @@ test('with the save held back, the board and column totals have already changed'
   await drag(page, card(page, dealId), await above(cards(page, 'won').first()))
 
   // Nothing has been saved yet.
-  await expect(page.getByTestId('board-open-value')).toHaveText(`$${(openValue - 10_000).toLocaleString('en-US')}`)
-  await expect(page.getByTestId('board-expected')).toHaveText(`$${(expected - 1_000).toLocaleString('en-US')}`)
+  await expect(page.getByTestId('board-open-value')).toHaveText(
+    `$${(openValue - 10_000).toLocaleString('en-US')}`,
+  )
+  await expect(page.getByTestId('board-expected')).toHaveText(
+    `$${(expected - 1_000).toLocaleString('en-US')}`,
+  )
   await expect(page.getByTestId('column-new-count')).toHaveText(String(newCount - 1))
   await expect(page.getByTestId('column-won-count')).toHaveText(String(wonCount + 1))
   expect((await getJson<{ stage: string }>(request, `/deals/${dealId}`)).stage).toBe('new')
@@ -98,11 +119,17 @@ test.describe('a failed save', () => {
   test('puts the card back with a message', async ({ page, request }) => {
     const { dealId } = await makeBook(request, {}, { stage: 'new' })
     await page.route('**/api/deals/*/move', (route) =>
-      route.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"Server error"}' }),
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: '{"detail":"Server error"}',
+      }),
     )
     await page.goto('/pipeline')
     await drag(page, card(page, dealId), await above(cards(page, 'negotiation').first()))
-    await expect(page.getByText("Couldn't save the move, so the card is back where it was.")).toBeVisible()
+    await expect(
+      page.getByText("Couldn't save the move, so the card is back where it was."),
+    ).toBeVisible()
     await expect(cards(page, 'new').first()).toHaveAttribute('data-deal-id', String(dealId))
     await expect(card(page, dealId)).toContainText('10%')
   })
@@ -148,7 +175,9 @@ test('Won with a future close date gets today', async ({ page, request }) => {
   await expect(cards(page, 'won').first()).toHaveAttribute('data-deal-id', String(dealId))
   await expect(card(page, dealId)).toContainText(today)
   await expect(card(page, dealId)).toContainText('100%')
-  await expect.poll(async () => (await getJson<{ close_date: string }>(request, `/deals/${dealId}`)).close_date).toBe(
-    now.toLocaleDateString('en-CA'),
-  )
+  await expect
+    .poll(
+      async () => (await getJson<{ close_date: string }>(request, `/deals/${dealId}`)).close_date,
+    )
+    .toBe(now.toLocaleDateString('en-CA'))
 })

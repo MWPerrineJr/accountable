@@ -4,7 +4,14 @@ import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
-import { api, ApiError, useMarkDone, type Activity, type ActivityInput, type ActivityType } from '@/api'
+import {
+  api,
+  ApiError,
+  useMarkDone,
+  type Activity,
+  type ActivityInput,
+  type ActivityType,
+} from '@/api'
 import { DeleteDialog } from '@/components/DeleteDialog'
 import { EmptyState } from '@/components/EmptyState'
 import { Panel } from '@/components/PageHeader'
@@ -31,7 +38,10 @@ const TYPES: { value: LoggedType; label: string }[] = [
   { value: 'email', label: 'Email' },
 ]
 
-export const ACTIVITY_STYLE: Record<ActivityType, { label: string; color: string; Icon: typeof Mail }> = {
+export const ACTIVITY_STYLE: Record<
+  ActivityType,
+  { label: string; color: string; Icon: typeof Mail }
+> = {
   stage_change: { label: 'Stage change', color: '#073B4C', Icon: ArrowRightLeft },
   call: { label: 'Call', color: '#FFC145', Icon: Phone },
   email: { label: 'Email', color: '#118AB2', Icon: Mail },
@@ -52,10 +62,20 @@ function forInput(value: string): string {
 
 function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: number }) {
   const form = useForm<ActivityFields>({
-    defaultValues: { type: 'note', description: '', occurred_at: nowForInput(), follow_up_date: '' },
+    defaultValues: {
+      type: 'note',
+      description: '',
+      occurred_at: nowForInput(),
+      follow_up_date: '',
+    },
   })
   const { errors, isSubmitting } = form.formState
-  const handleSave = useSaveHandler(form.setError, ['type', 'description', 'occurred_at', 'follow_up_date'])
+  const handleSave = useSaveHandler(form.setError, [
+    'type',
+    'description',
+    'occurred_at',
+    'follow_up_date',
+  ])
 
   const submit = form.handleSubmit(async (values) => {
     const input: ActivityInput = {
@@ -65,12 +85,22 @@ function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: n
     }
     const result = await handleSave(() => api.createActivity(input))
     if (result.ok) {
-      form.reset({ type: values.type, description: '', occurred_at: nowForInput(), follow_up_date: '' })
+      form.reset({
+        type: values.type,
+        description: '',
+        occurred_at: nowForInput(),
+        follow_up_date: '',
+      })
     }
   })
 
   return (
-    <form onSubmit={submit} noValidate className="grid gap-3 rounded-xl bg-page p-4" aria-label="Log activity">
+    <form
+      onSubmit={submit}
+      noValidate
+      className="grid gap-3 rounded-xl bg-page p-4"
+      aria-label="Log activity"
+    >
       <Controller
         control={form.control}
         name="type"
@@ -78,7 +108,12 @@ function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: n
           <Segmented label="Type" options={TYPES} value={field.value} onChange={field.onChange} />
         )}
       />
-      <Field id="activity-description" label="What happened" required error={errors.description?.message}>
+      <Field
+        id="activity-description"
+        label="What happened"
+        required
+        error={errors.description?.message}
+      >
         <Textarea
           id="activity-description"
           rows={2}
@@ -89,10 +124,20 @@ function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: n
       </Field>
       <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
         <Field id="activity-when" label="When">
-          <Input id="activity-when" type="datetime-local" className="bg-panel" {...form.register('occurred_at')} />
+          <Input
+            id="activity-when"
+            type="datetime-local"
+            className="bg-panel"
+            {...form.register('occurred_at')}
+          />
         </Field>
         <Field id="activity-follow-up" label="Follow up on (optional)">
-          <Input id="activity-follow-up" type="date" className="bg-panel" {...form.register('follow_up_date')} />
+          <Input
+            id="activity-follow-up"
+            type="date"
+            className="bg-panel"
+            {...form.register('follow_up_date')}
+          />
         </Field>
         <Button type="submit" disabled={isSubmitting}>
           Log activity
@@ -113,7 +158,12 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
   })
   const { errors, isSubmitting } = form.formState
   const [formError, setFormError] = useState<string>()
-  const handleSave = useSaveHandler(form.setError, ['type', 'description', 'occurred_at', 'follow_up_date'])
+  const handleSave = useSaveHandler(form.setError, [
+    'type',
+    'description',
+    'occurred_at',
+    'follow_up_date',
+  ])
 
   const submit = form.handleSubmit(async (values) => {
     const result = await handleSave(() =>
@@ -139,7 +189,12 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
           <Segmented label="Type" options={TYPES} value={field.value} onChange={field.onChange} />
         )}
       />
-      <Field id="edit-activity-description" label="What happened" required error={errors.description?.message}>
+      <Field
+        id="edit-activity-description"
+        label="What happened"
+        required
+        error={errors.description?.message}
+      >
         <Textarea
           id="edit-activity-description"
           rows={3}
@@ -210,7 +265,10 @@ function Entry({
     <li className="relative flex gap-3 pb-5" data-testid="timeline-entry">
       <span
         className="z-10 grid size-7 shrink-0 place-items-center rounded-full ring-4 ring-panel"
-        style={{ background: style.color, color: activity.type === 'stage_change' ? '#fff' : '#073B4C' }}
+        style={{
+          background: style.color,
+          color: activity.type === 'stage_change' ? '#fff' : '#073B4C',
+        }}
       >
         <style.Icon className="size-3.5" aria-hidden />
       </span>
@@ -220,25 +278,38 @@ function Entry({
             <p className="text-xs text-muted-text">{style.label}</p>
             <p className="font-medium break-words whitespace-pre-line">{activity.description}</p>
             {showDeal && activity.deal_id && (
-              <Link to={`/deals/${activity.deal_id}`} className="text-xs text-info-text hover:underline">
+              <Link
+                to={`/deals/${activity.deal_id}`}
+                className="text-xs text-info-text hover:underline"
+              >
                 {activity.deal_name}
               </Link>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <time className="text-xs whitespace-nowrap text-muted-text" dateTime={activity.occurred_at}>
+            <time
+              className="text-xs whitespace-nowrap text-muted-text"
+              dateTime={activity.occurred_at}
+            >
               {formatWhen(activity.occurred_at)}
             </time>
             {!isStageChange && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-xs" aria-label={`Actions for ${activity.description}`}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Actions for ${activity.description}`}
+                  >
                     <MoreHorizontal />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
-                  <DropdownMenuItem className="text-alert-text focus:text-alert-text" onSelect={onDelete}>
+                  <DropdownMenuItem
+                    className="text-alert-text focus:text-alert-text"
+                    onSelect={onDelete}
+                  >
                     Delete
                   </DropdownMenuItem>
                 </DropdownMenuContent>

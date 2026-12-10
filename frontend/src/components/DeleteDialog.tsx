@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { api, ApiError, PATHS, useSnapshot, useUndo, type DeletePreview, type RecordType } from '@/api'
+import {
+  api,
+  ApiError,
+  PATHS,
+  useSnapshot,
+  useUndo,
+  type DeletePreview,
+  type RecordType,
+} from '@/api'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -128,7 +136,11 @@ export function DeleteDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>{data?.blocked ? 'Close' : 'Cancel'}</AlertDialogCancel>
           {data && !data.blocked && (
-            <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            <Button
+              variant="destructive"
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
               Delete
             </Button>
           )}

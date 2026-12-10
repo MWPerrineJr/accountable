@@ -83,7 +83,9 @@ export function RecordCombobox({
                   <Check className={cn(option.id === value ? 'opacity-100' : 'opacity-0')} />
                   <span className="truncate">{option.label}</span>
                   {option.detail && (
-                    <span className="ml-auto truncate text-xs text-muted-text">{option.detail}</span>
+                    <span className="ml-auto truncate text-xs text-muted-text">
+                      {option.detail}
+                    </span>
                   )}
                 </CommandItem>
               ))}

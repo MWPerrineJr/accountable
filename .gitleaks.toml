@@ -1,0 +1,8 @@
+# gitleaks: the default rules, plus one allowance. .env holds this computer's own keys and
+# git ignores it, so it never reaches the repo. Nothing else is allowed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The git-ignored .env"
+paths = ['''(^|/)\.env$''']

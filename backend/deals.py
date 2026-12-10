@@ -175,7 +175,8 @@ def create_deal(conn: Connection, data: DealCreate, today: date) -> int:
         close_date = today
     now = db.utc_now()
     deal_id = conn.execute(
-        deals.insert().values(
+        deals.insert()
+        .values(
             **data.model_dump(exclude={"probability", "close_date"}),
             probability=(
                 stages.default_probability(data.stage)
@@ -188,7 +189,8 @@ def create_deal(conn: Connection, data: DealCreate, today: date) -> int:
             created_at=now,
             updated_at=now,
         )
-    ).inserted_primary_key[0]
+        .returning(deals.c.id)
+    ).scalar_one()
     place_in_column(conn, deal_id, data.stage, 0, today, now)
     return deal_id
 

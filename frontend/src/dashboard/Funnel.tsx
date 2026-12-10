@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { api, type Funnel as FunnelData } from '@/api'
 import { Panel } from '@/components/PageHeader'
 import { Segmented } from '@/components/Segmented'
@@ -25,7 +25,17 @@ import { stageStyle } from '@/lib/stages'
 // The narrowest bar, so a small count still has room for its number.
 const MIN_BAR_PERCENT = 22
 
-function StepButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+function StepButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
@@ -53,7 +63,9 @@ function Rows({ funnel }: { funnel: FunnelData }) {
             <Fragment key={row.stage}>
               <div className="col-start-1 font-semibold" data-testid={`funnel-${row.stage}-label`}>
                 {style.label}
-                <span className="num mt-0.5 block text-xs font-normal text-muted-text">{plural(row.count, 'deal')}</span>
+                <span className="num mt-0.5 block text-xs font-normal text-muted-text">
+                  {plural(row.count, 'deal')}
+                </span>
               </div>
               <div>
                 <div
@@ -76,7 +88,8 @@ function Rows({ funnel }: { funnel: FunnelData }) {
                     'None to go on yet'
                   ) : (
                     <>
-                      <b className="num font-semibold text-ink">{row.share_to_next}%</b> went on to {stageStyle(next.stage).label}
+                      <b className="num font-semibold text-ink">{row.share_to_next}%</b> went on to{' '}
+                      {stageStyle(next.stage).label}
                     </>
                   )}
                 </p>
@@ -87,7 +100,8 @@ function Rows({ funnel }: { funnel: FunnelData }) {
       </div>
       <div className="mt-3.5 flex justify-between pt-3.5 text-[13px] text-muted-text">
         <span data-testid="funnel-lost">
-          Lost after reaching a stage: <b className="num font-medium text-ink">{plural(funnel.lost_count, 'deal')}</b> ·{' '}
+          Lost after reaching a stage:{' '}
+          <b className="num font-medium text-ink">{plural(funnel.lost_count, 'deal')}</b> ·{' '}
           <b className="num font-medium text-ink">{formatMoney(funnel.lost_value)}</b>
         </span>
         <span>
@@ -107,6 +121,7 @@ export function Funnel({ today }: { today: Date }) {
   const [kind, setKind] = useState<PeriodKind>('quarter')
   const [period, setPeriod] = useState<Period>(() => periodContaining('quarter', today))
   const [days, setDays] = useState<RollingDays>(90)
+  const rollingId = useId()
   const shown = rolling ? rollingPeriod(days, today) : period
   const funnel = useQuery({
     queryKey: ['funnel', isoDate(shown.start), isoDate(shown.end)],
@@ -136,7 +151,10 @@ export function Funnel({ today }: { today: Date }) {
             onChange={chooseKind}
             options={PERIOD_KINDS.map((p) => ({ value: p.kind, label: p.label }))}
           />
-          <StepButton label="Previous period" onClick={() => setPeriod(stepPeriod(kind, period, -1))}>
+          <StepButton
+            label="Previous period"
+            onClick={() => setPeriod(stepPeriod(kind, period, -1))}
+          >
             <ChevronLeft className="size-4" />
           </StepButton>
           <StepButton
@@ -148,8 +166,16 @@ export function Funnel({ today }: { today: Date }) {
           </StepButton>
         </>
       )}
-      <label className="flex items-center gap-2 text-xs font-medium text-muted-text">
-        <Switch checked={rolling} onCheckedChange={setRolling} aria-label="Rolling" />
+      <label
+        htmlFor={rollingId}
+        className="flex items-center gap-2 text-xs font-medium text-muted-text"
+      >
+        <Switch
+          id={rollingId}
+          checked={rolling}
+          onCheckedChange={setRolling}
+          aria-label="Rolling"
+        />
         Rolling
       </label>
     </div>
@@ -160,7 +186,8 @@ export function Funnel({ today }: { today: Date }) {
       title="Sales funnel"
       subtitle={
         <>
-          Deals created <span data-testid="funnel-period">{describePeriod(shown)}</span>, and how far they got
+          Deals created <span data-testid="funnel-period">{describePeriod(shown)}</span>, and how
+          far they got
         </>
       }
       actions={controls}

@@ -110,7 +110,15 @@ export function RevenueChart({ months }: { months: MonthWon[] }) {
         <Legend
           items={[
             { label: 'Revenue won', swatch: { background: INK } },
-            { label: 'In progress', swatch: { background: '#fff', outline: `2px solid ${INK}`, outlineOffset: -2, borderRadius: '50%' } },
+            {
+              label: 'In progress',
+              swatch: {
+                background: '#fff',
+                outline: `2px solid ${INK}`,
+                outlineOffset: -2,
+                borderRadius: '50%',
+              },
+            },
           ]}
         />
       }
@@ -119,7 +127,13 @@ export function RevenueChart({ months }: { months: MonthWon[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 16, right: 36, bottom: 4, left: 0 }}>
             <CartesianGrid vertical={false} stroke={LINES} />
-            <XAxis dataKey="label" tick={LABEL_TICK} tickLine={false} axisLine={false} interval={0} />
+            <XAxis
+              dataKey="label"
+              tick={LABEL_TICK}
+              tickLine={false}
+              axisLine={false}
+              interval={0}
+            />
             <YAxis
               tickFormatter={formatMoneyShort}
               tick={AXIS_TICK}
@@ -165,16 +179,39 @@ export function DealsWonChart({ months }: { months: MonthWon[] }) {
     <Panel title="Deals won" subtitle="Number of deals won each month">
       <div className="h-[260px]" data-testid="deals-won-chart">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 18, right: 4, bottom: 4, left: -24 }} barCategoryGap="16%">
+          <BarChart
+            data={data}
+            margin={{ top: 18, right: 4, bottom: 4, left: -24 }}
+            barCategoryGap="16%"
+          >
             <defs>
-              <pattern id="in-progress-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <pattern
+                id="in-progress-hatch"
+                width="6"
+                height="6"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
                 <rect width="6" height="6" fill="#fff" />
                 <line x1="0" y1="0" x2="0" y2="6" stroke={INK} strokeWidth="2" opacity=".35" />
               </pattern>
             </defs>
             <CartesianGrid vertical={false} stroke={LINES} />
-            <XAxis dataKey="label" tick={LABEL_TICK} tickLine={false} axisLine={false} interval={0} />
-            <YAxis allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} ticks={ticks} domain={[0, ticks?.at(-1) ?? 'auto']} />
+            <XAxis
+              dataKey="label"
+              tick={LABEL_TICK}
+              tickLine={false}
+              axisLine={false}
+              interval={0}
+            />
+            <YAxis
+              allowDecimals={false}
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={false}
+              ticks={ticks}
+              domain={[0, ticks?.at(-1) ?? 'auto']}
+            />
             <Bar dataKey="deals" radius={5} isAnimationActive={false}>
               {data.map((m) => (
                 <Cell
@@ -185,7 +222,14 @@ export function DealsWonChart({ months }: { months: MonthWon[] }) {
                   strokeDasharray={m.in_progress ? '3 3' : undefined}
                 />
               ))}
-              <LabelList dataKey="deals" position="top" fontSize={11} fontWeight={600} fill={INK} fontFamily="JetBrains Mono" />
+              <LabelList
+                dataKey="deals"
+                position="top"
+                fontSize={11}
+                fontWeight={600}
+                fill={INK}
+                fontFamily="JetBrains Mono"
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -234,13 +278,32 @@ export function PipelineByStage({ stages }: { stages: StagePipeline[] }) {
                 ticks={ticks}
                 domain={[0, ticks?.at(-1) ?? 'auto']}
               />
-              <Bar dataKey="value" name="Value" radius={5} maxBarSize={30} isAnimationActive={false}>
+              <Bar
+                dataKey="value"
+                name="Value"
+                radius={5}
+                maxBarSize={30}
+                isAnimationActive={false}
+              >
                 {data.map((s) => (
                   <Cell key={s.stage} fill={stageStyle(s.stage).color} fillOpacity={0.35} />
                 ))}
-                <LabelList dataKey="value" position="top" formatter={short} fontSize={10.5} fill={INK} fontFamily="JetBrains Mono" />
+                <LabelList
+                  dataKey="value"
+                  position="top"
+                  formatter={short}
+                  fontSize={10.5}
+                  fill={INK}
+                  fontFamily="JetBrains Mono"
+                />
               </Bar>
-              <Bar dataKey="expected" name="Expected" radius={5} maxBarSize={30} isAnimationActive={false}>
+              <Bar
+                dataKey="expected"
+                name="Expected"
+                radius={5}
+                maxBarSize={30}
+                isAnimationActive={false}
+              >
                 {data.map((s) => (
                   <Cell key={s.stage} fill={stageStyle(s.stage).color} />
                 ))}

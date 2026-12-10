@@ -1,5 +1,6 @@
 """Deleting with a preview, the blocked organization delete, restoring and purging (R16–R19)."""
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -166,14 +167,16 @@ def delete_record(conn: Connection, record_type: str, record_id: int, now: datet
         if reason:
             raise HTTPException(409, reason)
     deletion_id = conn.execute(
-        deletions.insert().values(
+        deletions.insert()
+        .values(
             record_type=record_type,
             record_id=record_id,
             label=label,
             summary=summarize(taken, record_type),
             deleted_at=now,
         )
-    ).inserted_primary_key[0]
+        .returning(deletions.c.id)
+    ).scalar_one()
     for kind, ids in taken.items():
         table = TABLES[kind]
         conn.execute(
@@ -184,7 +187,7 @@ def delete_record(conn: Connection, record_type: str, record_id: int, now: datet
     return deletion_id
 
 
-def _records_of(conn: Connection, deletion_id: int) -> dict[str, list[Any]]:
+def _records_of(conn: Connection, deletion_id: int) -> dict[str, Sequence[Any]]:
     """Every record a deletion took, by type."""
     return {
         kind: conn.execute(select(table).where(table.c.deletion_id == deletion_id)).all()
@@ -205,7 +208,7 @@ def _missing_parent(
     return row.name if row.deleted_at is not None else None
 
 
-def restore_blocked(conn: Connection, records: dict[str, list[Any]]) -> str | None:
+def restore_blocked(conn: Connection, records: dict[str, Sequence[Any]]) -> str | None:
     """Why a restore is refused: a parent of what it brings back was deleted since (Concern 5)."""
     restoring = {kind: {r.id for r in rows} for kind, rows in records.items()}
     links = [
@@ -223,7 +226,7 @@ def restore_blocked(conn: Connection, records: dict[str, list[Any]]) -> str | No
     return None
 
 
-def put_deals_back(conn: Connection, restored_deals: list[Any]) -> None:
+def put_deals_back(conn: Connection, restored_deals: Sequence[Any]) -> None:
     """Put restored deals back at their old places in their columns."""
     for stage in {d.stage for d in restored_deals}:
         coming_back = sorted(

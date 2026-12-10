@@ -70,10 +70,28 @@ const COLUMNS: Column<Deal>[] = [
     sortValue: (d) => STAGES.findIndex((s) => s.key === d.stage),
     cell: (d) => <StageBadge stage={d.stage} />,
   },
-  { id: 'acv', header: 'ACV', value: (d) => d.value_usd, cell: (d) => formatMoney(d.value_usd), numeric: true },
-  { id: 'term', header: 'Term', value: (d) => d.term_months, cell: (d) => `${d.term_months} mo`, numeric: true },
+  {
+    id: 'acv',
+    header: 'ACV',
+    value: (d) => d.value_usd,
+    cell: (d) => formatMoney(d.value_usd),
+    numeric: true,
+  },
+  {
+    id: 'term',
+    header: 'Term',
+    value: (d) => d.term_months,
+    cell: (d) => `${d.term_months} mo`,
+    numeric: true,
+  },
   { id: 'tcv', header: 'TCV', value: (d) => d.tcv, cell: (d) => formatMoney(d.tcv), numeric: true },
-  { id: 'probability', header: 'Probability', value: (d) => d.probability, cell: (d) => `${d.probability}%`, numeric: true },
+  {
+    id: 'probability',
+    header: 'Probability',
+    value: (d) => d.probability,
+    cell: (d) => `${d.probability}%`,
+    numeric: true,
+  },
   {
     id: 'close_date',
     header: 'Close date',
@@ -81,7 +99,11 @@ const COLUMNS: Column<Deal>[] = [
     cell: (d) => (
       <span className="inline-flex items-center gap-2">
         {d.late && <LateBadge />}
-        <span className={cn(d.late && 'rounded-md bg-alert-tint px-1.5 py-0.5 font-semibold text-alert-text')}>
+        <span
+          className={cn(
+            d.late && 'rounded-md bg-alert-tint px-1.5 py-0.5 font-semibold text-alert-text',
+          )}
+        >
           {formatDate(d.close_date)}
         </span>
       </span>
@@ -114,9 +136,14 @@ export default function Deals() {
         <SearchBox value={search} onChange={setSearch} label="Search deals" />
         <Select
           value={stage}
-          onValueChange={(value) => setParams(value === 'all' ? {} : { stage: value }, { replace: true })}
+          onValueChange={(value) =>
+            setParams(value === 'all' ? {} : { stage: value }, { replace: true })
+          }
         >
-          <SelectTrigger aria-label="Stage" className="w-40 rounded-full border-0 bg-panel shadow-none">
+          <SelectTrigger
+            aria-label="Stage"
+            className="w-40 rounded-full border-0 bg-panel shadow-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -142,7 +169,9 @@ export default function Deals() {
           onEdit={setEditing}
           onDelete={setDeleting}
           rowClassName={(d) => (d.late ? 'bg-alert-tint/40' : '')}
-          empty={search || stage !== 'all' ? 'No deal matches.' : 'No deals yet. Add the first one.'}
+          empty={
+            search || stage !== 'all' ? 'No deal matches.' : 'No deals yet. Add the first one.'
+          }
         />
       ) : (
         <Loading error={deals.error} />
@@ -158,7 +187,12 @@ export default function Deals() {
         deal={editing}
       />
       {deleting && (
-        <DeleteDialog type="deal" id={deleting.id} open onOpenChange={(open) => !open && setDeleting(undefined)} />
+        <DeleteDialog
+          type="deal"
+          id={deleting.id}
+          open
+          onOpenChange={(open) => !open && setDeleting(undefined)}
+        />
       )}
     </>
   )

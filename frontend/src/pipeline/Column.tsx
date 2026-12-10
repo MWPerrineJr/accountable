@@ -37,7 +37,12 @@ export function Column({
   const lineAt = target?.stage === stage ? target.index : -1
 
   return (
-    <section ref={setNodeRef} className="flex min-w-0 flex-col" data-testid={`column-${stage}`} aria-label={style.label}>
+    <section
+      ref={setNodeRef}
+      className="flex min-w-0 flex-col"
+      data-testid={`column-${stage}`}
+      aria-label={style.label}
+    >
       <div
         className="flex items-center justify-between rounded-xl px-3.5 py-3"
         style={{ background: style.color, color: style.ink }}

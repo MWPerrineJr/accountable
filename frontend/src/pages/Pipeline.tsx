@@ -55,7 +55,9 @@ function dropTarget(
   const others = columns[stage].filter((d) => d.id !== active.id)
   const overIndex = others.findIndex((d) => d.id === Number(over.id))
   const dragged = active.rect.current.translated
-  const below = dragged ? dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2 : false
+  const below = dragged
+    ? dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2
+    : false
   return { stage, index: overIndex + (below ? 1 : 0) }
 }
 
@@ -146,7 +148,9 @@ export default function Pipeline() {
             ))}
           </div>
         </div>
-        <DragOverlay dropAnimation={null}>{dragging && <CardBody deal={dragging} lifted />}</DragOverlay>
+        <DragOverlay dropAnimation={null}>
+          {dragging && <CardBody deal={dragging} lifted />}
+        </DragOverlay>
       </DndContext>
       <DealForm
         open={addingTo !== null}

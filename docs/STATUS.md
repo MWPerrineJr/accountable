@@ -1,6 +1,6 @@
 # Status
 
-The MVP is built from `docs/changes/mvp/plan.md`, all nine phases, and merged into `main` (not pushed). `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline match mockup D side by side at 1504 px. The by-hand check under the plan's Proof section is still to do.
+The MVP is built from `docs/changes/mvp/plan.md`, all nine phases, and merged into `main` (not pushed). `npm run check` passes: formatting, lint, complexity, types, secrets, 103 backend tests (96% coverage), 283 frontend unit tests (98% coverage) and 39 end-to-end tests. The dashboard and pipeline match mockup D side by side at 1504 px. The by-hand check under the plan's Proof section is still to do.
 
 ## Install
 
@@ -19,6 +19,8 @@ uv sync
 npm run dev     # backend on :8000, app on http://localhost:5173
 npm run seed    # empty the database and fill it with sample data (asks first)
 npm test        # pytest, then Vitest, then Playwright; all three run, and it fails if any test fails
+npm run check   # every check, then every test; check:quick leaves out the end-to-end tests
+npm run format  # fix the formatting (Prettier and ruff format)
 ```
 
 The first `npm run dev` creates `data/accountable.db` and fills it with sample data: 60 organizations, 200 contacts, 150 deals and about 600 activities, dated around today. `npm run seed -- --size year` gives a year's worth instead (300 organizations, 1,000 contacts, 400 deals, 3,000 activities). The end-to-end tests use their own database, `data/test.db`, on ports 8100 and 5174, so they can run while `npm run dev` is open.
@@ -30,11 +32,11 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **Tests**: `tests/` (pytest), `frontend/src/**/*.test.ts(x)` (Vitest), `e2e/` (Playwright on the year-size data). Every end-to-end test fails on a console error or a request leaving localhost.
 - **Checked against mockup D**: Playwright screenshots of the dashboard and pipeline at 1504 px, compared with `docs/mockups/mockup-d.png`. The fixes: square follow-up checkboxes, tighter follow-up and timeline rows, follow-ups and recent activity ending level, round axis steps on the charts (`frontend/src/lib/ticks.ts`) and narrower Deals won bars. The pipeline already matched.
 - **Docs reorganized for future changes** (`harness` branch): `docs/spec.md` describes the whole product as it stands and is the authority. Each change has its own folder, `docs/changes/<branch name>/`, with its `intent.md` and `plan.md`. The MVP's are in `docs/changes/mvp/`. `docs/REVIEW.md` is the review policy, and it flags code the spec doesn't describe.
+- **Enforced standards** (`harness` branch): `npm run check` runs Prettier and ESLint (recommended TypeScript, React Hooks and accessibility rules) for the frontend, ruff format and ruff check for the backend, a complexity limit of 15 per function (ESLint `complexity`, ruff C901), tsc and ty, gitleaks over every branch's history and the files on disk (`.gitleaks.toml` allows only the git-ignored `.env`), and `npm test` with at least 80% unit coverage for the backend and the frontend. The frontend moved from TypeScript 7 to 6.0, because typescript-eslint needs TypeScript's JavaScript API, which 7 drops. To meet the checks: ty fixes in the backend (inserts return their id with RETURNING), `ContactForm` and `DealForm` split into smaller pieces, `autoFocus` removed (Radix still focuses the first field), the funnel's Rolling label tied to its switch, and frontend unit tests from 34 to 283. `course/` and `community_contributions/` are course material, so the code checks leave them out; gitleaks still scans them.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
 ## Where the build differs from the plan
 
-- The frontend lint is oxlint, which came with the Vite template, not ESLint. It reports seven advisory warnings: six fast-refresh hints about files that export a helper beside their components, and one about React Hook Form's `watch()`.
 - Files the plan didn't list: `frontend/src/forms/FormDialog.tsx` (the shared dialog, fields and save handling), `components/Segmented.tsx`, `components/DealList.tsx`, `lib/format.ts` and `lib/utils.ts`.
 - `httpx2` instead of `httpx` for FastAPI's test client, as Starlette has deprecated httpx for it.
 - The Deals table takes a stage filter (`/deals?stage=won`), so the board's "View all in Deals" link has somewhere to go.
@@ -47,4 +49,4 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 
 - Push `main` and the `harness` branch, when you're ready.
 - The by-hand check: use the app end to end in Chrome as a salesperson would, with the console open, including stopping and restarting `npm run dev` and running `npm run seed`.
-- `uv run ruff check` fails on `course/check_supabase.py` (23 lines over 100 characters). It's course material, so it was left alone; the project's own `backend/` and `tests/` pass.
+- `oxlint` is still a frontend dev dependency, but nothing runs it now that ESLint is the lint. Remove it when you're ready.

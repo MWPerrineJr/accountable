@@ -18,12 +18,25 @@ When a change alters what Accountable does, update `docs/spec.md` in the same ch
 
 Update `docs/STATUS.md` when you finish a piece of work
 
+## Checks
+
+Run `npm run check` before you call any change done, and fix failures until it passes. It runs every check, even after one fails, and exits non-zero if any failed:
+
+1. Formatting: Prettier for `frontend/`, `e2e/` and `scripts/`, and `ruff format` for the backend
+2. Lint: ESLint for the frontend (recommended TypeScript, React Hooks and accessibility rules), and `ruff check` for the backend
+3. Complexity: at most 15 per function, through ESLint's `complexity` rule and ruff's C901
+4. Types: `tsc` for the frontend, and `ty` for the backend and its tests
+5. Secrets: gitleaks across every commit on every branch and the files on disk. `.gitleaks.toml` allows only the git-ignored `.env`
+6. Tests: `npm test`, with unit test coverage of at least 80% for the backend and for the frontend
+
+`npm run check:quick` runs the same checks without the end-to-end tests. `npm run format` fixes the formatting. Fix what a check finds: don't weaken a rule, lower a threshold or add a disable comment without asking first.
+
 ## Testing
 
-Run `npm test` before you call any change done, and fix failures until it passes. It runs every suite, even after one fails, and exits non-zero if any test failed:
+`npm test` runs every suite, even after one fails, and exits non-zero if any test failed:
 
-1. Backend: pytest, every `tests/test_*.py`
-2. Frontend unit: Vitest, every `frontend/src/**/*.test.ts(x)`
+1. Backend: pytest, every `tests/test_*.py`, with coverage of `backend/`
+2. Frontend unit: Vitest, every `frontend/src/**/*.test.ts(x)`, with coverage of `frontend/src/`
 3. End-to-end: Playwright, every `e2e/*.spec.ts`, on its own database and ports (8100, 5174)
 
-A stray `test.only` fails the run rather than skipping the other tests. To run one suite while you work, use `npm run test:backend`, `npm run test:frontend` or `npm run test:e2e`, but finish with the full `npm test`.
+A stray `test.only` fails the run rather than skipping the other tests. To run one suite while you work, use `npm run test:backend`, `npm run test:frontend` or `npm run test:e2e`, but finish with the full `npm run check`.

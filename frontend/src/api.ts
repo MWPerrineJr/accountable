@@ -220,8 +220,10 @@ export const api = {
     request<Deal>('POST', `/deals/${id}/move`, { stage, index }),
 
   createActivity: (input: ActivityInput) => request<Activity>('POST', '/activities', input),
-  updateActivity: (id: number, input: Partial<Omit<ActivityInput, 'contact_id' | 'deal_id'>> & { done?: boolean }) =>
-    request<Activity>('PATCH', `/activities/${id}`, input),
+  updateActivity: (
+    id: number,
+    input: Partial<Omit<ActivityInput, 'contact_id' | 'deal_id'>> & { done?: boolean },
+  ) => request<Activity>('PATCH', `/activities/${id}`, input),
 
   deletePreview: (type: RecordType, id: number) =>
     request<DeletePreview>('GET', `/deletions/preview/${type}/${id}`),
@@ -255,7 +257,8 @@ export function useMoveDeal() {
     onMutate: async ({ id, stage, index }) => {
       await queryClient.cancelQueries({ queryKey: ['deals'], exact: true })
       const previous = queryClient.getQueryData<Deal[]>(['deals'])
-      if (previous) queryClient.setQueryData(['deals'], moveDeal(previous, id, stage, index, new Date()))
+      if (previous)
+        queryClient.setQueryData(['deals'], moveDeal(previous, id, stage, index, new Date()))
       return { previous }
     },
     onError: (_error, _move, context) => {

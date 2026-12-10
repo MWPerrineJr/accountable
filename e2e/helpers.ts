@@ -17,7 +17,10 @@ async function post<T>(request: APIRequestContext, path: string, data: unknown):
 
 export type Ids = { organizationId: number; contactId: number; dealId: number }
 
-export async function makeOrganization(request: APIRequestContext, name = unique('Org')): Promise<number> {
+export async function makeOrganization(
+  request: APIRequestContext,
+  name = unique('Org'),
+): Promise<number> {
   return (await post<{ id: number }>(request, '/organizations', { name, industry: 'Software' })).id
 }
 
@@ -27,7 +30,13 @@ export async function makeContact(
   name = unique('Person'),
   extra: Record<string, unknown> = {},
 ): Promise<number> {
-  return (await post<{ id: number }>(request, '/contacts', { name, organization_id: organizationId, ...extra })).id
+  return (
+    await post<{ id: number }>(request, '/contacts', {
+      name,
+      organization_id: organizationId,
+      ...extra,
+    })
+  ).id
 }
 
 export async function makeDeal(
@@ -62,7 +71,10 @@ export async function makeBook(
   return { organizationId, contactId, dealId }
 }
 
-export async function logActivity(request: APIRequestContext, data: Record<string, unknown>): Promise<number> {
+export async function logActivity(
+  request: APIRequestContext,
+  data: Record<string, unknown>,
+): Promise<number> {
   return (await post<{ id: number }>(request, '/activities', { type: 'note', ...data })).id
 }
 
@@ -78,8 +90,14 @@ export function row(page: Page, text: string): Locator {
 }
 
 /** Choose Edit or Delete from a table row's actions menu. */
-export async function rowAction(page: Page, text: string, action: 'Edit' | 'Delete'): Promise<void> {
-  await row(page, text).getByRole('button', { name: /Actions/ }).click()
+export async function rowAction(
+  page: Page,
+  text: string,
+  action: 'Edit' | 'Delete',
+): Promise<void> {
+  await row(page, text)
+    .getByRole('button', { name: /Actions/ })
+    .click()
   await page.getByRole('menuitem', { name: action }).click()
 }
 

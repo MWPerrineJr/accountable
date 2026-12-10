@@ -1,0 +1,47 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import App from './App'
+
+// Every page's data stays loading, so these tests see the shell around the pages. The tests
+// share one browser router, so they run in order: the first opens on the dashboard.
+beforeEach(() => {
+  // ScrollRestoration scrolls on each navigation, which jsdom doesn't implement.
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {})),
+  )
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('App', () => {
+  test('opens on the dashboard, inside the menu', async () => {
+    render(<App />)
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent('Loading…')
+    expect(fetch).toHaveBeenCalledWith('/api/dashboard', expect.anything())
+  })
+
+  test('the menu moves between pages', async () => {
+    render(<App />)
+    await userEvent.click(screen.getByRole('link', { name: 'Recently deleted' }))
+    expect(window.location.pathname).toBe('/deleted')
+    expect(screen.getByRole('link', { name: 'Recently deleted' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(fetch).toHaveBeenCalledWith('/api/deletions', expect.anything())
+
+    await userEvent.click(screen.getByRole('link', { name: 'Deals' }))
+    expect(window.location.pathname).toBe('/deals')
+    expect(screen.getByRole('link', { name: 'Deals' })).toHaveAttribute('aria-current', 'page')
+  })
+})

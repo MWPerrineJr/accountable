@@ -67,8 +67,10 @@ def create_contact(conn: Connection, data: ContactCreate) -> int:
     check_organization(conn, data.organization_id)
     now = db.utc_now()
     return conn.execute(
-        contacts.insert().values(**data.model_dump(), created_at=now, updated_at=now)
-    ).inserted_primary_key[0]
+        contacts.insert()
+        .values(**data.model_dump(), created_at=now, updated_at=now)
+        .returning(contacts.c.id)
+    ).scalar_one()
 
 
 def update_contact(conn: Connection, contact_id: int, data: ContactUpdate) -> None:

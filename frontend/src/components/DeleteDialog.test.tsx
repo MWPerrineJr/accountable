@@ -38,9 +38,16 @@ describe('wording', () => {
   })
 
   test('the first few names', () => {
-    expect(describeNames(preview())).toBe('Including Ann Lee, Bob Ray, Cy Diaz, Alpha, Beta and 1 more.')
+    expect(describeNames(preview())).toBe(
+      'Including Ann Lee, Bob Ray, Cy Diaz, Alpha, Beta and 1 more.',
+    )
     expect(
-      describeNames(preview({ counts: { contact: 0, deal: 1, activity: 3 }, names: { contact: [], deal: ['Alpha'] } })),
+      describeNames(
+        preview({
+          counts: { contact: 0, deal: 1, activity: 3 },
+          names: { contact: [], deal: ['Alpha'] },
+        }),
+      ),
     ).toBe('Including Alpha.')
     expect(describeNames(preview({ names: { contact: [], deal: [] } }))).toBeNull()
   })
@@ -67,7 +74,15 @@ function fakeApi(replies: Record<string, Reply>) {
 
 function Page({ onDeleted }: { onDeleted: () => void }) {
   const [open, setOpen] = useState(true)
-  return <DeleteDialog type="organization" id={7} open={open} onOpenChange={setOpen} onDeleted={onDeleted} />
+  return (
+    <DeleteDialog
+      type="organization"
+      id={7}
+      open={open}
+      onOpenChange={setOpen}
+      onDeleted={onDeleted}
+    />
+  )
 }
 
 function show(onDeleted = vi.fn()) {
@@ -89,12 +104,22 @@ describe('DeleteDialog', () => {
       'GET /api/deletions/preview/organization/7': { status: 200, body: preview() },
       'DELETE /api/organizations/7': {
         status: 200,
-        body: { id: 3, record_type: 'organization', record_id: 7, label: 'Northwind Ltd', summary: '', deleted_at: '', days_left: 30 },
+        body: {
+          id: 3,
+          record_type: 'organization',
+          record_id: 7,
+          label: 'Northwind Ltd',
+          summary: '',
+          deleted_at: '',
+          days_left: 30,
+        },
       },
       'POST /api/deletions/3/restore': { status: 204 },
     })
     const onDeleted = show()
-    expect(await screen.findByText('Also deletes 4 contacts, 2 deals and 31 activities.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Also deletes 4 contacts, 2 deals and 31 activities.'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Delete Northwind Ltd?' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -107,9 +132,13 @@ describe('DeleteDialog', () => {
   })
 
   test('a blocked delete shows its message and no Delete button', async () => {
-    const message = 'Jane Doe is the main contact on 1 deal at Contoso. Give it a new main contact first.'
+    const message =
+      'Jane Doe is the main contact on 1 deal at Contoso. Give it a new main contact first.'
     fakeApi({
-      'GET /api/deletions/preview/organization/7': { status: 200, body: preview({ blocked: message }) },
+      'GET /api/deletions/preview/organization/7': {
+        status: 200,
+        body: preview({ blocked: message }),
+      },
     })
     show()
     expect(await screen.findByText(message)).toBeInTheDocument()
