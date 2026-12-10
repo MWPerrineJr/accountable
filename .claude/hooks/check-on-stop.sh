@@ -18,9 +18,11 @@ if npm run check:quick >"$log" 2>&1; then
 fi
 
 # check.mjs heads each check's output with "=== <name>: <command>" and ends with a
-# summary of PASS/FAIL lines. Send the summary, then the end of each failed check's output.
-summary=$(sed -n '/^=== Summary/,$p' "$log")
-failures=$(printf '%s\n' "$summary" | sed -n 's/^FAIL  //p' | while IFS= read -r name; do
+# summary of PASS/FAIL lines. Its Tests step runs `npm test`, which does the same for each
+# suite, so a failed suite has its own section. Send the final summary, then the end of
+# each failed section.
+summary=$(awk '/^=== Summary/ { buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' "$log")
+failures=$(sed -n 's/^FAIL  //p' "$log" | while IFS= read -r name; do
   printf '\n--- %s (last %s lines)\n' "$name" "$LINES_PER_FAILURE"
   awk -v head="=== $name:" 'index($0, head) == 1 { on = 1; next } /^=== / { on = 0 } on' "$log" |
     tail -n "$LINES_PER_FAILURE"

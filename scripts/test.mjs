@@ -1,11 +1,14 @@
 // Runs every test suite, even after one fails, then exits non-zero if any failed.
 // `a && b && c` would stop at the first failure and leave the later suites unrun.
+// `npm test -- --quick` leaves out the end-to-end tests, for `npm run check:quick`.
 import { spawnSync } from 'node:child_process'
+
+const quick = process.argv.includes('--quick')
 
 const SUITES = [
   ['Backend (pytest)', 'npm run test:backend'],
   ['Frontend unit (Vitest)', 'npm run test:frontend'],
-  ['End-to-end (Playwright)', 'npm run test:e2e'],
+  ...(quick ? [] : [['End-to-end (Playwright)', 'npm run test:e2e']]),
 ]
 
 const results = SUITES.map(([name, command]) => {

@@ -14,9 +14,8 @@ const CHECKS = [
   // Every commit on every branch, then the files on disk. .gitleaks.toml allows only .env.
   ['gitleaks (history)', 'gitleaks git --log-opts="--all" --no-banner --redact'],
   ['gitleaks (files)', 'gitleaks dir . --no-banner --redact'],
-  ['Backend tests, with coverage', 'npm run test:backend'],
-  ['Frontend unit tests, with coverage', 'npm run test:frontend'],
-  ...(quick ? [] : [['End-to-end tests', 'npm run test:e2e']]),
+  // Last, as the slowest. Its own summary says which suite failed.
+  ['Tests', quick ? 'npm test -- --quick' : 'npm test'],
 ]
 
 const results = CHECKS.map(([name, command]) => {

@@ -29,7 +29,7 @@ Run `npm run check` before you call any change done, and fix failures until it p
 5. Secrets: gitleaks across every commit on every branch and the files on disk. `.gitleaks.toml` allows only the git-ignored `.env`
 6. Tests: `npm test`, with unit test coverage of at least 80% for the backend and for the frontend
 
-`npm run check:quick` runs the same checks without the end-to-end tests. `npm run format` fixes the formatting. Fix what a check finds: don't weaken a rule, lower a threshold or add a disable comment without asking first.
+`npm run check:quick` runs the same checks without the end-to-end tests: its last step is `npm test -- --quick`. `npm run format` fixes the formatting. Fix what a check finds: don't weaken a rule, lower a threshold or add a disable comment without asking first.
 
 ## Testing
 
