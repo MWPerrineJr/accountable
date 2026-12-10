@@ -43,7 +43,7 @@ The light values are the ones in the code today. Dark values follow the brand sk
 
 Work in this order, with two stops:
 
-- **Before step 1: light-mode baseline.** Take a screenshot of every route in light mode, before any code changes (see Verification). It's the proof that light mode didn't change, so it can't be taken later.
+- **Before step 1: light-mode baseline. Done.** Screenshots of the 9 routes are in `tmp/dark-mode-baseline/screens/`, which git ignores. `tmp/dark-mode-baseline/screens.spec.ts` takes them on the e2e servers and seeded data, with the browser clock frozen at 23:59 today so the time fields don't change. A second run, a minute later and after a fresh seed, matched to the pixel. The sample data is dated from the day it's made, so the baseline only compares on the day it was taken, 10 Dec 2026. On a later day, take it again from the commit before this change (`a6253c3`) in a git worktree, then compare.
 - **After step 3: dark-mode checkpoint.** Turn on dark mode by adding the `dark` class in the browser (the toggle comes in step 5). Take dark screenshots of the Dashboard and the Pipeline and check them with the user before any tests are written. Things to look at:
   - whether black cards stand out enough from the `#04232E` page, now that the shadows hardly show;
   - the Lost slate;
@@ -106,5 +106,5 @@ Work in this order, with two stops:
 ## Verification
 
 - `npm run check` passes.
-- **Light mode unchanged:** before step 1, take a Playwright screenshot of every route in light mode into the scratchpad (not committed). After the change, take them again and compare them pixel by pixel. The only difference allowed is the toggle in the top bar.
+- **Light mode unchanged:** run `npx playwright test -c tmp/dark-mode-baseline/screens.config.ts`, which compares every route with the baseline pixel by pixel (see the baseline stop above for when it has to be taken again). The only difference allowed is the toggle in the top bar, so that run masks the top bar's right-hand cell.
 - **Dark mode by eye in Chrome:** every page, the dialogs, toasts, the delete dialog, dragging on the board, and each chart's hover label, checked against the brand. No console errors.
