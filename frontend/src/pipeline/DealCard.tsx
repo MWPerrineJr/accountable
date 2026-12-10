@@ -23,7 +23,7 @@ export function CardBody({ deal, lifted = false }: { deal: Deal; lifted?: boolea
     <div
       className={cn(
         'rounded-xl bg-panel p-3.5 shadow-soft transition-shadow',
-        lifted && '-rotate-[1.5deg] shadow-lift',
+        lifted && '-rotate-[1.5deg] shadow-lift ring-1 ring-lift-edge',
       )}
     >
       <div className="flex items-center gap-2.5">

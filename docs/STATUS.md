@@ -39,7 +39,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **CI** (`harness` branch): `.github/workflows/ci.yml` has one job, `check`, on every push to any branch. It installs gitleaks and scans every branch's history and the files first, so a leaked secret fails the run straight away, then installs Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv) and runs `npm run check:quick`. It uses no secrets.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
-## Dark mode (`dark-mode` branch): built, not merged
+## Dark mode (`dark-mode` branch): merged into `main`
 
 From `docs/changes/dark-mode/`.
 
@@ -48,7 +48,7 @@ From `docs/changes/dark-mode/`.
   - `docs/spec.md` already describes the product with dark mode: R25, Concerns 9 and 10, and the Colors table with light and dark values.
   - The light-mode baseline is taken: screenshots of the 9 routes in the git-ignored `tmp/dark-mode-baseline/`.
 - **Review fixes to the docs:**
-  - The spec names three places that fall short of 4.5:1 today and stay as they are (Concern 7).
+  - The spec names the places that fall short of 4.5:1 today and stay as they are (Concern 7). There were three at first; the build and the second review found more (below).
   - The Colors table's light figures are now on Page, as its heading says.
   - The plan adds the `@custom-variant dark` line, so shadcn/ui's `dark:` classes follow the toggle.
 - **Review fix in the code, ahead of plan step 1:**
@@ -64,18 +64,34 @@ From `docs/changes/dark-mode/`.
   - the mode button in the top bar (`components/ThemeToggle.tsx`), with `lib/theme.ts` and the script in `index.html` that applies a saved dark choice before the first paint;
   - the toasts follow the mode;
   - at the checkpoint, the two faint chart fills were made stronger in dark mode.
-- **Tests:** `lib/theme.test.ts`, `components/ThemeToggle.test.tsx`, `components/ui/sonner.test.tsx`, `styles/contrast.test.ts` (62 pairs in both modes), and 5 tests in `e2e/theme.spec.ts`. `vite.config.ts` lets Vitest read `index.css` raw for the contrast test.
+- **Tests:** `lib/theme.test.ts`, `components/ThemeToggle.test.tsx`, `components/ui/sonner.test.tsx`, `styles/contrast.test.ts` (69 checks across both modes), and 7 tests in `e2e/theme.spec.ts`. `vite.config.ts` lets Vitest read `index.css` raw for the contrast test.
 - **Checked:** `npm run check` passes. Light mode matches the baseline pixel for pixel on all 9 routes, with only the toggle hidden. Dark screenshots of every page are in the git-ignored `tmp/dark-mode-checkpoint/shots/`.
 - **Found during the build:** a fourth light-mode contrast shortfall that predates this change, the initials on Negotiation cards (3.7:1). Concern 7 now lists it.
-- **Next:** the by-hand check in dark mode (dialogs, toasts, dragging on the board, chart hover labels), the review, then `docs/IMPROVE.md` at Deploy, then the merge.
+- **Second review, Important fixes:**
+  - three more light-mode shortfalls that predate this change: Information text on the Alert tint (overdue follow-up links, 4.1:1), on a late Deals row (4.4:1) and on a table row under the mouse (4.3:1). Concern 7 lists them with the other Information text places, Concern 10 and R25 no longer give a count, and the contrast test holds them to 3:1 in light mode and 4.5:1 in dark mode;
+  - the Colors section names the two fixed colors components still use: white text on the Cerulean, Raspberry and Late badge fills, and the dialogs' black backdrop.
+- **Second review, the other findings and nits:**
+  - `plan.md` and this file no longer have stale counts or "still to do" lines;
+  - `e2e/theme.spec.ts` checks that the page opens light when storage can't be read, and that a second tab follows a switch;
+  - other open tabs follow a switch (`lib/theme.ts` listens for the `storage` event), with unit tests;
+  - in dark mode a card being dragged has a thin slate edge (the new `lift-edge` token), since its shadow hardly shows. Light mode still matches the baseline on all 9 routes;
+  - the follow-up checkbox in dark mode shows shadcn/ui's faint slate rather than `bg-panel`. Kept, and the plan says why.
+- **Checked by hand** in Chrome in dark mode, then merged into `main` with a fast-forward.
+- **Harness improved at Deploy** (`docs/IMPROVE.md`):
+  - `AGENTS.md`: a product-wide rule is checked everywhere it applies (for contrast, every background that holds text, tints and hover states included), and exceptions are named without a count. The earlier rule was there but was checked on Page and Panel only, so exceptions were found three times;
+  - `AGENTS.md`: after updating `STATUS.md`, reread the work's lines in `plan.md` and `STATUS.md` and fix stale counts and "to do" wording (second time, so taken off "Seen once");
+  - `AGENTS.md`: shadcn/ui's own `dark:` classes win over token classes, so form controls are checked in both modes (second time, after the device-setting problem, so taken off "Seen once");
+  - `docs/IMPROVE.md`: run after each review round, look at what the by-hand check found, and sharpen any rule that didn't work.
+- **Left for a later change:** the light-mode contrast exceptions in Concern 7.
 
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.
 
 - **dark-mode:** the first screenshot baseline used the real clock, so time fields changed between runs. Freeze the browser clock in any screenshot comparison.
-- **dark-mode:** Tailwind v4's `dark:` follows the device setting unless `@custom-variant dark` ties it to a class.
-- **dark-mode:** `docs/STATUS.md` wasn't updated after a finished phase. `AGENTS.md` already asks for it.
+- **dark-mode:** a behavior the spec states (opening light when storage can't be read) had no test until the review. Give every stated fallback a test.
+- **dark-mode:** the dark checkpoint looked at still pages, so the dragged card's missing shadow was found later. At a visual checkpoint, also look at dragging, hover labels, dialogs and toasts.
+- **dark-mode:** the agent ran `python3` instead of `uv run` for a one-off doc edit, which the user's global instructions forbid.
 
 ## Where the build differs from the plan
 

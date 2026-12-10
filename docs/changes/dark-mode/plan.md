@@ -36,6 +36,7 @@ The light values are the ones in the code today. Dark values follow the brand sk
 | `lost` (new) | `#CDD8DB` | `#3E5761` | The Lost stage fill, the note dot in timelines |
 | `sea-green`, `marigold`, `coral`, `cerulean`, `raspberry`, `sea-mist` | unchanged | unchanged | Brand fills, the same in both modes |
 | `shadow-soft`, `shadow-lift`, `shadow-pill` (new), `shadow-segment` (new) | today's Midnight shadows | black shadows | The four shadows in use today |
+| `lift-edge` (new, after the review) | `transparent` | `lost` (`#3E5761`) | A thin ring on a card being dragged, whose shadow hardly shows in dark mode |
 
 - **Stage colors:** New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won `ink`, Lost `lost`. Text on Won uses `on-ink`, and text on Lost uses `ink`, so the Lost badge reads Midnight on Sea Mist in light mode and Sea Mist on slate in dark mode.
 - **Contrast in dark mode,** worked out for these values on page and panel: ink 11.2 and 14.4, muted text 6.4 and 8.2, info text 7.2 and 9.2, alert text 6.0 and 7.7, green text 10.1 and 13.0, Marigold text 11.7 and 15.0, alert text on its tint 6.0, Sea Mist on Lost 5.3, Midnight on Sea Mist 8.3. The contrast test in step 6 confirms them, and any value that fails is adjusted there.
@@ -69,11 +70,11 @@ Work in this order, with two stops:
      - the legend's Cerulean becomes the token;
      - the hover label uses `bg-ink text-on-ink`.
    - `components/Timeline.tsx`: the dot colors become tokens (stage change `ink`, call `marigold`, email `cerulean`, note `lost`). Icons on the dots use `on-ink`, `on-bright` or `ink`, depending on their fill.
-   - `pipeline/DealCard.tsx`: the initials' tint is built today by adding `2E` to a hex value, which can't work with a token. It becomes `color-mix(in srgb, <stage color> 18%, transparent)`, which gives the same tint.
+   - `pipeline/DealCard.tsx`: the initials' tint is built today by adding `2E` to a hex value, which can't work with a token. It becomes `color-mix(in srgb, <stage color> 18%, transparent)`, which gives the same tint. **Done, after the review:** the card being dragged also has `ring-1 ring-lift-edge`, which shows only in dark mode.
    - `components/TopBar.tsx`: the active pill uses `text-on-ink`, and the pill's shadow uses `shadow-pill`.
    - `components/Segmented.tsx`: `shadow-segment`.
    - `components/Badges.tsx`: the Qualified status uses `qualified-on-tint`, and "Late" uses `bg-alert-badge`.
-   - `dashboard/FollowUps.tsx`: `border-subtle bg-panel`.
+   - `dashboard/FollowUps.tsx`: `border-subtle bg-panel`. In dark mode the checkbox's own `dark:bg-input/30` (shadcn/ui) wins over `bg-panel`, so it shows a faint slate like every other field in dark mode. Kept: forcing `bg-panel` would also cover the Sea Green fill when it's ticked.
    - `dashboard/Funnel.tsx`: `disabled:text-subtle`.
    - `dashboard/RecentActivity.tsx`: `border-panel`.
    - Kept as they are: `text-white` on Raspberry and Cerulean fills (the brand's pairing in both modes), and the dialogs' `bg-black/50` backdrop.
@@ -81,6 +82,7 @@ Work in this order, with two stops:
    - `readTheme()` returns the current mode from the `<html>` class.
    - `setTheme(theme)` sets the class, saves the choice and tells any listeners. If storage fails, it still switches for this visit.
    - `useTheme()` is a hook built on React's `useSyncExternalStore`, so every component that reads the mode updates the moment it changes. The toggle and the toasts both use it.
+   - **Done, after the review:** while anything reads the mode, the page listens for the browser's `storage` event, so a switch saved in another tab applies here too.
    - The storage key is a named constant. The script in `index.html` also uses it, and a comment in each place points to the other.
 5. **Toggle: `frontend/src/components/ThemeToggle.tsx` (new), placed in `TopBar.tsx`. Done.**
    - An icon button on the right, before "Recently deleted": a moon in light mode and a sun in dark mode, with `muted-text` turning `ink` on hover like the links beside it.
@@ -91,27 +93,27 @@ Work in this order, with two stops:
    - Vitest's `css: false` empties every CSS import, `?raw` included, so the contrast test read nothing. `vite.config.ts` now has `css: { include: [/index\.css/] }`, which leaves only `index.css` alone.
    - The contrast test also checks text on tints: the status badges and the card initials on their 18% stage tint. The light-mode initials on Negotiation cards reach 3.7:1, a fourth exception that's been there since the MVP. The spec's Concern 7 now lists it, and the test holds it to 3:1 with the other three.
    - Breaking a dark color on purpose made the test fail, so it does catch a regression.
-   - `lib/theme.test.ts`: reading the mode, switching it, saving it, and staying light when storage throws.
+   - `lib/theme.test.ts`: reading the mode, switching it and saving it, still switching when saving throws, following a choice saved in another tab, and no longer listening once nothing reads the mode.
    - `components/ThemeToggle.test.tsx`: the button's name changes with the mode, clicking switches it, and the choice is saved.
    - A test that the toaster gets the current mode and follows a switch.
    - `styles/contrast.test.ts`:
      - reads `index.css` and takes the light values from `@theme` and the dark values from `.dark`, so the colors still live in one place;
      - checks a list of text and background pairs in both modes, at 4.5:1 for small text and 3:1 for large text;
-     - holds the three exceptions in the spec's Concern 7 to 3:1 in a separate, named list, so nothing else can slip under 4.5:1 and the three can't get worse. They are white on Cerulean, white on Raspberry, and `info-text` on `page` in light mode.
+     - holds the exceptions in the spec's Concern 7 to 3:1 in a separate, named list, so nothing else can slip under 4.5:1 and they can't get worse: white on Cerulean and on Raspberry in both modes, and, in light mode only, `info-text` on every background but `panel` (Page, the Cerulean initials tint, the Alert tint, a late Deals row, a table row under the mouse). In dark mode those `info-text` pairs must reach 4.5:1.
    - Update `components/Badges.test.tsx`, `lib/stages.test.ts` and `components/TopBar.test.tsx` so they expect tokens in place of hex values. **Done** for the first two, with steps 1–3, so the checks stay green. `TopBar.test.tsx` asserts no colors, so it needs no change.
-7. **End-to-end test: `e2e/theme.spec.ts` (new). Done.** One more test than listed: a saved dark choice is dark before React runs, with the app's script replaced by an empty one, which checks step 8 on its own.
+7. **End-to-end test: `e2e/theme.spec.ts` (new). Done.** Three more tests than listed: a saved dark choice is dark before React runs, with the app's script replaced by an empty one, which checks step 8 on its own; the page opens light when storage can't be read; and a second tab follows a switch. The last two came from the review.
    - The app opens in light mode.
    - The toggle switches to dark mode, and the page background becomes `#04232E`.
    - After a reload it's still dark.
    - The toggle is there and works on every route in the spec.
    - Switching back to light also survives a reload.
-   - With the device set to dark (`page.emulateMedia({ colorScheme: 'dark' })`) and the app in light mode, a form input has the same background as with the device set to light. This checks the `@custom-variant` line from step 1. **Done:** it's the first test in `e2e/theme.spec.ts`. The other tests in this step are still to do.
+   - With the device set to dark (`page.emulateMedia({ colorScheme: 'dark' })`) and the app in light mode, a form input has the same background as with the device set to light. This checks the `@custom-variant` line from step 1.
    - There are no console errors (the existing fixture checks this).
 8. **Script that runs before the page appears: `frontend/index.html`. Done.** It reads the saved mode inside a `try`, adds the `dark` class to `<html>` when the saved value is `dark`, and does nothing else.
 9. **Docs. Done.**
    - In `docs/spec.md`:
      - Already done, before the build: R24 drops "light mode only", and the new R25 covers the mode (the spec adds numbers rather than reusing them). Concerns 7 and 8 cover dark mode, and the new Concerns 9 and 10 cover where the choice is kept and chart contrast. The Colors table has a Dark column. The top bar, the visual sections, the Testing table and "When a change is done" all cover both modes.
-     - At the end: check that the spec still matches what was built, and fix any detail that changed during the build, such as a color adjusted at the checkpoint. Done: Concern 7, Concern 10 and R25 list the fourth exception, and the chart descriptions say the two faint fills are stronger in dark mode.
+     - At the end: check that the spec still matches what was built, and fix any detail that changed during the build, such as a color adjusted at the checkpoint. Done: Concern 7 lists every exception, Concern 10 and R25 point to it without a count, and the chart descriptions say the two faint fills are stronger in dark mode. After the review, the spec also covers other tabs following a switch, the Lift edge, and the two fixed colors components keep.
    - Update `docs/STATUS.md`.
 
 ## Verification

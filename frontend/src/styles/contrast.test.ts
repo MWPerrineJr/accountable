@@ -107,26 +107,54 @@ function pairs(mode: Mode): Pair[] {
   ]
 }
 
-/** Concern 7: kept as they were before dark mode, in the modes listed. */
-function exceptions(mode: Mode): Pair[] {
+/** Concern 7, in both modes: white text on the Cerulean and Raspberry fills. */
+function whiteOnFills(mode: Mode): Pair[] {
   const c = (name: string) => rgb(TOKENS[mode][name])
-  const both: Pair[] = [
+  return [
     { name: 'white on cerulean', text: WHITE, background: c('cerulean') },
     { name: 'white on raspberry', text: WHITE, background: c('raspberry') },
   ]
-  const lightOnly: Pair[] = [
-    { name: 'info-text on page', text: c('info-text'), background: c('page') },
+}
+
+/** Concern 7, light mode only: Information text on backgrounds other than Panel. Dark mode's
+ * lighter Information text has to reach 4.5:1 on each of them. */
+function infoTextOffPanel(mode: Mode): Pair[] {
+  const c = (name: string) => rgb(TOKENS[mode][name])
+  const info = c('info-text')
+  return [
+    { name: 'info-text on page', text: info, background: c('page') },
     {
       name: 'initials: info-text on cerulean tint',
-      text: c('info-text'),
+      text: info,
       background: over(c('cerulean'), INITIALS_TINT, c('panel')),
     },
+    // Links in overdue follow-up rows.
+    { name: 'info-text on alert-tint', text: info, background: c('alert-tint') },
+    // Links in a late row of the Deals table (`bg-alert-tint/40`).
+    {
+      name: 'info-text on alert-tint/40',
+      text: info,
+      background: over(c('alert-tint'), 0.4, c('panel')),
+    },
+    // Links in a table row under the mouse (`hover:bg-page/60`).
+    {
+      name: 'info-text on page/60',
+      text: info,
+      background: over(c('page'), 0.6, c('panel')),
+    },
   ]
-  return mode === 'light' ? [...both, ...lightOnly] : both
+}
+
+function exceptions(mode: Mode): Pair[] {
+  return mode === 'light' ? [...whiteOnFills(mode), ...infoTextOffPanel(mode)] : whiteOnFills(mode)
+}
+
+function fullContrast(mode: Mode): Pair[] {
+  return mode === 'dark' ? [...pairs(mode), ...infoTextOffPanel(mode)] : pairs(mode)
 }
 
 describe.each<Mode>(['light', 'dark'])('%s mode', (mode) => {
-  test.each(pairs(mode))('$name reaches 4.5:1', ({ text, background }) => {
+  test.each(fullContrast(mode))('$name reaches 4.5:1', ({ text, background }) => {
     expect(ratio(text, background)).toBeGreaterThanOrEqual(SMALL_TEXT)
   })
 
@@ -138,11 +166,5 @@ describe.each<Mode>(['light', 'dark'])('%s mode', (mode) => {
 describe('dark mode has its own values', () => {
   test('the brand surfaces and ink', () => {
     expect(TOKENS.dark).toMatchObject({ page: '#04232e', panel: '#000000', ink: '#cdd8db' })
-  })
-
-  test('the dark pairs that would fail with light values pass', () => {
-    // Info text on page fails in light mode only; in dark it has to reach 4.5:1.
-    const dark = TOKENS.dark
-    expect(ratio(rgb(dark['info-text']), rgb(dark.page))).toBeGreaterThanOrEqual(SMALL_TEXT)
   })
 })

@@ -42,6 +42,8 @@
   --color-lost: #cdd8db;
   --color-lines: #e2e9eb;
   --color-alert-tint: #fdeef2;
+  /* The edge of a card being dragged: none in light mode, where its shadow lifts it. */
+  --color-lift-edge: transparent;
 
   --radius-panel: 14px;
   --radius-card: 12px;
@@ -106,6 +108,8 @@
   --color-lost: #3e5761;
   --color-lines: #1c3b46;
   --color-alert-tint: #3b1220;
+  /* The lift shadow hardly shows on the dark page, so a dragged card gets an edge instead. */
+  --color-lift-edge: var(--color-lost);
 
   --shade-soft: rgba(0, 0, 0, 0.5);
   --shade-lift: rgba(0, 0, 0, 0.6);

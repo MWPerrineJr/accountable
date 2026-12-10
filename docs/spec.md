@@ -26,14 +26,18 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 4. **Stage-change entries in a timeline.** Activities can be edited and deleted, but stage changes are a record of what happened. Stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
 5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization, so the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
 6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
-7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table. Four places fall short of 4.5:1 today and are kept as they are, so that light mode doesn't change. They're left for a later change:
+7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table. These places fall short of 4.5:1 today and are kept as they are, so that light mode doesn't change. They're left for a later change:
    - white text on the Cerulean Negotiation badge (4.0:1), in both modes;
    - white text on Raspberry delete buttons (3.6:1), in both modes;
-   - Information text on Page in light mode (4.1:1), such as the links in Upcoming follow-ups. On Panel it reaches 4.6:1;
-   - the initials on Negotiation cards in light mode, Information text on the Cerulean tint (3.7:1). The organization's name is written out beside them.
+   - in light mode only, Information text on any background but Panel, where it reaches 4.6:1. In dark mode it reaches 4.5:1 on all of them:
+     - on Page (4.1:1), such as the links in Upcoming follow-ups;
+     - on the Alert tint (4.1:1), the links in overdue follow-up rows;
+     - on a late row of the Deals table (4.4:1), whose tint is lighter;
+     - on a table row under the mouse (4.3:1);
+     - the initials on Negotiation cards, on the Cerulean tint (3.7:1). The organization's name is written out beside them.
 8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention". In dark mode, Midnight would disappear against the dark page, so Won takes Sea Mist, the brand's ink on dark backgrounds, and Lost turns a darker slate, so the two closed stages still look different.
-9. **Where the light or dark choice is kept.** The choice is saved in the browser, not in the database, so it needs no change to the backend. Another browser on the same computer opens in light mode until it's switched there too. The page reads the saved choice before it first draws, so a dark-mode user never sees a flash of light mode.
-10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes, apart from the four places listed in Concern 7.
+9. **Where the light or dark choice is kept.** The choice is saved in the browser, not in the database, so it needs no change to the backend. Another browser on the same computer opens in light mode until it's switched there too. Other tabs open in the same browser follow a switch straight away. The page reads the saved choice before it first draws, so a dark-mode user never sees a flash of light mode.
+10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes, apart from the places listed in Concern 7.
 
 ## Requirements
 
@@ -169,7 +173,7 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 ### Light and dark mode
 
-**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from four places kept as they were before dark mode (Concern 7).
+**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and other open tabs follow it (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
 
 ### Not in Accountable yet
 
@@ -253,7 +257,7 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
   - The Accountable wordmark on the left.
   - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a rounded pill on Panel. The current page's link is filled Ink with On ink text: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
   - On the right, the mode button, then a "Recently deleted" icon link. The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
-- **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode.
+- **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode. A switch saved in one tab reaches the others through the browser's `storage` event.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
 - **After a change,** the related queries refresh, so the dashboard reflects a deal marked Won or a new follow-up the next time it's shown.
@@ -290,7 +294,7 @@ Where this section and mockup D differ in a detail, this section wins. One adjus
 
 #### Colors
 
-Each color is a token with a light and a dark value. The tokens live in one place, `frontend/src/styles/index.css`, with the dark values in a single `.dark` block. Components and charts use the tokens and never a color of their own. The contrast figures are for text on Page, the harder of the two backgrounds in both modes. On Panel they're higher.
+Each color is a token with a light and a dark value. The tokens live in one place, `frontend/src/styles/index.css`, with the dark values in a single `.dark` block. Components and charts use the tokens and never a color of their own, with two exceptions that are the same in both modes: white text on the Cerulean, Raspberry and Late badge fills, as the table gives, and the black backdrop at 50% behind dialogs. The contrast figures are for text on Page, the harder of the two backgrounds in both modes. On Panel they're higher.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -315,10 +319,11 @@ Each color is a token with a light and a dark value. The tokens live in one plac
 | Qualified status text | `#6B4800` | `#FFD47D` | The Qualified contact status, on its Marigold tint |
 | Lost | `#CDD8DB` Sea Mist, Midnight text | `#3E5761` slate, Sea Mist text | The Lost stage, note dots in timelines |
 | Lines | `#E2E9EB` | `#1C3B46` | Table row dividers, chart gridlines only |
+| Lift edge | none | `#3E5761` slate, the Lost value | The edge of a card being dragged |
 
 #### Surfaces and shape
 
-- Panels are Panel (white in light mode, black in dark mode), with 14 px rounded corners and no outline. Cards are Panel too, with 12 px corners.
+- Panels are Panel (white in light mode, black in dark mode), with 14 px rounded corners and no outline. Cards are Panel too, with 12 px corners. The one outline: in dark mode, where the lift shadow hardly shows, a card being dragged gets a thin Lift edge.
 - A very soft shadow lifts the cards on the pipeline board, the menu pill and the dialogs, and nothing else. It's tinted Midnight in light mode and black in dark mode.
 - Spacing comes from a 4 px scale: 24 px between panels and 24 px inside them, 16 px between tiles.
 - No border along one edge of a panel, no rule across the top of the page, and no gradient fills. The only exception is one faint fill under the revenue line.
@@ -389,7 +394,7 @@ Late and overdue use Raspberry:
 | --- | --- | --- |
 | Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
 | Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the contrast of every text and background token pair in both modes, read from `index.css` |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload; no errors in the console |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.

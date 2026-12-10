@@ -40,4 +40,34 @@ describe('theme', () => {
     act(() => setTheme('light'))
     expect(result.current).toBe('light')
   })
+
+  test('follows a choice saved in another tab, and ignores other keys', () => {
+    const { result } = renderHook(() => useTheme())
+    const otherTab = (key: string, newValue: string | null) =>
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+      })
+
+    otherTab('something-else', 'dark')
+    expect(result.current).toBe('light')
+
+    otherTab(THEME_STORAGE_KEY, 'dark')
+    expect(result.current).toBe('dark')
+    expect(document.documentElement).toHaveClass('dark')
+
+    // The key removed there (cleared storage) means light, the default.
+    otherTab(THEME_STORAGE_KEY, null)
+    expect(result.current).toBe('light')
+  })
+
+  test('stops listening to other tabs once nothing reads the mode', () => {
+    const { unmount } = renderHook(() => useTheme())
+    unmount()
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: THEME_STORAGE_KEY, newValue: 'dark' }),
+      )
+    })
+    expect(readTheme()).toBe('light')
+  })
 })

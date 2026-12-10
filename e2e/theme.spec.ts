@@ -47,6 +47,30 @@ test('a saved dark choice is dark from the first paint', async ({ page }) => {
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
 })
 
+test('opens light when storage cannot be read', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('accountable-theme', 'dark')
+    Storage.prototype.getItem = () => {
+      throw new Error('storage blocked')
+    }
+  })
+  await page.goto('/')
+  await expectMode(page, 'light')
+  await toggle(page).click()
+  await expectMode(page, 'dark')
+})
+
+test('another open tab follows a switch', async ({ page, context }) => {
+  const other = await context.newPage()
+  await page.goto('/')
+  await other.goto('/pipeline')
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  await expectMode(other, 'dark')
+  await expect(other.getByRole('button', { name: 'Switch to light mode' })).toBeVisible()
+  await other.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expectMode(page, 'light')
+})
+
 test('the toggle is on every page and switches it', async ({ page, request }) => {
   const [organization] = await getJson<{ id: number }[]>(request, '/organizations')
   const [contact] = await getJson<{ id: number }[]>(request, '/contacts')

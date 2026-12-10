@@ -17,11 +17,13 @@ Also:
 
 When a change alters what Accountable does, update `docs/spec.md` in the same change, so it still describes the product as it stands.
 
-Before you write a rule or figure for the whole product into the spec or a plan, such as a contrast floor or a time limit, check it against today's code. Say what it's measured on (contrast on Page or on Panel, for example), and name any place that falls short as an exception.
+Before you write a rule or figure for the whole product into the spec or a plan, such as a contrast floor or a time limit, check it against today's code. Say what it's measured on (contrast on Page or on Panel, for example), and name any place that falls short as an exception. Check every place the rule covers, not only the usual ones: for contrast, every background that holds text, including tints, see-through fills and hover states (`grep` the `bg-` classes to list them). Name the exceptions one by one and don't give a count, which goes stale when another is found.
 
 Mark a plan step "Done" only when what it describes exists in the branch. Write anything not built yet as a to-do, and say where anything kept out of the branch lives, such as a git-ignored file.
 
-Update `docs/STATUS.md` when you finish a piece of work
+Update `docs/STATUS.md` when you finish a piece of work. Then reread that work's lines in `plan.md` and `STATUS.md` and fix what it made out of date, such as "to do" wording, counts and test totals.
+
+Colors come only from the tokens in `frontend/src/styles/index.css`. The shadcn/ui files in `components/ui/` keep their own `dark:` classes, which follow the `dark` class and win over a token class passed to the component, so check any form control you change in both modes.
 
 ## Checks
 
