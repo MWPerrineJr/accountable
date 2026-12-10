@@ -11,7 +11,7 @@ Builds what `intent.md` asks for. Frontend and docs only: no backend, database o
 
 ## Tokens
 
-The light values are the ones in the code today. Dark values follow the brand skill: page `#04232E`, black panels, Sea Mist ink, and the brand's darker small-text colors swapped for lighter ones.
+The light values are the ones in the code today. Dark values follow the brand skill: page `#04232E`, black panels, Sea Mist ink, and the brand's darker small-text colors swapped for lighter ones. Sea Green and Marigold small text are lightened, not used at full strength, as the brand asks. These values match the Colors table in `docs/spec.md`.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -27,19 +27,29 @@ The light values are the ones in the code today. Dark values follow the brand sk
 | `alert-text` | `#C9204A` | `#FF6B8D` | Small red text |
 | `alert-badge` (new) | `#C9204A` | `#C9204A` | The fill of the "Late" badge, with white text in both modes |
 | `alert-tint` | `#FDEEF2` | `#3B1220` | Late and overdue rows |
-| `green-text` | `#047A5C` | `#06D6A0` | Small Sea Green text |
-| `qualified-text` (new) | `#8A5D00` | `#FFC145` | Small Marigold text (the Qualified stage) |
+| `green-text` | `#047A5C` | `#51E2BC` | Small Sea Green text |
+| `qualified-text` (new) | `#8A5D00` | `#FFD47D` | Small Marigold text (the Qualified stage) |
 | `proposal-text` (new) | `#A8411F` | `#F78C6B` | Small Coral text (the Proposal stage) |
-| `qualified-on-tint` (new) | `#6B4800` | `#FFC145` | The Qualified contact status badge on its Marigold tint |
+| `qualified-on-tint` (new) | `#6B4800` | `#FFD47D` | The Qualified contact status badge on its Marigold tint |
 | `lost` (new) | `#CDD8DB` | `#3E5761` | The Lost stage fill, the note dot in timelines |
 | `sea-green`, `marigold`, `coral`, `cerulean`, `raspberry`, `sea-mist` | unchanged | unchanged | Brand fills, the same in both modes |
 | `shadow-soft`, `shadow-lift`, `shadow-pill` (new), `shadow-segment` (new) | today's Midnight shadows | black shadows | The four shadows in use today |
 
 - **Stage colors:** New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won `ink`, Lost `lost`. Text on Won uses `on-ink`, and text on Lost uses `ink`, so the Lost badge reads Midnight on Sea Mist in light mode and Sea Mist on slate in dark mode.
-- **Contrast in dark mode,** worked out for these values on page and panel: ink 11.2 and 14.4, muted text 6.4 and 8.2, info text 7.2 and 9.2, alert text 6.0 and 7.7, alert text on its tint 6.0, Sea Mist on Lost 5.3, Midnight on Sea Mist 8.3. The contrast test in step 6 confirms them, and any value that fails is adjusted there.
+- **Contrast in dark mode,** worked out for these values on page and panel: ink 11.2 and 14.4, muted text 6.4 and 8.2, info text 7.2 and 9.2, alert text 6.0 and 7.7, green text 10.1 and 13.0, Marigold text 11.7 and 15.0, alert text on its tint 6.0, Sea Mist on Lost 5.3, Midnight on Sea Mist 8.3. The contrast test in step 6 confirms them, and any value that fails is adjusted there.
 - **shadcn/ui's names** (`--background`, `--card`, `--border` and the rest) stop holding their own hex values and point at the brand tokens instead, such as `--background: var(--color-page)`. They then follow the mode with nothing more to do, and the light values don't change.
 
 ## Steps
+
+Work in this order, with two stops:
+
+- **Before step 1: light-mode baseline.** Take a screenshot of every route in light mode, before any code changes (see Verification). It's the proof that light mode didn't change, so it can't be taken later.
+- **After step 3: dark-mode checkpoint.** Turn on dark mode by adding the `dark` class in the browser (the toggle comes in step 5). Take dark screenshots of the Dashboard and the Pipeline and check them with the user before any tests are written. Things to look at:
+  - whether black cards stand out enough from the `#04232E` page, now that the shadows hardly show;
+  - the Lost slate;
+  - the charts.
+
+  If black panels are too hard to tell apart, a lighter panel would depart from the brand, so the user decides. Any color changed here is updated in the Tokens table and the spec's Colors table.
 
 1. **Tokens: `frontend/src/styles/index.css`.**
    - Add the new tokens to `@theme`, with their light values.
@@ -61,14 +71,20 @@ The light values are the ones in the code today. Dark values follow the brand sk
    - `dashboard/Funnel.tsx`: `disabled:text-subtle`.
    - `dashboard/RecentActivity.tsx`: `border-panel`.
    - Kept as they are: `text-white` on Raspberry and Cerulean fills (the brand's pairing in both modes), and the dialogs' `bg-black/50` backdrop.
-4. **Mode helpers: `frontend/src/lib/theme.ts` (new).** `readTheme()` returns the current mode from the `<html>` class. `setTheme(theme)` sets the class and saves the choice, and if storage fails it still switches for this visit. The storage key is a named constant. The script in `index.html` also uses it, and a comment in each place points to the other.
+4. **Mode helpers: `frontend/src/lib/theme.ts` (new).**
+   - `readTheme()` returns the current mode from the `<html>` class.
+   - `setTheme(theme)` sets the class, saves the choice and tells any listeners. If storage fails, it still switches for this visit.
+   - `useTheme()` is a hook built on React's `useSyncExternalStore`, so every component that reads the mode updates the moment it changes. The toggle and the toasts both use it.
+   - The storage key is a named constant. The script in `index.html` also uses it, and a comment in each place points to the other.
 5. **Toggle: `frontend/src/components/ThemeToggle.tsx` (new), placed in `TopBar.tsx`.**
    - An icon button on the right, before "Recently deleted": a moon in light mode and a sun in dark mode, with `muted-text` turning `ink` on hover like the links beside it.
    - Its accessible name is "Switch to dark mode" or "Switch to light mode", and it works from the keyboard.
    - The right-hand cell of the top bar becomes a small row holding both items. In light mode, nothing else in the top bar moves.
+   - Toasts: in `components/ui/sonner.tsx`, `theme="light"` becomes the mode from `useTheme()` (step 4), so Sonner's own styles for the Undo toast switch too. The comment "Light mode only (R24)" is removed.
 6. **Unit tests (Vitest).**
    - `lib/theme.test.ts`: reading the mode, switching it, saving it, and staying light when storage throws.
    - `components/ThemeToggle.test.tsx`: the button's name changes with the mode, clicking switches it, and the choice is saved.
+   - A test that the toaster gets the current mode and follows a switch.
    - `styles/contrast.test.ts`:
      - reads `index.css` and takes the light values from `@theme` and the dark values from `.dark`, so the colors still live in one place;
      - checks a list of text and background pairs in both modes, at 4.5:1 for small text and 3:1 for large text and text on Cerulean.
@@ -83,13 +99,8 @@ The light values are the ones in the code today. Dark values follow the brand sk
 8. **Script that runs before the page appears: `frontend/index.html`.** It reads the saved mode inside a `try`, adds the `dark` class to `<html>` when the saved value is `dark`, and does nothing else.
 9. **Docs.**
    - In `docs/spec.md`:
-     - R24 becomes "Light mode by default, with a dark mode the user turns on in the top bar. The choice is remembered in the browser."
-     - Remove dark mode from "Not in Accountable yet".
-     - Visual design no longer says "Light mode only".
-     - The Colors table gets a Dark column and the new tokens.
-     - The Top bar description adds the toggle.
-     - Stage colors note what Won and Lost become in dark mode.
-     - The Testing table adds the contrast and mode tests.
+     - Already done, before the build: R24 drops "light mode only", and the new R25 covers the mode (the spec adds numbers rather than reusing them). Concerns 7 and 8 cover dark mode, and the new Concerns 9 and 10 cover where the choice is kept and chart contrast. The Colors table has a Dark column. The top bar, the visual sections, the Testing table and "When a change is done" all cover both modes.
+     - At the end: check that the spec still matches what was built, and fix any detail that changed during the build, such as a color adjusted at the checkpoint.
    - Update `docs/STATUS.md`.
 
 ## Verification

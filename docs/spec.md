@@ -26,8 +26,10 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 4. **Stage-change entries in a timeline.** Activities can be edited and deleted, but stage changes are a record of what happened. Stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
 5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization, so the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
 6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
-7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges.
-8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention".
+7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table.
+8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention". In dark mode, Midnight would disappear against the dark page, so Won takes Sea Mist, the brand's ink on dark backgrounds, and Lost turns a darker slate, so the two closed stages still look different.
+9. **Where the light or dark choice is kept.** The choice is saved in the browser, not in the database, so it needs no change to the backend. Another browser on the same computer opens in light mode until it's switched there too. The page reads the saved choice before it first draws, so a dark-mode user never sees a flash of light mode.
+10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes.
 
 ## Requirements
 
@@ -159,11 +161,15 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 **R23.** Every page and action responds within 200 ms, measured as in Concern 6, with 300 organizations, 1,000 contacts, 400 deals and 3,000 activities.
 
-**R24.** It's light mode only, and designed for laptop and desktop screens from 1280 px wide. It still works, without looking broken, down to 1024 px, where the Deals table scrolls sideways inside its own panel and the page itself doesn't.
+**R24.** It's designed for laptop and desktop screens from 1280 px wide. It still works, without looking broken, down to 1024 px, where the Deals table scrolls sideways inside its own panel and the page itself doesn't.
+
+### Light and dark mode
+
+**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10).
 
 ### Not in Accountable yet
 
-Sign-in, accounts or more than one user; dark mode; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
+Sign-in, accounts or more than one user; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
 
 ## Design
 
@@ -241,15 +247,16 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 - **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`.
 - **Top bar**, on the page background with no rule under it:
   - The Accountable wordmark on the left.
-  - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a white rounded pill. The current page's link is filled Midnight with white text.
-  - A "Recently deleted" icon link on the right.
+  - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a rounded pill on Panel. The current page's link is filled Ink with On ink text: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
+  - On the right, the mode button, then a "Recently deleted" icon link. The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
+- **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
 - **After a change,** the related queries refresh, so the dashboard reflects a deal marked Won or a new follow-up the next time it's shown.
 
 ### Visual design
 
-The brand skill comes first. Light mode only.
+The brand skill comes first. Light mode is the default, and dark mode uses the brand's dark surfaces. Mockup D shows light mode. Dark mode is the same layout with the dark colors below.
 
 #### Chosen mockup
 
@@ -279,41 +286,50 @@ Where this section and mockup D differ in a detail, this section wins. One adjus
 
 #### Colors
 
-| Token | Value | Use |
-| --- | --- | --- |
-| Page | `#F0F4F5` | Page background |
-| Panel | `#FFFFFF` | Panels, cards, dialogs, tables |
-| Ink | `#073B4C` Midnight | Text, the Won stage, primary chart line |
-| Muted text | `#4E6973` | Labels, secondary text (5.3:1 on Page) |
-| Primary | `#06D6A0` Sea Green, Midnight text | Primary buttons, the New stage |
-| Secondary | `#FFC145` Marigold, Midnight text | The Qualified stage |
-| Tertiary | `#F78C6B` Coral, Midnight text | The Proposal stage |
-| Information | `#118AB2` Cerulean, white text | The Negotiation stage, links in large text |
-| Information text | `#0B7FA5` | Links and small Cerulean text (4.6:1) |
-| Alert | `#EF476F` Raspberry, white text | Late and overdue fills, delete buttons |
-| Alert text | `#C9204A` | Small red text and small badges (5.5:1) |
-| Green text | `#047A5C` | Small Sea Green text, such as "Won" (5.3:1) |
-| Lost | `#CDD8DB` Sea Mist, Midnight text | The Lost stage |
-| Lines | `#E2E9EB` | Table row dividers, chart gridlines only |
+Each color is a token with a light and a dark value. The tokens live in one place, `frontend/src/styles/index.css`, with the dark values in a single `.dark` block. Components and charts use the tokens and never a color of their own. The contrast figures are for text on Page.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| Page | `#F0F4F5` | `#04232E` | Page background |
+| Panel | `#FFFFFF` white | `#000000` black | Panels, cards, dialogs, tables |
+| Ink | `#073B4C` Midnight | `#CDD8DB` Sea Mist | Text, the Won stage, the main chart line and bars, the current page's link |
+| On ink | `#FFFFFF` | `#073B4C` Midnight | Text on an Ink fill |
+| Muted text | `#4E6973` (5.3:1) | `#8FA6AD` (6.4:1) | Labels, secondary text |
+| Subtle | `#9DB0B6` | `#5E7A84` | Checkbox outlines, disabled arrows |
+| Primary | `#06D6A0` Sea Green, Midnight text | Same | Primary buttons, the New stage |
+| Secondary | `#FFC145` Marigold, Midnight text | Same | The Qualified stage |
+| Tertiary | `#F78C6B` Coral, Midnight text | Same | The Proposal stage |
+| Information | `#118AB2` Cerulean, white text | Same | The Negotiation stage, links in large text |
+| Information text | `#0B7FA5` (4.6:1) | `#4FB8DC` (7.2:1) | Links and small Cerulean text |
+| Alert | `#EF476F` Raspberry, white text | Same | Late and overdue fills, delete buttons |
+| Alert text | `#C9204A` (5.5:1) | `#FF6B8D` (6.0:1) | Small red text |
+| Late badge | `#C9204A`, white text | Same | The "Late" badge |
+| Alert tint | `#FDEEF2` | `#3B1220` | Late close dates, overdue follow-up rows |
+| Green text | `#047A5C` (5.3:1) | `#51E2BC` (10.1:1) | Small Sea Green text, such as "Won" |
+| Qualified text | `#8A5D00` | `#FFD47D` | Small Marigold text |
+| Proposal text | `#A8411F` | `#F78C6B` | Small Coral text |
+| Qualified status text | `#6B4800` | `#FFD47D` | The Qualified contact status, on its Marigold tint |
+| Lost | `#CDD8DB` Sea Mist, Midnight text | `#3E5761` slate, Sea Mist text | The Lost stage, note dots in timelines |
+| Lines | `#E2E9EB` | `#1C3B46` | Table row dividers, chart gridlines only |
 
 #### Surfaces and shape
 
-- Panels are white, with 14 px rounded corners and no outline. Cards are white with 12 px corners.
-- A very soft shadow lifts the cards on the pipeline board, the menu pill and the dialogs, and nothing else.
+- Panels are Panel (white in light mode, black in dark mode), with 14 px rounded corners and no outline. Cards are Panel too, with 12 px corners.
+- A very soft shadow lifts the cards on the pipeline board, the menu pill and the dialogs, and nothing else. It's tinted Midnight in light mode and black in dark mode.
 - Spacing comes from a 4 px scale: 24 px between panels and 24 px inside them, 16 px between tiles.
 - No border along one edge of a panel, no rule across the top of the page, and no gradient fills. The only exception is one faint fill under the revenue line.
 
 #### Stage colors
 
-New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won Midnight, Lost Sea Mist.
+New Sea Green, Qualified Marigold, Proposal Coral, Negotiation Cerulean, Won the Ink token, Lost the Lost token. In light mode Won is Midnight and Lost is Sea Mist. In dark mode Won is Sea Mist and Lost is slate (Concern 8).
 
 They're used for the stage badges, the header of each pipeline column, the initials on each card, the funnel bars and the open pipeline chart. Badges are pills that use the stage color as their fill, with the text color the brand gives that color.
 
 #### Late and overdue
 
 Late and overdue use Raspberry:
-- A late deal's card and table row get a small Raspberry "Late" badge, and the close date shows in Alert text on a pale Raspberry tint (`#FDEEF2`).
-- Overdue follow-ups sit under an "Overdue · 6" heading in Alert text. Each one is a row on the pale Raspberry tint, with "7 days late" in Alert text.
+- A late deal's card and table row get a small "Late" badge, and the close date shows in Alert text on the Alert tint.
+- Overdue follow-ups sit under an "Overdue · 6" heading in Alert text. Each one is a row on the Alert tint, with "7 days late" in Alert text.
 
 #### Tone
 
@@ -328,14 +344,14 @@ Late and overdue use Raspberry:
 - **Header:** the title "Dashboard", with today's date under it in Instrument Serif.
 - **Row 1:** six tiles (R14), each with a big figure and a short label. The overdue follow-ups tile turns its figure red when it's above zero.
 - **Row 2:** "Revenue won" (2/3 width) and "Deals won" (1/3 width).
-  - **Revenue won** is a Midnight line with a faint Sea Green fill under it. The current month's point is hollow and its segment dashed, with an "In progress" label under it, or beside it when the point is low, so the label stays clear of the month names. Hovering over a month shows its name and full amount in a small Midnight label above the point.
-  - **Deals won** is a Midnight bar for each month, with its count above it. The current month's bar is hatched with a dashed outline, to show it's still in progress.
+  - **Revenue won** is an Ink line with a faint Sea Green fill under it. The current month's point is hollow and its segment dashed, with an "In progress" label under it, or beside it when the point is low, so the label stays clear of the month names. Hovering over a month shows its name and full amount in a small Ink label with On ink text above the point.
+  - **Deals won** is an Ink bar for each month, with its count above it. The current month's bar is hatched with a dashed outline, to show it's still in progress.
 - **Row 3:** "Sales funnel" (2/3 width) and "Open pipeline by stage" (1/3 width).
   - **The funnel** is a stack of horizontal bars, centred, each one's width set by its count and colored by its stage, with the count inside it. Each row has the stage name and count on the left and the ACV on the right. Between rows, a line gives the share that went on, such as "65% went on to Qualified". The period controls sit at the top right of the panel: Month, Quarter, Half-year and Year as a segmented control, Previous and Next arrows, and the Rolling switch. Under the bars, the lost-deals line is on the left and "7 of 48 won so far" on the right.
   - **Open pipeline by stage** is a pair of vertical bars for each open stage, in its stage color: a pale bar for its ACV and a solid bar for its expected revenue, each with its amount above it. A legend says which is which.
 - **Row 4:** "Follow-ups" (1/2 width) and "Recent activity" (1/2 width).
-  - **Follow-ups:** the Overdue group comes first, then Upcoming. Each follow-up is a rounded row with a checkbox, the task, its contact or deal as a link, and how late it is or when it's due. Overdue rows are on the pale Raspberry tint and Upcoming rows on the page grey.
-  - **Recent activity** is a timeline: a thin vertical line with a dot for each entry, colored by type (stage change Midnight, call Marigold, email Cerulean, note Sea Mist). Each entry has its type, its text, the related record as a link, and the time on the right.
+  - **Follow-ups:** the Overdue group comes first, then Upcoming. Each follow-up is a rounded row with a checkbox, the task, its contact or deal as a link, and how late it is or when it's due. Overdue rows are on the Alert tint and Upcoming rows on Page.
+  - **Recent activity** is a timeline: a thin vertical line with a dot for each entry, colored by type (stage change Ink, call Marigold, email Cerulean, note Lost). Each entry has its type, its text, the related record as a link, and the time on the right.
 
 **Pipeline**
 - **Header:** the title "Pipeline" with the number of open deals under it, and the open pipeline and expected revenue in large figures on the right.
@@ -348,7 +364,7 @@ Late and overdue use Raspberry:
 
 **Tables (Organizations, Contacts, Deals)**
 - **Header:** the page title, then a search box, any filter, and the Add button on the right.
-- **Rows:** the table sits in one white panel, with rows divided by Lines. Each row has an actions menu (Edit, Delete) at its end.
+- **Rows:** the table sits in one panel, with rows divided by Lines. Each row has an actions menu (Edit, Delete) at its end.
 - **Headings:** a sortable heading shows an arrow when it's in use.
 - **Pagination:** under the table, with "Showing 1–50 of 1,000".
 
@@ -368,12 +384,12 @@ Late and overdue use Raspberry:
 | Layer | Tool | Covers |
 | --- | --- | --- |
 | Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
-| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; no errors in the console |
+| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the contrast of every text and background token pair in both modes, read from `index.css` |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
 
 ### When a change is done
 
-All of `npm run check` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand, with no errors in the console.
+All of `npm run check` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand in light and dark mode, with no errors in the console.
