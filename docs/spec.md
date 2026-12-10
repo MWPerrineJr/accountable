@@ -1,23 +1,37 @@
-# Spec: the Accountable MVP
+# Spec: Accountable
 
-This spec turns `docs/intent.md` into requirements and a design. Where the intent leaves something open, this spec makes a choice and says so.
+This spec describes Accountable as it stands today: what it does, and how it's built and designed. It's the authority on the product. Code that does something this spec doesn't describe is either a bug or a spec that's out of date, and a change that alters what Accountable does updates this spec in the same change.
+
+## The product
+
+### The problem
+
+A small business keeps track of its customers and sales in spreadsheets, inboxes and people's heads. Nobody can see at a glance which companies we deal with, who our contacts are, what's in the sales pipeline, what happened last with a customer or what needs doing next.
+
+### What Accountable is
+
+Accountable is a business management system: a sales CRM that will grow into a full Business OS, including ERP. Today it's a complete sales CRM for one B2B salesperson selling SaaS products, running on their own computer with no internet connection needed: a private Salesforce that does the everyday CRM essentials really well. It feels sharp, modern and professional, and instant.
+
+What matters most to the person using it: it does what they need, it's easy to use, and it's fast. A tool that works but is slow or awkward is a failure. The sales funnel is the heart of the product: the view a salesperson at a live SaaS business checks every morning.
+
+It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, and four kinds of record: organizations, contacts, deals and activities. No other systems are involved.
 
 ## Concerns
 
-Each concern below had a proposed answer, and the student accepted all eight on 9 December 2026. The rest of this spec follows them.
+Each concern is a question the requirements alone don't answer, and the way Accountable answers it. The requirements below refer to them by number.
 
-1. **Deleting a contact who is a deal's main contact.** Every deal needs a main contact, so the deal can't be left without one. *Proposal:* those deals go with the contact (with their activities), and the confirm dialog names them. Undo and Recently deleted bring them all back. The alternative is to block the delete until each deal has a new main contact.
-2. **The main contact must work at the deal's organization.** The intent doesn't say. *Proposal:* yes, when a deal is saved, its main contact must belong to its organization. The contact picker only offers that organization's contacts. If a contact later moves to another organization, their existing deals keep them and nothing breaks.
-3. **Won and Lost columns grow forever.** After a year there are hundreds of closed deals, which makes the board slow and hard to scan. *Proposal:* the Won and Lost columns show deals closed in the last 90 days, with a "View all in Deals" link under them. The board's totals are for open deals anyway.
-4. **Stage-change entries in a timeline.** The intent says activities can be edited and deleted, but stage changes are a record of what happened. *Proposal:* stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
-5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization. *Proposal:* the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
-6. **What "within 200 milliseconds" measures.** *Proposal:* from the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
-7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. *Proposal:* use them at full strength for fills, chart marks and large text, and use the darker versions in [Colors](#colors) for small text and small badges.
-8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. *Proposal:* the four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention".
+1. **Deleting a contact who is a deal's main contact.** Every deal needs a main contact, so the deal can't be left without one. Those deals go with the contact (with their activities), and the confirm dialog names them. Undo and Recently deleted bring them all back.
+2. **The main contact works at the deal's organization.** When a deal is saved, its main contact must belong to its organization, and the contact picker only offers that organization's contacts. If a contact later moves to another organization, their existing deals keep them and nothing breaks.
+3. **Won and Lost columns would grow forever.** After a year there are hundreds of closed deals, which would make the board slow and hard to scan. The Won and Lost columns show deals closed in the last 90 days, with a "View all in Deals" link under them. The board's totals are for open deals anyway.
+4. **Stage-change entries in a timeline.** Activities can be edited and deleted, but stage changes are a record of what happened. Stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
+5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization, so the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
+6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
+7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges.
+8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention".
 
 ## Requirements
 
-Requirements are numbered so the plan and the tests can point at them.
+Requirements are numbered so plans, code and tests can point at them. A change adds new numbers rather than reusing old ones.
 
 ### Records
 
@@ -25,7 +39,7 @@ Requirements are numbered so the plan and the tests can point at them.
 
 **R2. Contact.** Name (required), email, phone, job title, organization (required) and status: Lead, Qualified or Customer (required, Lead by default). A contact can't be saved without an organization.
 
-**R3. Deal.** Name, organization, main contact, stage, value, contract term, probability and close date are all required.
+**R3. Deal.** Name, organization, main contact, stage, value, contract term, probability and close date are all required. The main contact must work at the deal's organization when the deal is saved (Concern 2).
 - **Stage** is one of New, Qualified, Proposal, Negotiation, Won and Lost.
 - **Value** is the annual contract value (ACV) in whole US dollars, 0 or more. ACV is the value shown everywhere: in tables, on the pipeline, in the funnel and on the dashboard.
 - **Contract term** is a number of months from 1 to 120, 12 by default.
@@ -53,7 +67,7 @@ Tables show 50 rows per page. Search and sort apply to every record, not just th
 **R6.** Columns:
 - **Organizations:** Name, Industry, Website, Contacts (count), Open deals (count), Open pipeline (sum of ACV).
 - **Contacts:** Name, Organization, Job title, Email, Phone, Status. A status filter offers All, Leads, Qualified and Customers.
-- **Deals:** Name, Organization, Main contact, Stage, ACV, Term, TCV, Probability, Close date. A late deal's close date shows in red with a "Late" badge.
+- **Deals:** Name, Organization, Main contact, Stage, ACV, Term, TCV, Probability, Close date. A late deal's close date shows in red with a "Late" badge. A stage filter offers All stages and each stage, and is kept in the address (`/deals?stage=won`), so the pipeline's "View all in Deals" links open the table filtered. Until a heading is clicked, the newest deals come first.
 
 ### Record pages
 
@@ -111,14 +125,14 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 ### Deleting and restoring
 
 **R16.** Delete always asks first. The confirm dialog names the record and lists what goes with it, with counts and the first few names, such as "Also deletes 4 contacts, 2 deals and 31 activities".
-- An organization takes its contacts, its deals and all their activities. It never touches another organization's deals. If one of its contacts is still the main contact on a deal at another organization (a contact who moved, Concern 2), the delete is blocked with a message such as "Jane Doe is the main contact on 1 deal at Contoso. Give it a new main contact first." The student chose this on 9 December 2026.
+- An organization takes its contacts, its deals and all their activities. It never touches another organization's deals. If one of its contacts is still the main contact on a deal at another organization (a contact who moved, Concern 2), the delete is blocked with a message such as "Jane Doe is the main contact on 1 deal at Contoso. Give it a new main contact first."
 - A contact takes their activities, plus the deals where they're the main contact and those deals' activities (Concern 1).
 - A deal takes its activities.
 - An activity goes alone.
 
 **R17.** After a delete, a message with an Undo button shows for 8 seconds. Undo brings back everything the delete took.
 
-**R18.** A Recently deleted page lists each delete from the last 30 days, newest first. Each one shows the main record, its type, what went with it, when it was deleted and how many days it has left. Restore brings them all back, with their links, stage history and places on the board as they were. A restore is refused if its parent has been deleted since (Concern 5).
+**R18.** A Recently deleted page lists each delete from the last 30 days, newest first. Each one shows the main record, its type, what went with it, when it was deleted and how many days it has left. Restore brings them all back, with their links, stage history and places on the board as they were. A restore is refused if its parent has been deleted since (Concern 5): the page shows the reason, such as "Restore Northwind Ltd first", in place of that row's Restore button.
 
 **R19.** Deletes older than 30 days are removed for good when the app starts and each time Recently deleted is opened.
 
@@ -143,9 +157,9 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 **R23.** Every page and action responds within 200 ms, measured as in Concern 6, with 300 organizations, 1,000 contacts, 400 deals and 3,000 activities.
 
-**R24.** It's light mode only, and designed for laptop and desktop screens from 1280 px wide. It still works, without looking broken, down to 1024 px.
+**R24.** It's light mode only, and designed for laptop and desktop screens from 1280 px wide. It still works, without looking broken, down to 1024 px, where the Deals table scrolls sideways inside its own panel and the page itself doesn't.
 
-### Not in the MVP
+### Not in Accountable yet
 
 Sign-in, accounts or more than one user; dark mode; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
 
@@ -312,7 +326,7 @@ Late and overdue use Raspberry:
 - **Header:** the title "Dashboard", with today's date under it in Instrument Serif.
 - **Row 1:** six tiles (R14), each with a big figure and a short label. The overdue follow-ups tile turns its figure red when it's above zero.
 - **Row 2:** "Revenue won" (2/3 width) and "Deals won" (1/3 width).
-  - **Revenue won** is a Midnight line with a faint Sea Green fill under it. The current month's point is hollow and its segment dashed, with an "In progress" label under it. Hovering over a month shows its name and full amount in a small Midnight label above the point.
+  - **Revenue won** is a Midnight line with a faint Sea Green fill under it. The current month's point is hollow and its segment dashed, with an "In progress" label under it, or beside it when the point is low, so the label stays clear of the month names. Hovering over a month shows its name and full amount in a small Midnight label above the point.
   - **Deals won** is a Midnight bar for each month, with its count above it. The current month's bar is hatched with a dashed outline, to show it's still in progress.
 - **Row 3:** "Sales funnel" (2/3 width) and "Open pipeline by stage" (1/3 width).
   - **The funnel** is a stack of horizontal bars, centred, each one's width set by its count and colored by its stage, with the count inside it. Each row has the stage name and count on the left and the ACV on the right. Between rows, a line gives the share that went on, such as "65% went on to Qualified". The period controls sit at the top right of the panel: Month, Quarter, Half-year and Year as a segmented control, Previous and Next arrows, and the Rolling switch. Under the bars, the lost-deals line is on the left and "7 of 48 won so far" on the right.
@@ -326,7 +340,7 @@ Late and overdue use Raspberry:
 - **Columns:** six columns side by side, scrolling sideways below 1440 px.
   - Each column's header is a rounded bar filled with the stage color, with the stage name on the left and the count on the right.
   - Under the header: the column's value and expected revenue (for Won and Lost, "Last 90 days" and their value), then an "+ Add deal" button.
-  - The cards stack under that. Won and Lost end with a "View all in Deals" link.
+  - The cards stack under that, every card in the column, so a card can be dropped at any place. Won and Lost end with a "View all in Deals" link to the Deals table filtered to that stage.
 - **Cards:** the organization's initials in a small rounded square tinted with the stage color, the deal name and organization, the ACV in large figures, and small chips for the probability and close date. A late deal has a Raspberry "Late" chip and its close date in Alert text.
 - **Dragging:** the card lifts with a slight tilt and a deeper shadow, and a Cerulean line shows where it will land.
 
@@ -353,11 +367,11 @@ Late and overdue use Raspberry:
 | --- | --- | --- |
 | Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
 | Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | One test or more for each success criterion in `docs/intent.md`: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; no errors in the console |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
 
-### Proof it's done
+### When a change is done
 
 All of `npm test` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand, with no errors in the console.

@@ -1,6 +1,6 @@
 # Status
 
-The MVP is built from `docs/plan.md`, all nine phases, and committed on the `mvp` branch (`b75f058`, not pushed). `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline match mockup D side by side at 1504 px. The by-hand check under the plan's Proof section is still to do.
+The MVP is built from `docs/changes/mvp/plan.md`, all nine phases, and merged into `main` (not pushed). `npm test` passes: 103 backend tests, 34 frontend tests and 39 end-to-end tests. The dashboard and pipeline match mockup D side by side at 1504 px. The by-hand check under the plan's Proof section is still to do.
 
 ## Install
 
@@ -29,6 +29,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 - **Frontend** (`frontend/`): React, Vite, Tailwind and shadcn/ui in the brand. Dashboard (tiles, revenue and deals-won charts, funnel with its period controls, open pipeline by stage, follow-ups, recent activity), pipeline board with drag and drop, the three tables, the three record pages with timelines, and Recently deleted.
 - **Tests**: `tests/` (pytest), `frontend/src/**/*.test.ts(x)` (Vitest), `e2e/` (Playwright on the year-size data). Every end-to-end test fails on a console error or a request leaving localhost.
 - **Checked against mockup D**: Playwright screenshots of the dashboard and pipeline at 1504 px, compared with `docs/mockups/mockup-d.png`. The fixes: square follow-up checkboxes, tighter follow-up and timeline rows, follow-ups and recent activity ending level, round axis steps on the charts (`frontend/src/lib/ticks.ts`) and narrower Deals won bars. The pipeline already matched.
+- **Docs reorganized for future changes** (`harness` branch): `docs/spec.md` describes the whole product as it stands and is the authority. Each change has its own folder, `docs/changes/<branch name>/`, with its `intent.md` and `plan.md`. The MVP's are in `docs/changes/mvp/`. `docs/REVIEW.md` is the review policy, and it flags code the spec doesn't describe.
 - **Speed** (measured in `e2e/speed.spec.ts` on the year-size data): every action takes 5–150 ms against the 200 ms target, and the first load takes about 0.6 s.
 
 ## Where the build differs from the plan
@@ -44,6 +45,6 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 
 ## Next
 
-- Push the `mvp` branch and open a pull request, when you're ready.
+- Push `main` and the `harness` branch, when you're ready.
 - The by-hand check: use the app end to end in Chrome as a salesperson would, with the console open, including stopping and restarting `npm run dev` and running `npm run seed`.
 - `uv run ruff check` fails on `course/check_supabase.py` (23 lines over 100 characters). It's course material, so it was left alone; the project's own `backend/` and `tests/` pass.
