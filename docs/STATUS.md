@@ -84,6 +84,24 @@ From `docs/changes/dark-mode/`.
   - `docs/IMPROVE.md`: run after each review round, look at what the by-hand check found, and sharpen any rule that didn't work.
 - **Left for a later change:** the light-mode contrast exceptions in Concern 7.
 
+## Subagents (`subagents` branch): in progress
+
+Two project subagents, both on Sonnet. Harness only, so no change folder and no spec change. Each has its own hooks in its frontmatter, so they run only for that subagent. They load from the turn after the agent file changes: a subagent launched in the same turn runs without them. The project's own hooks also apply to both: `block-env-edit.sh` and the `Read(./.env)` deny. The `npm run check:quick` Stop hook doesn't, because a subagent ends with SubagentStop.
+
+- **Done, reviewer** (`.claude/agents/reviewer.md`): reviews the branch against `docs/REVIEW.md` and reports Important findings and at most five Nits. It has Read, Grep, Glob and Bash, and no Edit or Write.
+  - `.claude/hooks/reviewer-read-only.mjs` (PreToolUse, Bash) allows only read-only commands, such as `git diff`, `git log`, `git show`, `grep`, `cat` and `find`. It refuses redirects to files, command substitution, background jobs and options that write or run programs, such as `find -exec`, `sort -o` and `git diff --output`. It honors quotes, and it refuses a command it can't check. It was checked with 55 sample commands, each allowed or refused as intended.
+  - Edit, Write, MultiEdit and NotebookEdit are refused outright, as a backstop to the tools list.
+  - Its Stop hook runs `report-headings-check.mjs` with `### Important` and `### Nits`.
+  - Checked live: the hook refused `cat docs/REVIEW.md > /dev/stdout` and let `git branch --show-current` run.
+- **Done, ui-check** (`.claude/agents/ui-check.md`): opens the 6 list pages and one deal, contact and organization page at 1504 px, in light and dark mode, saves a full-page screenshot of each as `.playwright-mcp/<page>-<mode>.png`, reads the console and failed requests, and reports Broken and Off brand findings against the brand skill and `docs/spec.md`. It has Read, Grep, Glob, Bash and the Playwright tools that only look, and no click, type, Edit or Write, so it changes neither code nor data.
+  - `scripts/ui-check-app.mjs` starts the app for it. `start` uses the app if it answers at `localhost:5173/api/health`, or starts `npm run dev` in its own process group and waits for it. `stop` stops it only if `start` started it, and waits until both ports are free. `status` says which. The process id and the app's log are kept in `.playwright-mcp/`. Checked by hand: start, start again (reuses it), stop, stop again (leaves it).
+  - `.claude/hooks/ui-check-guard.mjs` (PreToolUse, Bash and every MCP tool) allows Bash only for the three launcher commands; the browser only at `localhost:5173` or `127.0.0.1:5173`; only the Playwright tools that look; any saved file only inside `.playwright-mcp/` (Playwright resolves a relative name against the repo root), with a name required for screenshots; and `browser_evaluate` only for the two functions that save the light or dark choice. It refuses anything it can't check. It was checked with 32 sample calls, each allowed or refused as intended.
+  - Edit, Write, MultiEdit and NotebookEdit are refused outright.
+  - Its Stop hooks run `node scripts/ui-check-app.mjs stop` and `report-headings-check.mjs` with `### Broken` and `### Off brand`.
+- **Done, shared:** `.claude/hooks/report-headings-check.mjs` (Stop, run as SubagentStop) sends a subagent back once if its report lacks the headings it is given. It reads the report from plain text or from the subagent's handback tool call. It was checked on sample transcripts and on a real reviewer transcript.
+- **ui-check checked live:** it started the app, checked the 9 pages in both modes, saved 18 page screenshots and one hover screenshot in `.playwright-mcp/`, and found nothing broken. Its hook refused `git status` and `https://example.com`. It never ran `stop`, and the app was stopped afterwards, so its Stop hook ran. `git status` showed no new files. Its two small notes were not faults: thin outlines on dark-mode buttons and fields (the brand's no-outline rule is for panels), and an empty `href` on the Deals link, which is how Playwright's snapshot shows a link to the page it is on.
+- **Known limits:** this build of Claude Code has no Grep or Glob tool, so the reviewer greps through Bash and ui-check reads whole files. ui-check can't click, so it doesn't check dialogs, dragging or chart point tooltips.
+
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.
