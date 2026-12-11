@@ -8,6 +8,8 @@ const quick = process.argv.includes('--quick')
 const SUITES = [
   ['Backend (pytest)', 'npm run test:backend'],
   ['Frontend unit (Vitest)', 'npm run test:frontend'],
+  // Node expands the globs itself, so they work the same in every shell.
+  ['Harness (node --test)', 'node --test ".claude/hooks/*.test.mjs" "scripts/*.test.mjs"'],
   ...(quick ? [] : [['End-to-end (Playwright)', 'npm run test:e2e']]),
 ]
 

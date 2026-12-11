@@ -4,6 +4,8 @@
 // quotes so that `grep -E 'a|b'` stays one part, and checks each part against an allowlist.
 // Anything that could write, run another command or reach outside is refused: redirects to a
 // file, command substitution, background jobs, and options such as `find -exec`.
+// It also keeps .env unread: any word naming it is refused, and so is anything that could reach
+// it unnamed, such as an unquoted glob or $, `grep -r`, `diff -r` or `rg --hidden`.
 // Exit 2 blocks the call and sends stderr back to the reviewer. Any error in this hook also
 // exits 2, so a command it can't check is refused rather than let through.
 import { readFileSync } from 'node:fs'
@@ -41,15 +43,45 @@ const READ_GIT_SUBCOMMANDS = new Set([
   'rev-list',
   'branch',
 ])
-// Options that write a file or run another program. `prefixes` match the start of a word,
-// so they also catch `--output=x` and `-execdir`. `letters` are short options, caught
-// anywhere in a cluster such as `-ro` or with a value attached such as `-ofile`.
+// Options that write a file, run another program or read files that git ignores, such as .env.
+// `long` names match exactly or shortened, since git and GNU tools accept any unambiguous
+// start (`--outp` for `--output`), with or without `=value`. `prefixes` match the start of a
+// word, for find's `-exec` and `-execdir`. `letters` are short options, caught in a cluster
+// such as `-ro`; `valueLetters` take a value, so the rest of the cluster is that value
+// (`git log -SOrder` searches for "Order") and is not read as options.
 const BLOCKED_OPTIONS = {
-  git: { prefixes: ['--output', '--ext-diff', '--open-files-in-pager'], letters: 'O' },
-  sort: { prefixes: ['--output', '--compress-program'], letters: 'o' },
-  rg: { prefixes: ['--pre', '--search-zip'], letters: 'z' },
-  find: { prefixes: ['-exec', '-ok', '-delete', '-fprint', '-fls'], letters: '' },
+  git: {
+    long: [
+      '--output',
+      '--ext-diff',
+      '--open-files-in-pager',
+      '--no-index',
+      '--untracked',
+      '--no-exclude-standard',
+    ],
+    letters: 'O',
+    valueLetters: 'SGL',
+  },
+  sort: { long: ['--output', '--compress-program'], letters: 'o', valueLetters: 'kStT' },
+  rg: {
+    long: ['--pre', '--search-zip', '--hidden', '--no-ignore', '--unrestricted'],
+    letters: 'z.u',
+    valueLetters: 'efgmABCtTEMjrd',
+  },
+  grep: {
+    long: ['--recursive', '--dereference-recursive', '--directories'],
+    letters: 'rRd',
+    valueLetters: 'efmABCD',
+  },
+  diff: { long: ['--recursive'], letters: 'r', valueLetters: 'CUFILSWxX' },
+  find: { prefixes: ['-exec', '-ok', '-delete', '-fprint', '-fls'] },
 }
+// Shortest shortened long option that counts, so a bare `--` (end of options) never does.
+const MIN_LONG_OPTION_LENGTH = 3
+// .env, .env.local, ./.env, --file=.env, but not process.env.
+const ENV_FILE = /(^|[^\w])\.env/
+// Unquoted, these expand to file names the hook never sees, such as .e?v or .{e,x}nv.
+const GLOB_CHARACTERS = '*?[{'
 // `git branch` lists branches with these; anything else creates, renames or deletes one.
 const BRANCH_LIST_OPTIONS = /^(--show-current|--list|-l|-a|--all|-r|--remotes|-v|-vv|--verbose)$/
 const SAFE_REDIRECT_TARGETS = new Set(['/dev/null', '&1', '&2'])
@@ -84,14 +116,24 @@ function readQuoted(scan, quote) {
     const char = command[scan.i]
     if (char === quote) return
     if (quote === '"') refuseSubstitution(command, scan.i)
+    if (quote === '"' && char === '$') refuseExpansion()
     if (quote === '"' && char === '\\' && scan.i + 1 < command.length) scan.i++
     scan.word += command[scan.i]
   }
   throw new Refusal('the command has an unclosed quote.')
 }
 
+// $VAR, ${VAR} and $'...' turn into text the hook never sees: $'--output=x' is --output=x.
+function refuseExpansion() {
+  throw new Refusal("$ expands text the hook can't check. Put the text in single quotes.")
+}
+
 function readUnquoted(scan, char) {
   const next = scan.command[scan.i + 1]
+  if (char === '$') refuseExpansion()
+  if (GLOB_CHARACTERS.includes(char)) {
+    throw new Refusal(`an unquoted ${char} expands to file names. Put it in single quotes.`)
+  }
   if (char === '\\' && next !== undefined) {
     scan.word += next
     scan.i++
@@ -144,10 +186,58 @@ function skipRedirect(scan) {
   scan.word = ''
 }
 
-function isBlockedOption(word, { prefixes, letters }) {
+function isBlockedOption(word, { long = [], prefixes = [], letters = '', valueLetters = '' }) {
+  if (word.startsWith('--')) return isBlockedLongOption(word, long)
   if (prefixes.some((prefix) => word.startsWith(prefix))) return true
-  const isShortCluster = word.startsWith('-') && !word.startsWith('--')
-  return isShortCluster && [...letters].some((letter) => word.slice(1).includes(letter))
+  return word.startsWith('-') && isBlockedCluster(word.slice(1), letters, valueLetters)
+}
+
+function isBlockedLongOption(word, long) {
+  const name = word.split('=')[0]
+  return name.length >= MIN_LONG_OPTION_LENGTH && long.some((option) => option.startsWith(name))
+}
+
+function isBlockedCluster(cluster, letters, valueLetters) {
+  for (const letter of cluster) {
+    if (letters.includes(letter)) return true
+    if (valueLetters.includes(letter)) return false
+  }
+  return false
+}
+
+// The value of short option `letter` in a cluster such as `-ig*.ts`, or the next word.
+function shortOptionValue(word, letter, valueLetters, nextWord) {
+  if (!word.startsWith('-') || word.startsWith('--')) return undefined
+  for (let i = 1; i < word.length; i++) {
+    if (word[i] === letter) return word.slice(i + 1) || (nextWord ?? '')
+    if (valueLetters.includes(word[i])) return undefined
+  }
+  return undefined
+}
+
+function rgGlob(word, nextWord) {
+  const long = word.match(/^--i?glob(=(.*))?$/)
+  if (long) return long[1] ? long[2] : (nextWord ?? '')
+  return shortOptionValue(word, 'g', BLOCKED_OPTIONS.rg.valueLetters, nextWord)
+}
+
+// A glob given to rg overrides .gitignore and the hidden-file rule, so `rg -g '.e?v'` would
+// read .env. A glob that excludes (starts with !) only narrows the search, so it's fine.
+function checkRg(args) {
+  args.forEach((word, i) => {
+    const glob = rgGlob(word, args[i + 1])
+    if (glob !== undefined && !glob.startsWith('!')) {
+      throw new Refusal(
+        `"rg ${word}" can search files git ignores, such as .env. ` +
+          `Use rg -t <type>, or git grep <pattern> -- '<glob>'.`,
+      )
+    }
+  })
+}
+
+function checkNoEnvFile(words) {
+  const named = words.find((word) => ENV_FILE.test(word))
+  if (named) throw new Refusal(`"${named}" names a .env file, which holds secrets.`)
 }
 
 function checkOptions(program, words, label = program) {
@@ -188,8 +278,10 @@ function checkPart([program, ...args]) {
   if (!READ_COMMANDS.has(program)) {
     throw new Refusal(`"${program}" is not on the reviewer's list of read-only commands.`)
   }
+  checkNoEnvFile(args)
   if (program === 'git') return checkGit(args)
   if (program === 'uniq') checkUniq(args)
+  if (program === 'rg') checkRg(args)
   checkOptions(program, args)
 }
 
