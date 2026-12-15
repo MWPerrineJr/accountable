@@ -1,4 +1,4 @@
-"""The five tables and their indexes, in SQLAlchemy Core."""
+"""The tables and their indexes, in SQLAlchemy Core."""
 
 from sqlalchemy import (
     Boolean,
@@ -96,4 +96,12 @@ activities = Table(
     Column("to_stage", String(20)),
     *_bookkeeping_columns(),
     Index("ix_activities_follow_up", "follow_up_date", "done"),
+)
+
+# One row, whose number goes up with every save, so open pages know when to reload.
+changes = Table(
+    "changes",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("version", Integer, nullable=False),
 )

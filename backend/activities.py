@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import Select, func, or_, select, update
 from sqlalchemy.engine import Connection
 
@@ -161,9 +161,7 @@ def update_activity(conn: Connection, activity_id: int, data: ActivityUpdate, cl
 
 
 @router.post("/activities", response_model=ActivityRow, status_code=201)
-def create_route(
-    data: ActivityCreate, clock: BrowserClock, conn: Connection = Depends(db.connection)
-) -> dict:
+def create_route(data: ActivityCreate, clock: BrowserClock, conn: db.Conn) -> dict:
     return get_activity(conn, create_activity(conn, data, clock))
 
 
@@ -172,7 +170,7 @@ def update_route(
     activity_id: int,
     data: ActivityUpdate,
     clock: BrowserClock,
-    conn: Connection = Depends(db.connection),
+    conn: db.Conn,
 ) -> dict:
     update_activity(conn, activity_id, data, clock)
     return get_activity(conn, activity_id)

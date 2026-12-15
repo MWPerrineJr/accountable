@@ -7,7 +7,17 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from backend import activities, contacts, db, deals, deletions, organizations, reports, seed
+from backend import (
+    activities,
+    changes,
+    contacts,
+    db,
+    deals,
+    deletions,
+    organizations,
+    reports,
+    seed,
+)
 from backend.schemas import FieldErrors
 
 # Friendlier words for the range rules, by field.
@@ -73,5 +83,5 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-for feature in (organizations, contacts, deals, activities, deletions, reports):
+for feature in (organizations, contacts, deals, activities, deletions, reports, changes):
     app.include_router(feature.router, prefix="/api")

@@ -5,11 +5,15 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
+from typing import Annotated
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, Subquery, Table, create_engine, event, select
+from fastapi import Depends, Request
+from sqlalchemy import Engine, Subquery, Table, create_engine, event, select, update
 from sqlalchemy.engine import Connection
+
+from backend.tables import changes
 
 DEFAULT_DB_PATH = Path("data/accountable.db")
 ALEMBIC_INI = Path(__file__).parent / "alembic.ini"
@@ -53,10 +57,26 @@ def run_migrations(conn: Connection, revision: str = "head") -> None:
     command.upgrade(alembic_config(conn), revision)
 
 
-def connection() -> Iterator[Connection]:
+def record_change(conn: Connection) -> None:
+    """Add one to the number open pages watch, and make other saves wait for this one.
+
+    The update locks the row until the save ends, so saves take turns: two people dragging
+    at once can't scramble a column, and nothing changes between a check and its save.
+    """
+    conn.execute(update(changes).values(version=changes.c.version + 1))
+
+
+def connection(request: Request) -> Iterator[Connection]:
     """FastAPI dependency: one connection and transaction per request."""
     with get_engine().begin() as conn:
+        if request.method != "GET":
+            record_change(conn)
         yield conn
+
+
+# scope="function" commits before the answer is sent. FastAPI's default commits after it, so the
+# refresh that follows a save could still read the old data.
+Conn = Annotated[Connection, Depends(connection, scope="function")]
 
 
 def today() -> date:

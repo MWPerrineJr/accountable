@@ -175,7 +175,7 @@ Through the API, with the header `America/New_York` at that moment: a deal due 9
 - `db.record_change(conn: Connection) -> None`
 - `GET /api/changes` → `{"version": int}`
 
-- [ ] **Step 1: Write the failing tests.** A POST, a PATCH, a move, a delete and a restore each raise the version by 1. A GET and a save refused with 422 leave it alone. `seed.fill` raises it. And the commit order, by looking at the database the moment the answer starts:
+- [x] **Step 1: Write the failing tests.** A POST, a PATCH, a move, a delete and a restore each raise the version by 1. A GET and a save refused with 422 leave it alone. `seed.fill` raises it. And the commit order, by looking at the database the moment the answer starts:
 
 ```python
 def test_a_save_is_committed_before_the_answer():
@@ -193,9 +193,9 @@ def test_a_save_is_committed_before_the_answer():
     assert seen == [1]
 ```
 
-- [ ] **Step 2:** Run `uv run pytest tests/test_changes.py`. Expected: FAIL, and the last test with `[0]`.
-- [ ] **Step 3: Implement.** `db.connection` takes the `Request` and, for any method but GET, calls `record_change` **before** it yields. Doing it first locks the row, so saves take turns. That's also what stops two drags at once from scrambling a column, and what makes Task 4's check safe.
-- [ ] **Step 4:** `npm run check` passes, `tests/test_speed.py` included. Commit "Count every save and commit before answering".
+- [x] **Step 2:** Run `uv run pytest tests/test_changes.py`. Expected: FAIL, and the last test with `[0]`.
+- [x] **Step 3: Implement.** `db.connection` takes the `Request` and, for any method but GET, calls `record_change` **before** it yields. Doing it first locks the row, so saves take turns. That's also what stops two drags at once from scrambling a column, and what makes Task 4's check safe.
+- [x] **Step 4:** `npm run check` passes, `tests/test_speed.py` included. Commit "Count every save and commit before answering".
 
 ### Task 4: Refuse a save over someone else's change
 

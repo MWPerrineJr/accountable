@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.engine import Connection
 
@@ -211,16 +211,16 @@ def funnel(conn: Connection, start: date, end: date, clock: Clock) -> dict:
 
 
 @router.get("/dashboard", response_model=Dashboard)
-def dashboard_route(clock: BrowserClock, conn: Connection = Depends(db.connection)) -> dict:
+def dashboard_route(clock: BrowserClock, conn: db.Conn) -> dict:
     return dashboard(conn, clock.today())
 
 
 @router.get("/funnel", response_model=Funnel)
 def funnel_route(
     clock: BrowserClock,
+    conn: db.Conn,
     start: date = Query(alias="from"),
     end: date = Query(alias="to"),
-    conn: Connection = Depends(db.connection),
 ) -> dict:
     if end < start:
         raise HTTPException(422, "The period ends before it starts.")

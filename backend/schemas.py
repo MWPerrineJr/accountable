@@ -303,3 +303,10 @@ class Funnel(BaseModel):
     rows: list[FunnelRow]
     lost_count: int
     lost_value: int
+
+
+# Teammates' changes
+
+
+class Changes(BaseModel):
+    version: int

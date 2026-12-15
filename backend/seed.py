@@ -425,6 +425,7 @@ def fill(conn: Connection, size_name: str, today: date) -> None:
     fake = Faker("en_US")
     fake.seed_instance(SEED)
     now = to_utc(datetime.combine(today, time(8, 0)))
+    db.record_change(conn)
     empty(conn)
     orgs = make_organizations(size, rng, now)
     people = make_contacts(size, orgs, rng, fake, now)

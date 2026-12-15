@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import Table, delete, or_, select, update
 from sqlalchemy.engine import Connection
 
@@ -303,26 +303,24 @@ def _deletion_row(conn: Connection, deletion_id: int, now: datetime) -> dict:
 
 
 @router.get("/deletions/preview/{record_type}/{record_id}", response_model=DeletePreview)
-def preview_route(
-    record_type: RecordType, record_id: int, conn: Connection = Depends(db.connection)
-) -> dict:
+def preview_route(record_type: RecordType, record_id: int, conn: db.Conn) -> dict:
     return preview(conn, record_type, record_id)
 
 
 @router.get("/deletions", response_model=list[DeletionRow])
-def list_route(conn: Connection = Depends(db.connection)) -> list[dict]:
+def list_route(conn: db.Conn) -> list[dict]:
     now = db.utc_now()
     purge(conn, now)
     return list_deletions(conn, now)
 
 
 @router.post("/deletions/{deletion_id}/restore", status_code=204)
-def restore_route(deletion_id: int, conn: Connection = Depends(db.connection)) -> None:
+def restore_route(deletion_id: int, conn: db.Conn) -> None:
     restore(conn, deletion_id)
 
 
 def _delete_route(record_type: str):  # type: ignore[no-untyped-def]
-    def route(record_id: int, conn: Connection = Depends(db.connection)) -> dict:
+    def route(record_id: int, conn: db.Conn) -> dict:
         now = db.utc_now()
         return _deletion_row(conn, delete_record(conn, record_type, record_id, now), now)
 

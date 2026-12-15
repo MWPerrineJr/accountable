@@ -1,6 +1,6 @@
 """Organizations: list with counts and open pipeline, read, create and update."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.engine import Connection
 
@@ -90,14 +90,12 @@ def update_organization(conn: Connection, organization_id: int, data: Organizati
 
 
 @router.get("/organizations", response_model=list[OrganizationRow])
-def list_route(conn: Connection = Depends(db.connection)) -> list[dict]:
+def list_route(conn: db.Conn) -> list[dict]:
     return list_organizations(conn)
 
 
 @router.get("/organizations/{organization_id}", response_model=OrganizationDetail)
-def read_route(
-    organization_id: int, clock: BrowserClock, conn: Connection = Depends(db.connection)
-) -> dict:
+def read_route(organization_id: int, clock: BrowserClock, conn: db.Conn) -> dict:
     organization = get_organization(conn, organization_id)
     organization["contacts"] = contact_rules.list_contacts(conn, organization_id=organization_id)
     organization["deals"] = deal_rules.list_deals(
@@ -107,14 +105,12 @@ def read_route(
 
 
 @router.post("/organizations", response_model=OrganizationRow, status_code=201)
-def create_route(data: OrganizationCreate, conn: Connection = Depends(db.connection)) -> dict:
+def create_route(data: OrganizationCreate, conn: db.Conn) -> dict:
     organization_id = create_organization(conn, data)
     return next(o for o in list_organizations(conn) if o["id"] == organization_id)
 
 
 @router.patch("/organizations/{organization_id}", response_model=OrganizationRow)
-def update_route(
-    organization_id: int, data: OrganizationUpdate, conn: Connection = Depends(db.connection)
-) -> dict:
+def update_route(organization_id: int, data: OrganizationUpdate, conn: db.Conn) -> dict:
     update_organization(conn, organization_id, data)
     return next(o for o in list_organizations(conn) if o["id"] == organization_id)
