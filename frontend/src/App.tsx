@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router'
 import { AuthGate } from '@/components/AuthGate'
+import { Loading } from '@/components/EmptyState'
 import { TopBar } from '@/components/TopBar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useLiveUpdates } from '@/lib/live'
 import ContactPage from '@/pages/ContactPage'
 import Contacts from '@/pages/Contacts'
 import Dashboard from '@/pages/Dashboard'
@@ -22,12 +24,11 @@ const queryClient = new QueryClient({
 })
 
 function Layout() {
+  const ready = useLiveUpdates()
   return (
     <div className="mx-auto max-w-[1440px] px-6 pt-6 pb-12 lg:px-10">
       <TopBar />
-      <main>
-        <Outlet />
-      </main>
+      <main>{ready ? <Outlet /> : <Loading />}</main>
       <ScrollRestoration />
     </div>
   )

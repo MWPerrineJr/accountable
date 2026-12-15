@@ -23,6 +23,7 @@ function deal(id: number, changes: Partial<Deal> = {}): Deal {
     close_date: '2027-01-15',
     position: id,
     created_at: '2026-11-01T10:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
     ...changes,

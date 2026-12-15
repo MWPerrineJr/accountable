@@ -65,6 +65,9 @@ export default function Pipeline() {
   const deals = useQuery({ queryKey: ['deals'], queryFn: api.deals })
   const move = useMoveDeal()
   const [dragging, setDragging] = useState<Deal | null>(null)
+  // The deals as they were when a drag began. A teammate's change waits until it ends (R30).
+  const [held, setHeld] = useState<Deal[]>()
+  const shown = held ?? deals.data
   const [target, setTarget] = useState<DropTarget | null>(null)
   const [addingTo, setAddingTo] = useState<Stage | null>(null)
   const sensors = useSensors(
@@ -73,15 +76,22 @@ export default function Pipeline() {
   )
 
   // Every figure is worked out from the cached deals, so they change the moment a card drops.
-  const columns = useMemo(() => boardColumns(deals.data ?? []), [deals.data])
-  const totals = useMemo(() => boardTotals(deals.data ?? []), [deals.data])
+  const columns = useMemo(() => boardColumns(shown ?? []), [shown])
+  const totals = useMemo(() => boardTotals(shown ?? []), [shown])
   const stageOf = useMemo(
-    () => new Map((deals.data ?? []).map((d) => [d.id, d.stage] as const)),
-    [deals.data],
+    () => new Map((shown ?? []).map((d) => [d.id, d.stage] as const)),
+    [shown],
   )
 
   function start(event: DragStartEvent) {
+    setHeld(deals.data)
     setDragging(deals.data?.find((d) => d.id === event.active.id) ?? null)
+  }
+
+  function endDrag() {
+    setHeld(undefined)
+    setDragging(null)
+    setTarget(null)
   }
 
   function track(event: DragMoveEvent) {
@@ -94,8 +104,7 @@ export default function Pipeline() {
   function drop(event: DragEndEvent) {
     const deal = dragging
     const landing = dropTarget(event, columns, stageOf)
-    setDragging(null)
-    setTarget(null)
+    endDrag()
     if (!deal || !landing) return
     // Landing where it started, counted without itself, is no move at all.
     const startedAt = columns[deal.stage].findIndex((d) => d.id === deal.id)
@@ -103,7 +112,7 @@ export default function Pipeline() {
     move.mutate({ id: deal.id, stage: landing.stage, index: landing.index })
   }
 
-  if (!deals.data) return <Loading error={deals.error} />
+  if (!shown) return <Loading error={deals.error} />
 
   return (
     <>
@@ -129,10 +138,7 @@ export default function Pipeline() {
         onDragStart={start}
         onDragMove={track}
         onDragEnd={drop}
-        onDragCancel={() => {
-          setDragging(null)
-          setTarget(null)
-        }}
+        onDragCancel={endDrag}
       >
         <div className="-mx-2 overflow-x-auto px-2 pb-2" data-testid="board">
           <div className="grid min-w-[1290px] grid-cols-6 items-start gap-3.5">

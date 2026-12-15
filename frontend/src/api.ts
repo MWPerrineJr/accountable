@@ -20,6 +20,7 @@ export type Organization = {
   contacts_count: number
   open_deals_count: number
   open_pipeline: number
+  updated_at: string
 }
 
 export type Contact = {
@@ -31,6 +32,7 @@ export type Contact = {
   status: ContactStatus
   organization_id: number
   organization_name: string
+  updated_at: string
 }
 
 export type Deal = {
@@ -49,6 +51,7 @@ export type Deal = {
   close_date: string
   position: number
   created_at: string
+  updated_at: string
   late: boolean
   on_board: boolean
 }
@@ -67,6 +70,7 @@ export type Activity = {
   organization_name: string | null
   from_stage: Stage | null
   to_stage: Stage | null
+  updated_at: string
 }
 
 export type OrganizationDetail = {
@@ -75,6 +79,7 @@ export type OrganizationDetail = {
   website: string
   industry: string
   notes: string
+  updated_at: string
   contacts: Contact[]
   deals: Deal[]
 }
@@ -164,6 +169,9 @@ export type ActivityInput = {
   deal_id?: number
 }
 
+/** On an edit: the record's `updated_at` when the form opened, so a clash is refused (R31). */
+type Seen = { seen_updated_at?: string }
+
 // Requests
 
 /** An API failure. A 422 carries a message for each field. */
@@ -229,19 +237,19 @@ export const api = {
   organization: (id: number) => request<OrganizationDetail>('GET', `/organizations/${id}`),
   createOrganization: (input: OrganizationInput) =>
     request<Organization>('POST', '/organizations', input),
-  updateOrganization: (id: number, input: Partial<OrganizationInput>) =>
+  updateOrganization: (id: number, input: Partial<OrganizationInput> & Seen) =>
     request<Organization>('PATCH', `/organizations/${id}`, input),
 
   contacts: () => request<Contact[]>('GET', '/contacts'),
   contact: (id: number) => request<ContactDetail>('GET', `/contacts/${id}`),
   createContact: (input: ContactInput) => request<Contact>('POST', '/contacts', input),
-  updateContact: (id: number, input: Partial<ContactInput>) =>
+  updateContact: (id: number, input: Partial<ContactInput> & Seen) =>
     request<Contact>('PATCH', `/contacts/${id}`, input),
 
   deals: () => request<Deal[]>('GET', '/deals'),
   deal: (id: number) => request<DealDetail>('GET', `/deals/${id}`),
   createDeal: (input: DealInput) => request<Deal>('POST', '/deals', input),
-  updateDeal: (id: number, input: Partial<DealInput>) =>
+  updateDeal: (id: number, input: Partial<DealInput> & Seen) =>
     request<Deal>('PATCH', `/deals/${id}`, input),
   moveDeal: (id: number, stage: Stage, index: number) =>
     request<Deal>('POST', `/deals/${id}/move`, { stage, index }),
@@ -249,8 +257,10 @@ export const api = {
   createActivity: (input: ActivityInput) => request<Activity>('POST', '/activities', input),
   updateActivity: (
     id: number,
-    input: Partial<Omit<ActivityInput, 'contact_id' | 'deal_id'>> & { done?: boolean },
+    input: Partial<Omit<ActivityInput, 'contact_id' | 'deal_id'>> & { done?: boolean } & Seen,
   ) => request<Activity>('PATCH', `/activities/${id}`, input),
+
+  changes: () => request<{ version: number }>('GET', '/changes'),
 
   deletePreview: (type: RecordType, id: number) =>
     request<DeletePreview>('GET', `/deletions/preview/${type}/${id}`),

@@ -1,7 +1,7 @@
 // Shared helpers for the unit tests: render inside the app's providers, and answer
 // the app's API calls from a table of canned responses instead of a server.
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, type QueryKey } from '@tanstack/react-query'
+import { act, render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
@@ -80,4 +80,12 @@ export function mockApi(replies: Record<string, Reply>) {
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+/** A change arriving in the cache. TanStack Query tells the page a tick later, so this waits. */
+export async function arrive(queryClient: QueryClient, key: QueryKey, data: unknown) {
+  await act(async () => {
+    queryClient.setQueryData(key, data)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  })
 }

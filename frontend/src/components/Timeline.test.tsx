@@ -27,6 +27,7 @@ function activity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
 }
@@ -194,6 +195,7 @@ describe('Edit and delete', () => {
         // Not touched, so the same moment goes back.
         occurred_at: HALF_PAST_TEN,
         follow_up_date: null,
+        seen_updated_at: '2026-11-02T09:00:00Z',
       },
     ])
   })

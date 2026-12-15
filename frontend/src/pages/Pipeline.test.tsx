@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Deal } from '@/api'
 import { STAGES } from '@/lib/stages'
-import { mockApi, renderWithProviders } from '@/test/render'
+import { arrive, mockApi, renderWithProviders } from '@/test/render'
 import Pipeline from './Pipeline'
 
 // jsdom has no layout, so the board gets a fixed one: six 150 px columns, 160 px apart, with
@@ -76,6 +76,7 @@ function makeDeal(extra: Partial<Deal> = {}): Deal {
     close_date: '2099-02-01',
     position: 0,
     created_at: '2026-11-01T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
     ...extra,
@@ -130,8 +131,11 @@ function showBoard({ saveFails = false } = {}) {
     }
     return answer(input, init)
   })
-  renderWithProviders(<Pipeline />, { path: '/pipeline', route: '/pipeline' })
-  return { moves, finishSave }
+  const { queryClient } = renderWithProviders(<Pipeline />, {
+    path: '/pipeline',
+    route: '/pipeline',
+  })
+  return { moves, finishSave, queryClient }
 }
 
 function card(name: string): HTMLElement {
@@ -295,6 +299,27 @@ describe('Pipeline', () => {
     expect(cardsIn('new')).toEqual(['1', '2'])
     expect(moves).toEqual([])
   })
+
+  test.each(['drop', 'cancel'])(
+    "a teammate's change waits for the %s, so the board holds still during a drag",
+    async (ending) => {
+      const { finishSave, queryClient } = showBoard()
+      await screen.findByText('3 open deals')
+      pickUp(card('Alpha rollout'))
+      moveTo(columnMiddle('proposal'), 500)
+
+      const added = makeDeal({ id: 9, name: 'Zeta', stage: 'qualified', position: 1 })
+      await arrive(queryClient, ['deals'], [...DEALS, added])
+      expect(cardsIn('qualified')).toEqual(['3'])
+      expect(screen.getByTestId('drop-line')).toBeInTheDocument()
+
+      if (ending === 'drop') release(columnMiddle('proposal'), 500)
+      else fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })
+      await waitFor(() => expect(cardsIn('qualified')).toEqual(['3', '9']))
+      expect(cardsIn(ending === 'drop' ? 'proposal' : 'new')).toContain('1')
+      finishSave()
+    },
+  )
 
   test('a move that fails to save puts the card back and says so', async () => {
     const { finishSave } = showBoard({ saveFails: true })

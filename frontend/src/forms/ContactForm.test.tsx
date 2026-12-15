@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Contact, Organization } from '@/api'
-import { mockApi, renderWithProviders } from '@/test/render'
+import { EditPage, RECORD_KEY } from '@/test/EditPage'
+import { arrive, mockApi, renderWithProviders } from '@/test/render'
 import { ContactForm } from './ContactForm'
 
 function organization(id: number, name: string, industry: string): Organization {
@@ -16,6 +17,7 @@ function organization(id: number, name: string, industry: string): Organization 
     contacts_count: 0,
     open_deals_count: 0,
     open_pipeline: 0,
+    updated_at: '2026-11-02T09:00:00Z',
   }
 }
 
@@ -30,6 +32,7 @@ const JANE: Contact = {
   status: 'qualified',
   organization_id: 1,
   organization_name: 'Northwind Ltd',
+  updated_at: '2026-11-02T09:00:00Z',
 }
 
 function Host(props: {
@@ -138,7 +141,50 @@ describe('ContactForm', () => {
         phone: '555 0199',
         job_title: 'Buyer',
         status: 'qualified',
+        seen_updated_at: '2026-11-02T09:00:00Z',
       }),
     )
+  })
+
+  test("a teammate's change leaves the typing alone, and saving says what the form opened with", async () => {
+    const updated = vi.fn(() => JANE)
+    mockApi({ 'GET /organizations': ORGANIZATIONS, 'PATCH /contacts/4': updated })
+    const { queryClient } = renderWithProviders(
+      <EditPage record={JANE}>
+        {(contact, open, setOpen) => (
+          <ContactForm open={open} onOpenChange={setOpen} contact={contact} />
+        )}
+      </EditPage>,
+    )
+
+    await userEvent.type(screen.getByLabelText('Job title'), ' in chief')
+    const changed = { ...JANE, phone: '555 0142', updated_at: '2026-11-03T15:30:00Z' }
+    await arrive(queryClient, RECORD_KEY, changed)
+    expect(screen.getByLabelText('Job title')).toHaveValue('Buyer in chief')
+    expect(screen.getByLabelText('Phone')).toHaveValue('555 0100')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith(
+        expect.objectContaining({ seen_updated_at: '2026-11-02T09:00:00Z' }),
+      ),
+    )
+  })
+
+  test('opening again starts afresh, even when no field changed', async () => {
+    mockApi({ 'GET /organizations': ORGANIZATIONS })
+    const { queryClient } = renderWithProviders(
+      <EditPage record={JANE}>
+        {(contact, open, setOpen) => (
+          <ContactForm open={open} onOpenChange={setOpen} contact={contact} />
+        )}
+      </EditPage>,
+    )
+
+    await userEvent.type(screen.getByLabelText('Job title'), ' in chief')
+    await arrive(queryClient, RECORD_KEY, { ...JANE, updated_at: '2026-11-03T15:30:00Z' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Job title')).toHaveValue('Buyer')
   })
 })

@@ -15,6 +15,7 @@ function organization(extra: Partial<Organization> = {}): Organization {
     contacts_count: 4,
     open_deals_count: 2,
     open_pipeline: 96000,
+    updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
 }

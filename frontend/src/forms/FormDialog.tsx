@@ -14,6 +14,10 @@ import {
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 
+const CONFLICT = 409
+const NOT_FOUND = 404
+const OUT_OF_DATE = [CONFLICT, NOT_FOUND]
+
 /** The Add and Edit dialog around a form. */
 export function FormDialog({
   open,
@@ -102,7 +106,8 @@ export function Field({
 
 /**
  * Saves a form: refreshes every query afterwards, and on a 422 puts each message under its
- * field. Returns the message to show above the buttons when it isn't about one field.
+ * field. A save refused because the record changed or went also refreshes, so the page behind
+ * the form shows how it is now. Returns the message to show above the buttons when it isn't about one field.
  */
 export function useSaveHandler<T extends FieldValues>(
   setError: UseFormSetError<T>,
@@ -116,6 +121,7 @@ export function useSaveHandler<T extends FieldValues>(
       return { ok: true }
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
+      if (OUT_OF_DATE.includes(error.status)) void queryClient.invalidateQueries()
       const other: string[] = []
       for (const [field, message] of Object.entries(error.fieldErrors)) {
         if (fields.includes(field)) setError(field as Path<T>, { message })

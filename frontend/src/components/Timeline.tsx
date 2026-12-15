@@ -166,7 +166,7 @@ function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: n
 
 function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose: () => void }) {
   const form = useForm<ActivityFields>({
-    values: {
+    defaultValues: {
       type: activity.type as LoggedType,
       description: activity.description,
       occurred_at: forInput(activity.occurred_at),
@@ -190,6 +190,7 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
         // wasn't touched goes back exactly as it came.
         occurred_at: dirtyFields.occurred_at ? values.occurred_at : activity.occurred_at,
         follow_up_date: values.follow_up_date || null,
+        seen_updated_at: activity.updated_at,
       }),
     )
     setFormError(result.message)

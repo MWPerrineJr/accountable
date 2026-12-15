@@ -31,6 +31,7 @@ function makeActivity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
 }

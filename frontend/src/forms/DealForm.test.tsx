@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { Contact, Deal, Organization, Stage } from '@/api'
 import { isoDate } from '@/lib/periods'
-import { mockApi, renderWithProviders } from '@/test/render'
+import { EditPage, RECORD_KEY } from '@/test/EditPage'
+import { arrive, mockApi, renderWithProviders } from '@/test/render'
 import { DealForm } from './DealForm'
 
 function organization(id: number, name: string): Organization {
@@ -18,6 +19,7 @@ function organization(id: number, name: string): Organization {
     contacts_count: 0,
     open_deals_count: 0,
     open_pipeline: 0,
+    updated_at: '2026-11-02T09:00:00Z',
   }
 }
 
@@ -31,6 +33,7 @@ function contact(id: number, name: string, organizationId: number): Contact {
     status: 'lead',
     organization_id: organizationId,
     organization_name: '',
+    updated_at: '2026-11-02T09:00:00Z',
   }
 }
 
@@ -53,6 +56,7 @@ const DEAL: Deal = {
   close_date: '2026-12-31',
   position: 0,
   created_at: '2026-11-01T09:00:00',
+  updated_at: '2026-11-02T09:00:00Z',
   late: false,
   on_board: true,
 }
@@ -186,7 +190,12 @@ describe('DealForm', () => {
     await retype('Name *', 'Store refit, phase 2')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(updated).toHaveBeenCalledWith({ name: 'Store refit, phase 2' }))
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        name: 'Store refit, phase 2',
+        seen_updated_at: '2026-11-02T09:00:00Z',
+      }),
+    )
   })
 
   test("a new stage shows its default probability, but doesn't send it", async () => {
@@ -199,6 +208,51 @@ describe('DealForm', () => {
     expect(screen.getByLabelText('Probability of close (%) *')).toHaveValue(75)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(updated).toHaveBeenCalledWith({ stage: 'negotiation' }))
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        stage: 'negotiation',
+        seen_updated_at: '2026-11-02T09:00:00Z',
+      }),
+    )
+  })
+
+  test("a teammate's change leaves the typing alone, and saving says what the form opened with", async () => {
+    const updated = vi.fn(() => DEAL)
+    lists({ 'PATCH /deals/5': updated })
+    const { queryClient } = renderWithProviders(
+      <EditPage record={DEAL}>
+        {(deal, open, setOpen) => <DealForm open={open} onOpenChange={setOpen} deal={deal} />}
+      </EditPage>,
+    )
+
+    await retype('Name *', 'Store refit, phase 2')
+    const changed = { ...DEAL, value_usd: 90000, updated_at: '2026-11-03T15:30:00Z' }
+    await arrive(queryClient, RECORD_KEY, changed)
+    expect(screen.getByLabelText('Name *')).toHaveValue('Store refit, phase 2')
+    expect(screen.getByLabelText('ACV (US dollars a year) *')).toHaveValue(48000)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith({
+        name: 'Store refit, phase 2',
+        seen_updated_at: '2026-11-02T09:00:00Z',
+      }),
+    )
+  })
+
+  test('opening again shows the record as it is now, without what was typed', async () => {
+    lists()
+    const { queryClient } = renderWithProviders(
+      <EditPage record={DEAL}>
+        {(deal, open, setOpen) => <DealForm open={open} onOpenChange={setOpen} deal={deal} />}
+      </EditPage>,
+    )
+
+    await retype('Name *', 'Store refit, phase 2')
+    await arrive(queryClient, RECORD_KEY, { ...DEAL, value_usd: 90000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByLabelText('Name *')).toHaveValue('Store refit')
+    expect(screen.getByLabelText('ACV (US dollars a year) *')).toHaveValue(90000)
   })
 })

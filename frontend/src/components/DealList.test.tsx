@@ -21,6 +21,7 @@ function deal(extra: Partial<Deal> = {}): Deal {
     close_date: '2027-01-15',
     position: 0,
     created_at: '2026-11-01T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
     ...extra,

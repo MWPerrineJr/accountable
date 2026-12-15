@@ -22,6 +22,7 @@ function makeDeal(extra: Partial<Deal> = {}): Deal {
     close_date: '2027-02-01',
     position: 0,
     created_at: '2026-11-01T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
     ...extra,
@@ -46,6 +47,7 @@ const DEALS = [
     contact_name: 'Bob Ray',
     close_date: '2027-03-01',
     created_at: '2026-11-05T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
   }),
   makeDeal({
     id: 3,
@@ -57,6 +59,7 @@ const DEALS = [
     close_date: '2026-12-01',
     late: true,
     created_at: '2026-11-05T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
   }),
 ]
 

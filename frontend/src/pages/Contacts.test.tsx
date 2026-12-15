@@ -15,6 +15,7 @@ function makeContact(extra: Partial<Contact> = {}): Contact {
     status: 'lead',
     organization_id: 7,
     organization_name: 'Northwind Ltd',
+    updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
 }

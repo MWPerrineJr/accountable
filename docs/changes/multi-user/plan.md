@@ -75,7 +75,7 @@ Needed before Task 10. Tasks 1 to 9 don't wait for it.
 | `frontend/src/lib/auth.ts` (new) | One sign-in interface, with a Supabase and a local version |
 | `frontend/src/components/AuthGate.tsx`, `pages/SignIn.tsx` (new) | The sign-in screen in place of the app |
 | `frontend/src/lib/live.ts` (new) | Watches for teammates' changes |
-| `frontend/src/forms/useWhileOpen.ts` (new) | Keeps what a form opened with |
+| `frontend/src/forms/useOpenings.ts` (new) | Makes each opening of a form start afresh, and keep what it opened with |
 | `render.yaml`, `.env.example` (new) | How Render runs it, and the settings it needs |
 
 ---
@@ -326,26 +326,25 @@ export function useAuth(): AuthClient // inside AuthGate
 
 ### Task 8: Teammates' changes, and forms that keep what you typed
 
-**Files:** create `frontend/src/lib/live.ts`, `frontend/src/forms/useWhileOpen.ts`, a test for each, and `e2e/together.spec.ts`. Modify `api.ts`, `App.tsx`, `pages/Pipeline.tsx`, `components/Timeline.tsx`, the three forms and `forms/FormDialog.tsx`.
+**Files:** create `frontend/src/lib/live.ts`, `frontend/src/forms/useOpenings.ts`, their tests, and `e2e/together.spec.ts`. Modify `api.ts`, `App.tsx`, `pages/Pipeline.tsx`, `components/Timeline.tsx`, the three forms and `forms/FormDialog.tsx`.
 
 **Produces:**
-- `useWhileOpen<T>(open: boolean, value: T): T`: the value as it was when `open` last became true
+- `useOpenings(open: boolean): number`: how many times a form has been opened, used as its `key`. (Changed while building from `useWhileOpen`, which kept the record but not a clean form: cancelled typing and an old refusal came back on the next opening.)
 - `useLiveUpdates(): boolean`: false until the first version has been asked for
-- `holdLiveUpdates(): () => void`: pauses refreshing until the returned function is called
 
-- [ ] **Step 1: Write the failing unit tests.**
+- [x] **Step 1: Write the failing unit tests.**
   - Each of the three forms: open it, type in one field, re-render with the record changed, and what was typed is still there. Saving sends the `updated_at` the form **opened** with. Closing and opening again shows the new record. The activity dialog already holds its record, so it only needs to send `seen_updated_at`.
   - After a 409 or a 404 the form stays open with what was typed and shows the message, and the page behind refreshes.
-  - Live updates: a higher version refreshes the active queries, and the same version doesn't. While a hold is on or `queryClient.isMutating()` is above 0 it waits, then refreshes when that ends.
-- [ ] **Step 2:** Run them. Expected: FAIL, with the typed text gone.
-- [ ] **Step 3: Implement the forms.** Pass the record through `useWhileOpen` before it reaches `values`. Add `seen_updated_at?: string` to the three update calls and to `updateActivity`. In `useSaveHandler`, refresh the queries after a 409 or a 404.
-- [ ] **Step 4: Implement live updates.** `useQuery` on `['changes']` with `refetchInterval: 3000`, `staleTime: 0` and `refetchOnWindowFocus: 'always'`. TanStack Query already stops the interval while the tab is hidden. `Layout` shows the page only once `useLiveUpdates()` is true. The number has to be read **before** the page's data, or a change landing between the two would be missed. If the request fails it counts as asked, so the page can show its own error. `Pipeline` holds updates from the start of a drag to its drop or cancel.
-- [ ] **Step 5: End-to-end tests with two browser contexts (success criterion 4).**
+  - Live updates: a higher version refreshes the active queries, and the same version doesn't. While `queryClient.isMutating()` is above 0 it waits, then refreshes when that ends. The board keeps the deals it had until a drag ends.
+- [x] **Step 2:** Run them. Expected: FAIL, with the typed text gone.
+- [x] **Step 3: Implement the forms.** Give each form `key={useOpenings(open)}` and `defaultValues` from the record it opened with. Add `seen_updated_at?: string` to the three update calls and to `updateActivity`. In `useSaveHandler`, refresh the queries after a 409 or a 404.
+- [x] **Step 4: Implement live updates.** `useQuery` on `['changes']` with `refetchInterval: 3000`, `staleTime: 0` and `refetchOnWindowFocus: 'always'`. TanStack Query already stops the interval while the tab is hidden. `Layout` shows the page only once `useLiveUpdates()` is true. The number has to be read **before** the page's data, or a change landing between the two would be missed. If the request fails it counts as asked, so the page can show its own error. `Pipeline` keeps showing the deals it had from the start of a drag to its drop or cancel. (Changed while building from pausing the refresh, which would miss one already on its way.)
+- [x] **Step 5: End-to-end tests with two browser contexts (success criterion 4).**
   - A deal renamed in one shows in the other within 5 seconds, without a reload.
   - With an edit form open and half typed in one, a change in the other leaves the typing alone, and saving shows the refusal.
   - A deal deleted in one while the other is on its page: that page says it can't be found.
   - A card held mid-drag in one while the other adds a deal: the drag carries on, the drop lands, and the new deal then appears.
-- [ ] **Step 6:** `npm run check` passes, `e2e/speed.spec.ts` included. Commit "Show teammates' changes and refuse clashing saves".
+- [x] **Step 6:** `npm run check` passes, `e2e/speed.spec.ts` included. Commit "Show teammates' changes and refuse clashing saves".
 
 ### Task 9: Run the way Render does
 

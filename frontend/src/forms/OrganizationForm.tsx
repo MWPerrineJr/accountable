@@ -4,22 +4,31 @@ import { api, type Organization, type OrganizationInput } from '@/api'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Field, FormDialog, useSaveHandler } from './FormDialog'
+import { useOpenings } from './useOpenings'
 
 const FIELDS = ['name', 'website', 'industry', 'notes']
 
-export function OrganizationForm({
-  open,
-  onOpenChange,
-  organization,
-  onSaved,
-}: {
+type OrganizationFormProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  organization?: Pick<Organization, 'id' | 'name' | 'website' | 'industry' | 'notes'>
+  organization?: Pick<Organization, 'id' | 'name' | 'website' | 'industry' | 'notes' | 'updated_at'>
   onSaved?: (saved: Organization) => void
-}) {
+}
+
+export function OrganizationForm(props: OrganizationFormProps) {
+  return <OrganizationFormDialog key={useOpenings(props.open)} {...props} />
+}
+
+function OrganizationFormDialog({
+  open,
+  onOpenChange,
+  onSaved,
+  ...starting
+}: OrganizationFormProps) {
+  // The organization as it was when the form opened, whatever changes behind it.
+  const [organization] = useState(starting.organization)
   const form = useForm<OrganizationInput>({
-    values: {
+    defaultValues: {
       name: organization?.name ?? '',
       website: organization?.website ?? '',
       industry: organization?.industry ?? '',
@@ -34,13 +43,15 @@ export function OrganizationForm({
     let saved: Organization | undefined
     const result = await handleSave(async () => {
       saved = organization
-        ? await api.updateOrganization(organization.id, values)
+        ? await api.updateOrganization(organization.id, {
+            ...values,
+            seen_updated_at: organization.updated_at,
+          })
         : await api.createOrganization(values)
     })
     setFormError(result.message)
     if (result.ok && saved) {
       onOpenChange(false)
-      form.reset()
       onSaved?.(saved)
     }
   })

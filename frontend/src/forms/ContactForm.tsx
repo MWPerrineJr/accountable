@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select'
 import { Field, FormDialog, useSaveHandler } from './FormDialog'
 import { useOrganizationOptions } from './options'
+import { useOpenings } from './useOpenings'
 
 const FIELDS = ['name', 'organization_id', 'email', 'phone', 'job_title', 'status']
 
@@ -38,22 +39,26 @@ function contactValues(contact?: Contact, organizationId?: number): ContactInput
   }
 }
 
-export function ContactForm({
-  open,
-  onOpenChange,
-  contact,
-  organizationId,
-  onSaved,
-}: {
+type ContactFormProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   contact?: Contact
   /** The organization to start with when adding from its page. */
   organizationId?: number
   onSaved?: (saved: Contact) => void
-}) {
+}
+
+export function ContactForm(props: ContactFormProps) {
+  return <ContactFormDialog key={useOpenings(props.open)} {...props} />
+}
+
+function ContactFormDialog({ open, onOpenChange, onSaved, ...starting }: ContactFormProps) {
+  // The contact as it was when the form opened, whatever changes behind it.
+  const [contact] = useState(starting.contact)
   const organizationOptions = useOrganizationOptions(open)
-  const form = useForm<ContactInput>({ values: contactValues(contact, organizationId) })
+  const form = useForm<ContactInput>({
+    defaultValues: contactValues(contact, starting.organizationId),
+  })
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, FIELDS)
 
@@ -61,13 +66,12 @@ export function ContactForm({
     let saved: Contact | undefined
     const result = await handleSave(async () => {
       saved = contact
-        ? await api.updateContact(contact.id, values)
+        ? await api.updateContact(contact.id, { ...values, seen_updated_at: contact.updated_at })
         : await api.createContact(values)
     })
     setFormError(result.message)
     if (result.ok && saved) {
       onOpenChange(false)
-      form.reset()
       onSaved?.(saved)
     }
   })

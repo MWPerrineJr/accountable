@@ -23,6 +23,7 @@ import { isoDate } from '@/lib/periods'
 import { DEFAULT_PROBABILITY, STAGES } from '@/lib/stages'
 import { Field, FormDialog, useSaveHandler } from './FormDialog'
 import { contactOptions, useContacts, useOrganizationOptions } from './options'
+import { useOpenings } from './useOpenings'
 
 const FIELDS = [
   'name',
@@ -40,6 +41,7 @@ const MONTHS_IN_YEAR = 12
 
 type Starting = {
   deal?: Deal
+  /** The stage to start with, when adding from a pipeline column. */
   stage?: Stage
   organizationId?: number
   contactId?: number
@@ -82,29 +84,22 @@ function changedValues(
   )
 }
 
-export function DealForm({
-  open,
-  onOpenChange,
-  deal,
-  stage,
-  organizationId,
-  contactId,
-  onSaved,
-}: {
+type DealFormProps = Starting & {
   open: boolean
   onOpenChange: (open: boolean) => void
-  deal?: Deal
-  /** The stage to start with, when adding from a pipeline column. */
-  stage?: Stage
-  organizationId?: number
-  contactId?: number
   onSaved?: (saved: Deal) => void
-}) {
+}
+
+export function DealForm(props: DealFormProps) {
+  return <DealFormDialog key={useOpenings(props.open)} {...props} />
+}
+
+function DealFormDialog({ open, onOpenChange, onSaved, ...starting }: DealFormProps) {
+  // The deal as it was when the form opened, whatever changes behind it.
+  const [deal] = useState(starting.deal)
   const organizationOptions = useOrganizationOptions(open)
   const contacts = useContacts(open)
-  const form = useForm<DealInput>({
-    values: dealValues({ deal, stage, organizationId, contactId }),
-  })
+  const form = useForm<DealInput>({ defaultValues: dealValues(starting) })
   const { isSubmitting, dirtyFields } = form.formState
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, FIELDS)
@@ -113,13 +108,15 @@ export function DealForm({
     let saved: Deal | undefined
     const result = await handleSave(async () => {
       saved = deal
-        ? await api.updateDeal(deal.id, changedValues(values, dirtyFields))
+        ? await api.updateDeal(deal.id, {
+            ...changedValues(values, dirtyFields),
+            seen_updated_at: deal.updated_at,
+          })
         : await api.createDeal(values)
     })
     setFormError(result.message)
     if (result.ok && saved) {
       onOpenChange(false)
-      form.reset()
       onSaved?.(saved)
     }
   })

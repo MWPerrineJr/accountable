@@ -20,6 +20,7 @@ function activity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
 }
@@ -41,6 +42,7 @@ function deal(extra: Partial<DealDetail> = {}): DealDetail {
     close_date: '2027-01-15',
     position: 0,
     created_at: '2026-02-01T09:00:00',
+    updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
     timeline: [],
@@ -110,6 +112,7 @@ describe('DealPage', () => {
             description: 'Moved from Qualified to Proposal',
             from_stage: 'qualified',
             to_stage: 'proposal',
+            updated_at: '2026-11-02T09:00:00Z',
           }),
         ],
       }),

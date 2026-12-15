@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { Organization } from '@/api'
-import { mockApi, renderWithProviders } from '@/test/render'
+import { api, type Organization } from '@/api'
+import { EditPage, RECORD_KEY } from '@/test/EditPage'
+import { arrive, mockApi, renderWithProviders } from '@/test/render'
 import { OrganizationForm } from './OrganizationForm'
 
 const SAVED: Organization = {
@@ -15,6 +17,7 @@ const SAVED: Organization = {
   contacts_count: 0,
   open_deals_count: 0,
   open_pipeline: 0,
+  updated_at: '2026-11-02T09:00:00Z',
 }
 
 // Answers one call with an error status, and every other call as mockApi does.
@@ -114,6 +117,7 @@ describe('OrganizationForm', () => {
         industry: 'Food',
         website: 'northwind.example',
         notes: '',
+        seen_updated_at: '2026-11-02T09:00:00Z',
       }),
     )
   })
@@ -144,6 +148,76 @@ describe('OrganizationForm', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That name is taken.')
     await waitFor(() => expect(screen.getAllByText('That name is taken.')).toHaveLength(2))
+  })
+
+  test("a teammate's change leaves the typing alone, and saving says what the form opened with", async () => {
+    const updated = vi.fn(() => SAVED)
+    mockApi({ 'PATCH /organizations/7': updated })
+    const { queryClient } = renderWithProviders(
+      <EditPage record={SAVED}>
+        {(organization, open, setOpen) => (
+          <OrganizationForm open={open} onOpenChange={setOpen} organization={organization} />
+        )}
+      </EditPage>,
+    )
+
+    await userEvent.type(screen.getByLabelText('Notes'), 'Call in May')
+    const changed = { ...SAVED, industry: 'Food', updated_at: '2026-11-03T15:30:00Z' }
+    await arrive(queryClient, RECORD_KEY, changed)
+    expect(screen.getByLabelText('Notes')).toHaveValue('Call in May')
+    expect(screen.getByLabelText('Industry')).toHaveValue('Retail')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(updated).toHaveBeenCalledWith(
+        expect.objectContaining({ seen_updated_at: '2026-11-02T09:00:00Z' }),
+      ),
+    )
+  })
+
+  test.each([409, 404])(
+    'a save refused with %i keeps the typing and refreshes the page behind',
+    async (status) => {
+      const listed = vi.fn(() => [SAVED])
+      const fetchMock = mockApi({ 'GET /organizations': listed })
+      failCall(fetchMock, 'PATCH /organizations/7', status, { detail: 'Refused.' })
+      function Page() {
+        useQuery({ queryKey: ['organizations'], queryFn: api.organizations })
+        return <Host organization={SAVED} />
+      }
+      renderWithProviders(<Page />)
+      await waitFor(() => expect(listed).toHaveBeenCalledTimes(1))
+
+      await userEvent.type(screen.getByLabelText('Notes'), 'Call in May')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Refused.')
+      expect(screen.getByLabelText('Notes')).toHaveValue('Call in May')
+      await waitFor(() => expect(listed).toHaveBeenCalledTimes(2))
+    },
+  )
+
+  test('opening again after a refusal shows the record as it is now, without the message', async () => {
+    const fetchMock = mockApi({})
+    failCall(fetchMock, 'PATCH /organizations/7', 409, { detail: 'Refused.' })
+    const { queryClient } = renderWithProviders(
+      <EditPage record={SAVED}>
+        {(organization, open, setOpen) => (
+          <OrganizationForm open={open} onOpenChange={setOpen} organization={organization} />
+        )}
+      </EditPage>,
+    )
+
+    await userEvent.type(screen.getByLabelText('Notes'), 'Call in May')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('alert')
+    await arrive(queryClient, RECORD_KEY, { ...SAVED, industry: 'Food' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Notes')).toHaveValue('')
+    expect(screen.getByLabelText('Industry')).toHaveValue('Food')
   })
 
   test('only field messages for this form leave nothing above the buttons', async () => {
