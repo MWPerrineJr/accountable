@@ -10,7 +10,7 @@
 
 **Spec:** `docs/spec.md` (R1–R4, R20–R23, R25–R32, Concerns 11–18), from `docs/changes/multi-user/intent.md`.
 
-**Status:** tasks 1 to 9 are built. Task 10 is waiting for the user's Supabase project. `docs/STATUS.md` has the details.
+**Status:** tasks 1 to 9 are built. Task 10's documents, review, by-hand check and harness improvements are done. Its check against Supabase (Step 2) waits for the user's project, and the deploy (Step 5) for the user to say so. `docs/STATUS.md` has the details.
 
 ## Global constraints
 
@@ -397,9 +397,9 @@ services:
   - with the publishable key, Supabase's data API returns no rows from any table, and signing up is refused;
   - Supabase's security advisor has no errors. It will note that row-level security is on with no policies, which is what we want.
 - [x] **Step 3: Review** the branch against `docs/REVIEW.md` and fix every Important finding.
-- [ ] **Step 4: By hand,** in Chrome, in light and dark mode, as the spec's "When a change is done" says.
+- [x] **Step 4: By hand,** in Chrome, in light and dark mode, as the spec's "When a change is done" says.
 - [ ] **Step 5: Deploy, only when the user says so.** The user merges and pushes to their fork, checks GitHub Actions is turned on there, and creates the Blueprint in Render, which asks for the three settings. Then repeat Step 2's checks at the `onrender.com` address, and look at the dates from a browser in an American time zone.
-- [ ] **Step 6:** Follow `docs/IMPROVE.md`, then update this plan and `docs/STATUS.md`.
+- [x] **Step 6:** Follow `docs/IMPROVE.md`, then update this plan and `docs/STATUS.md`.
 
 ## Success criteria, and where each is proved
 

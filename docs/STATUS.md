@@ -37,7 +37,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 1. In Supabase, create a project in US East, which is closest to Render's `virginia` region in `render.yaml`.
 2. Under JWT signing keys, check the current key is ES256 or RS256, not the legacy shared secret. Accountable refuses tokens signed with that.
 3. Under Authentication, turn off new user sign-ups and anonymous sign-ins. The publishable key is public, so otherwise anyone could make an account.
-4. Copy `.env.example` to `.env` and fill in the three settings. It says where each one is.
+4. Copy `.env.example` to `.env` and fill in the three settings. It says where each one is. `uv run course/check_supabase.py` then checks them, and changes nothing.
 5. Run `npm start`. The first start sets up the tables and fills them with the sample data. Later starts leave the data alone.
 
 **Add a person:** in Supabase, under Authentication, Users, choose Add user, with a password and their email already confirmed. **Remove one** there too: a page they have open can keep working for up to an hour.
@@ -151,15 +151,28 @@ From `docs/changes/multi-user/`.
   - Render's build command works in a fresh clone, and its start command stops with a clear message when the settings are missing;
   - the shared app was run for real against a throwaway Postgres over TLS, with a stand-in for Supabase's sign-in that made real ES256 tokens. Two people, in Los Angeles and Tokyo time, added, edited, moved, deleted and undid; a clashing save was refused; a second start changed nothing; 40 saves at once all landed; and it recovered when the database dropped its connections. The stand-in was a script outside the repo.
 - **Fixed on the way:** typing you'd cancelled came back when you opened the same Edit form again.
-- **To do:** the check against Supabase itself (plan Task 10, step 2), which needs the setup under "The shared app" above; the by-hand check in Chrome; and putting it on Render, when the user says so.
+- **Review fixes** (one independent review of the whole branch, which found nothing critical):
+  - a page that failed to load in an outage loads by itself once the server is back (`lib/live.ts`);
+  - the app won't start with any Supabase key but a publishable one, because every browser is sent it (`backend/settings.py`);
+  - a database password with `@`, `/` and `?` in it can't leave part of itself in the log (`backend/db.py`);
+  - Sign out is immediate with no connection, even when the token has run out (`lib/auth.ts`);
+  - clearing an activity's When says "Required." instead of doing nothing (`components/Timeline.tsx`).
+- **Checked by hand** in Chrome in local mode, in light and dark: adding, editing, a clashing save from a second tab, dragging, deleting, Undo, restoring, and signing out and in. The only console lines were for the saves refused on purpose.
+- **Known and left:**
+  - a computer whose clock is more than about 100 seconds slow is signed out about once an hour, and loses unsaved typing;
+  - on Postgres, a huge id in the address, or pasted text with a hidden NUL character, says "Something went wrong.";
+  - a message under When in the Log activity form lifts that field a little above its neighbor.
+- **To do:** the check against Supabase itself (plan Task 10, step 2), which needs the setup under "The shared app" above; and putting it on Render, when the user says so.
 
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.
 
 - **dark-mode:** the first screenshot baseline used the real clock, so time fields changed between runs. Freeze the browser clock in any screenshot comparison.
-- **dark-mode:** a behavior the spec states (opening light when storage can't be read) had no test until the review. Give every stated fallback a test.
 - **dark-mode:** the dark checkpoint looked at still pages, so the dragged card's missing shadow was found later. At a visual checkpoint, also look at dragging, hover labels, dialogs and toasts.
+- **multi-user:** new tests for the board and forms passed before the code existed, because a change to TanStack Query's cache reaches the page a tick later. Use `arrive()` from `frontend/src/test/render.tsx`, and see each test fail first.
+- **multi-user:** a field's message from the server had nowhere to show, so a refused save looked like nothing happened. Give every `Field` an `error`.
+- **multi-user:** a by-hand script waited for "Required." and matched hidden text instead. Look at the screenshot as well, or find the message by its id.
 - **dark-mode:** the agent ran `python3` instead of `uv run` for a one-off doc edit, which the user's global instructions forbid.
 
 ## Where the build differs from the plan

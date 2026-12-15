@@ -40,6 +40,8 @@ Run `npm run check` before you call any change done, and fix failures until it p
 
 ## Testing
 
+Give every fallback the spec states a test, such as what happens with no connection or when storage can't be read. Test it in each state it can start from, not only the easy one: "Sign out works without a connection" was tested with a good token, and failed with one that had run out.
+
 `npm test` runs every suite, even after one fails, and exits non-zero if any test failed:
 
 1. Backend: pytest, every `tests/test_*.py`, with coverage of `backend/`
