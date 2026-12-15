@@ -10,7 +10,7 @@
 
 **Spec:** `docs/spec.md` (R1–R4, R20–R23, R25–R32, Concerns 11–18), from `docs/changes/multi-user/intent.md`.
 
-**Status:** nothing is built yet. The spec already describes the finished change.
+**Status:** tasks 1 to 9 are built. Task 10 is waiting for the user's Supabase project. `docs/STATUS.md` has the details.
 
 ## Global constraints
 
@@ -389,7 +389,7 @@ services:
 
 ### Task 10: Documents, and the check against Supabase
 
-- [ ] **Step 1: Documents.** `docs/TECH_STACK.md`: the two modes, Supabase and Render now rather than later, `npm start`, and the new packages. `docs/STATUS.md`: this change, how to set up `.env`, add a person, run `npm start` and run the backend tests on Postgres, how to take a copy of the shared data, and that Supabase pauses free projects after about a week unused (Concern 17). `pyproject.toml`'s description no longer says "one salesperson". Reread `AGENTS.md` for anything now out of date. `README.md` stays as it is, because it's the course's.
+- [x] **Step 1: Documents.** `docs/TECH_STACK.md`: the two modes, Supabase and Render now rather than later, `npm start`, and the new packages. `docs/STATUS.md`: this change, how to set up `.env`, add a person, run `npm start` and run the backend tests on Postgres, how to take a copy of the shared data, and that Supabase pauses free projects after about a week unused (Concern 17). `pyproject.toml`'s description no longer says "one salesperson". Reread `AGENTS.md` for anything now out of date. `README.md` stays as it is, because it's the course's.
 - [ ] **Step 2: `npm start` against Supabase (success criterion 3).** Needs the user's setup. Check each of these and write down what happened:
   - the first start sets up the tables and the sample data, and a second start changes nothing;
   - signed out, every page shows the sign-in screen, and `curl` to `/api/deals` gives 401;

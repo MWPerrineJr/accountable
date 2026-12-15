@@ -18,14 +18,45 @@ uv sync
 ## Run
 
 ```bash
-npm run dev     # backend on :8000, app on http://localhost:5173
-npm run seed    # empty the database and fill it with sample data (asks first)
+npm run dev     # backend on :8000, app on http://localhost:5173, with no sign-in needed
+npm start       # the shared app on http://localhost:8000, as Render runs it (needs .env, below)
+npm run seed    # empty the local database and fill it with sample data (asks first)
 npm test        # pytest, then Vitest, then Playwright; all three run, and it fails if any test fails; -- --quick leaves out Playwright
 npm run check   # every check, then every test; check:quick leaves out the end-to-end tests
 npm run format  # fix the formatting (Prettier and ruff format)
 ```
 
 The first `npm run dev` creates `data/accountable.db` and fills it with sample data: 60 organizations, 200 contacts, 150 deals and about 600 activities, dated around today. `npm run seed -- --size year` gives a year's worth instead (300 organizations, 1,000 contacts, 400 deals, 3,000 activities). The end-to-end tests use their own database, `data/test.db`, on ports 8100 and 5174, so they can run while `npm run dev` is open.
+
+## The shared app
+
+`npm start` and Render use Supabase for sign-in and the database. Nothing else here does.
+
+**Set it up, once:**
+
+1. In Supabase, create a project in US East, which is closest to Render's `virginia` region in `render.yaml`.
+2. Under JWT signing keys, check the current key is ES256 or RS256, not the legacy shared secret. Accountable refuses tokens signed with that.
+3. Under Authentication, turn off new user sign-ups and anonymous sign-ins. The publishable key is public, so otherwise anyone could make an account.
+4. Copy `.env.example` to `.env` and fill in the three settings. It says where each one is.
+5. Run `npm start`. The first start sets up the tables and fills them with the sample data. Later starts leave the data alone.
+
+**Add a person:** in Supabase, under Authentication, Users, choose Add user, with a password and their email already confirmed. **Remove one** there too: a page they have open can keep working for up to an hour.
+
+**Put it on Render:** push to your fork, check GitHub Actions is turned on there, then in Render choose New, Blueprint and pick the repo. Render reads `render.yaml` and asks for the three settings. After that it deploys each push to the branch once CI passes. On the free plan the app stops after 15 minutes with no visits, and the next visit waits about a minute.
+
+**Keep the data safe.** Supabase's free plan has no backups. It also pauses a project that's hardly used for a week, and Accountable can't start until someone resumes it in Supabase's dashboard, within 90 days. To take a copy, use Supabase's command-line tool with the address from `.env`, and save it outside this folder, so that it's never committed:
+
+```bash
+supabase db dump --data-only --use-copy --schema public --remote="<DATABASE_URL>" -f ~/accountable-copy.sql
+```
+
+**Run the backend tests on Postgres.** CI runs them on SQLite. After a change to the database code, run them on a throwaway Postgres as well (needs Docker). The tests empty whatever database they're given, so they refuse one that isn't on this computer:
+
+```bash
+docker run --rm -d --name accountable-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:5433:5432 postgres:17
+TEST_POSTGRES_URL=postgresql://postgres:test@localhost:5433/postgres uv run pytest -q
+docker stop accountable-pg
+```
 
 ## What's done
 
@@ -107,8 +138,20 @@ Two project subagents, both on Sonnet. Harness only, so no change folder and no 
 
 From `docs/changes/multi-user/`.
 
-- **Done:** `intent.md` is written with the user's answers, `docs/spec.md` describes the finished change (R26–R32, Concerns 11–18), and `plan.md` is drafted for the user to review.
-- **To do:** every task in `plan.md`. No code has changed yet, so the app still runs on one computer with no sign-in.
+- **Built, plan tasks 1 to 9:**
+  - the two modes (`backend/settings.py`, `backend/run.py`), so a forgotten setting stops the app rather than opening it to everyone;
+  - the token check on every `/api` request (`backend/auth.py`), and the sign-in screen and Sign out (`components/AuthGate.tsx`, `pages/SignIn.tsx`, `lib/auth.ts`);
+  - Postgres as well as SQLite (`backend/db.py`), with row-level security on every table, so Supabase's own data API shows nothing;
+  - dates that follow the browser's time zone, and activity times stored in UTC (`backend/clock.py`, migration `0002`);
+  - every save counted and committed before it's answered (`db.record_change`), so open pages can see a teammate's change within 5 seconds (`lib/live.ts`);
+  - an Edit form's save refused if someone else changed the record (`backend/edits.py`), with the typing kept (`forms/useOpenings.ts`);
+  - the built frontend served by the backend, `npm start`, `.env.example` and `render.yaml`.
+- **Checked on this computer:**
+  - `npm run check` passes, and the backend tests also pass on Postgres 17;
+  - Render's build command works in a fresh clone, and its start command stops with a clear message when the settings are missing;
+  - the shared app was run for real against a throwaway Postgres over TLS, with a stand-in for Supabase's sign-in that made real ES256 tokens. Two people, in Los Angeles and Tokyo time, added, edited, moved, deleted and undid; a clashing save was refused; a second start changed nothing; 40 saves at once all landed; and it recovered when the database dropped its connections. The stand-in was a script outside the repo.
+- **Fixed on the way:** typing you'd cancelled came back when you opened the same Edit form again.
+- **To do:** the check against Supabase itself (plan Task 10, step 2), which needs the setup under "The shared app" above; the by-hand check in Chrome; and putting it on Render, when the user says so.
 
 ## Seen once
 
