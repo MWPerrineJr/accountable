@@ -10,7 +10,7 @@
 
 **Spec:** `docs/spec.md` (R1–R4, R20–R23, R25–R32, Concerns 11–18), from `docs/changes/multi-user/intent.md`.
 
-**Status:** tasks 1 to 9 are built. Task 10's documents, review, by-hand check and harness improvements are done. Its check against Supabase (Step 2) waits for the user's project, and the deploy (Step 5) for the user to say so. `docs/STATUS.md` has the details.
+**Status:** tasks 1 to 9 are built. Task 10's documents, review, by-hand check and harness improvements are done. Its check against Supabase (Step 2) is done except for the part that needs two people signed in, and the deploy (Step 5) waits for the user to say so. `docs/STATUS.md` has the details.
 
 ## Global constraints
 
@@ -391,11 +391,11 @@ services:
 
 - [x] **Step 1: Documents.** `docs/TECH_STACK.md`: the two modes, Supabase and Render now rather than later, `npm start`, and the new packages. `docs/STATUS.md`: this change, how to set up `.env`, add a person, run `npm start` and run the backend tests on Postgres, how to take a copy of the shared data, and that Supabase pauses free projects after about a week unused (Concern 17). `pyproject.toml`'s description no longer says "one salesperson". Reread `AGENTS.md` for anything now out of date. `README.md` stays as it is, because it's the course's.
 - [ ] **Step 2: `npm start` against Supabase (success criterion 3).** Needs the user's setup. Check each of these and write down what happened:
-  - the first start sets up the tables and the sample data, and a second start changes nothing;
-  - signed out, every page shows the sign-in screen, and `curl` to `/api/deals` gives 401;
-  - signed in, add, edit, move, delete and undo all work, with two people signed in;
-  - with the publishable key, Supabase's data API returns no rows from any table, and signing up is refused;
-  - Supabase's security advisor has no errors. It will note that row-level security is on with no policies, which is what we want.
+  - the first start sets up the tables and the sample data, and a second start changes nothing. **Done:** 60 organizations, 200 contacts, 150 deals and 600 activities, and every table was identical after the second start;
+  - signed out, every page shows the sign-in screen, and `curl` to `/api/deals` gives 401. **Done:** so does a made-up token;
+  - signed in, add, edit, move, delete and undo all work, with two people signed in. **To do:** it needs a second user in Supabase, and both to sign in;
+  - with the publishable key, Supabase's data API returns no rows from any table, and signing up is refused. **Done:** adding a row and signing in anonymously are refused too;
+  - Supabase's security advisor has no errors. It will note that row-level security is on with no policies, which is what we want. **Done:** no errors. Its three warnings aren't about our tables: two are about `rls_auto_enable`, Supabase's own trigger, which refused a call with the publishable key, and one says leaked password protection is off.
 - [x] **Step 3: Review** the branch against `docs/REVIEW.md` and fix every Important finding.
 - [x] **Step 4: By hand,** in Chrome, in light and dark mode, as the spec's "When a change is done" says.
 - [ ] **Step 5: Deploy, only when the user says so.** The user merges and pushes to their fork, checks GitHub Actions is turned on there, and creates the Blueprint in Render, which asks for the three settings. Then repeat Step 2's checks at the `onrender.com` address, and look at the dates from a browser in an American time zone.

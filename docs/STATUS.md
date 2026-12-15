@@ -158,11 +158,13 @@ From `docs/changes/multi-user/`.
   - Sign out is immediate with no connection, even when the token has run out (`lib/auth.ts`);
   - clearing an activity's When says "Required." instead of doing nothing (`components/Timeline.tsx`).
 - **Checked by hand** in Chrome in local mode, in light and dark: adding, editing, a clashing save from a second tab, dragging, deleting, Undo, restoring, and signing out and in. The only console lines were for the saves refused on purpose.
+- **Checked against Supabase** with `npm start`: the first start set up the tables and sample data, and a second changed nothing; signed out, pages show the sign-in screen and `/api` refuses; the publishable key reads and adds nothing, and sign-ups are refused; the security advisor has no errors (plan Task 10, step 2, has the details).
+- **Fixed by that check:** `npm run check` failed once `npm start` had built the frontend, because a test in `tests/test_auth.py` counted on there being no build.
 - **Known and left:**
   - a computer whose clock is more than about 100 seconds slow is signed out about once an hour, and loses unsaved typing;
   - on Postgres, a huge id in the address, or pasted text with a hidden NUL character, says "Something went wrong.";
   - a message under When in the Log activity form lifts that field a little above its neighbor.
-- **To do:** the check against Supabase itself (plan Task 10, step 2), which needs the setup under "The shared app" above; and putting it on Render, when the user says so.
+- **To do:** the last part of the check against Supabase (plan Task 10, step 2), adding, editing, moving, deleting and undoing with two people signed in, which needs a second user; and putting it on Render, when the user says so.
 
 ## Seen once
 
@@ -173,6 +175,7 @@ Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a s
 - **multi-user:** new tests for the board and forms passed before the code existed, because a change to TanStack Query's cache reaches the page a tick later. Use `arrive()` from `frontend/src/test/render.tsx`, and see each test fail first.
 - **multi-user:** a field's message from the server had nowhere to show, so a refused save looked like nothing happened. Give every `Field` an `error`.
 - **multi-user:** a by-hand script waited for "Required." and matched hidden text instead. Look at the screenshot as well, or find the message by its id.
+- **multi-user:** a test passed only because `frontend/dist` didn't exist on this computer. Point a test at its own folder, never at what a command may have left behind.
 - **dark-mode:** the agent ran `python3` instead of `uv run` for a one-off doc edit, which the user's global instructions forbid.
 
 ## Where the build differs from the plan

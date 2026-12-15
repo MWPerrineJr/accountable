@@ -2,6 +2,7 @@
 
 import json
 import time
+from pathlib import Path
 
 import jwt
 import pytest
@@ -9,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 
-from backend import auth, db, settings
+from backend import auth, db, settings, web
 from backend.main import app
 
 SUPABASE_URL = "https://made-up.supabase.co"
@@ -49,7 +50,7 @@ def use_keys(monkeypatch, answer: object) -> None:
 
 
 @pytest.fixture
-def shared_client(monkeypatch) -> TestClient:
+def shared_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """The app in shared mode, with a made-up Supabase and the test's own database."""
     engine = db.get_engine()
     monkeypatch.setattr(db, "get_engine", lambda: engine)
@@ -57,6 +58,8 @@ def shared_client(monkeypatch) -> TestClient:
     monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
     monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
+    # npm start leaves a real build behind, which would answer every page's address.
+    monkeypatch.setattr(web, "DIST", tmp_path / "not-built")
     use_keys(monkeypatch, PUBLISHED)
     return TestClient(app)
 
