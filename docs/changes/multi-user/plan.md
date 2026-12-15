@@ -269,8 +269,8 @@ Expected: all pass, with only the SQLite-file tests skipped. `sslmode` isn't use
 - `auth.signing_keys(supabase_url: str) -> PyJWKClient`, cached
 - `GET /config.json` → `{"local": true}` or `{"local": false, "supabase_url": ..., "publishable_key": ...}`, with `Cache-Control: no-store`
 
-- [ ] **Step 1:** `uv add "pyjwt[crypto]"`
-- [ ] **Step 2: Write the failing tests,** in shared mode with made-up settings. Make an ES256 key pair in the test, and replace `signing_keys` with a stand-in that returns its public key.
+- [x] **Step 1:** `uv add "pyjwt[crypto]"`
+- [x] **Step 2: Write the failing tests,** in shared mode with made-up settings. Make an ES256 key pair in the test, and replace `signing_keys` with a stand-in that returns its public key.
 
 ```python
 def test_every_api_route_refuses_without_a_token(shared_client):
@@ -280,9 +280,9 @@ def test_every_api_route_refuses_without_a_token(shared_client):
 
 Each of these is refused with 401 and "Sign in to use Accountable.": a token that has expired, has another audience, has another issuer, is signed by another key, is signed with HS256, is for an anonymous user (`is_anonymous: true`), or has no `sub`, and an `Authorization` header that isn't `Bearer`. A good token gets 200 from `/api/health`. When the keys can't be fetched the answer is 503, "Couldn't check your sign-in. Try again in a moment." An unknown path under `/api` gives 401 signed out and 404 signed in. `/docs` and `/openapi.json` aren't served. `/config.json` has exactly the keys above, and never the database's address.
 
-- [ ] **Step 3:** Run it. Expected: FAIL.
-- [ ] **Step 4: Implement.** Put every router, `/health` and a catch-all 404 under one `APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])`, so a new route can't be left open by mistake. Check with `algorithms=["ES256", "RS256"]`, `audience="authenticated"`, `issuer=f"{supabase_url}/auth/v1"` and `exp` and `sub` required. The keys come from `{supabase_url}/auth/v1/.well-known/jwks.json` and are kept for 10 minutes. Catch `PyJWKClientConnectionError` before its parent class, or a network fault turns into a 401. In local mode, return `LOCAL_USER` without looking at the header. Add `/config.json` to Vite's proxy.
-- [ ] **Step 5:** `npm run check` passes. Commit "Check the sign-in token on every request".
+- [x] **Step 3:** Run it. Expected: FAIL.
+- [x] **Step 4: Implement.** Put every router, `/health` and a catch-all 404 under one `APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])`, so a new route can't be left open by mistake. Check with `algorithms=["ES256", "RS256"]`, `audience="authenticated"`, `issuer=f"{supabase_url}/auth/v1"` and `exp` and `sub` required. The keys come from `{supabase_url}/auth/v1/.well-known/jwks.json` and are kept for 10 minutes. Catch `PyJWKClientConnectionError` before its parent class, or a network fault turns into a 401. In local mode, return `LOCAL_USER` without looking at the header. Add `/config.json` to Vite's proxy.
+- [x] **Step 5:** `npm run check` passes. Commit "Check the sign-in token on every request".
 
 ### Task 7: The sign-in screen and Sign out
 

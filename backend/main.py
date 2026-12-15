@@ -3,13 +3,14 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect
 
 from backend import (
     activities,
+    auth,
     changes,
     contacts,
     db,
@@ -18,6 +19,7 @@ from backend import (
     organizations,
     reports,
     seed,
+    web,
 )
 from backend.schemas import MAX_VALUE_USD, FieldErrors
 from backend.tables import organizations as organizations_table
@@ -56,7 +58,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-app = FastAPI(title="Accountable", lifespan=lifespan)
+# The API's own documentation pages are off: they'd show the whole API to anyone signed out.
+app = FastAPI(
+    title="Accountable", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+)
 
 
 def field_message(error: dict) -> str:
@@ -83,11 +88,28 @@ async def field_errors(_request: Request, exc: FieldErrors) -> JSONResponse:
     )
 
 
-@app.get("/api/health")
+# Everything under /api goes in this router, so no route can be left open by mistake.
+api = APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])
+
+
+@api.get("/health")
 def health() -> dict[str, str]:
     """Say the API is up."""
     return {"status": "ok"}
 
 
 for feature in (organizations, contacts, deals, activities, deletions, reports, changes):
-    app.include_router(feature.router, prefix="/api")
+    api.include_router(feature.router)
+
+
+# Last, so it only gets what no other route takes. Without it an unknown address would be
+# answered outside the router, with no sign-in asked for.
+@api.api_route(
+    "/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False
+)
+def not_found(path: str) -> None:
+    raise HTTPException(404, "Not found")
+
+
+app.include_router(api)
+app.include_router(web.router)

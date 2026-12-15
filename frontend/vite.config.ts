@@ -12,7 +12,10 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: {
-    proxy: { '/api': `http://127.0.0.1:${apiPort}` },
+    proxy: {
+      '/api': `http://127.0.0.1:${apiPort}`,
+      '/config.json': `http://127.0.0.1:${apiPort}`,
+    },
   },
   test: {
     environment: 'jsdom',
