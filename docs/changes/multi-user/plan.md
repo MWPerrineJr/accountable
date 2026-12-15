@@ -91,9 +91,9 @@ Needed before Task 10. Tasks 1 to 9 don't wait for it.
 - `settings.shared() -> SharedSettings`, cached with `functools.cache`
 - `python -m backend.run [--local] [--reload] [--port N]`
 
-- [ ] **Step 1:** `uv add python-dotenv`
-- [ ] **Step 2: Make every test local.** In `conftest.py`, an autouse fixture sets `ACCOUNTABLE_LOCAL=1`, removes `RENDER` and the three settings from the environment, points `settings.ENV_FILE` at a file that doesn't exist, and clears `shared`'s cache. This is what keeps the tests away from the real `.env`.
-- [ ] **Step 3: Write the failing tests.**
+- [x] **Step 1:** `uv add python-dotenv`
+- [x] **Step 2: Make every test local.** In `conftest.py`, an autouse fixture sets `ACCOUNTABLE_LOCAL=1`, removes `RENDER` and the three settings from the environment, points `settings.ENV_FILE` at a file that doesn't exist, and clears `shared`'s cache. This is what keeps the tests away from the real `.env`.
+- [x] **Step 3: Write the failing tests.**
 
 ```python
 def test_shared_mode_names_every_missing_setting(monkeypatch):
@@ -117,10 +117,10 @@ def test_shared_is_the_default(monkeypatch):
 
 For `run`, replace `uvicorn.run` with a recorder and assert: `--local` binds `127.0.0.1:8000`. Shared mode binds `127.0.0.1:8000` on a computer, and `0.0.0.0` on `PORT` (default 10000) when `RENDER` is set. Shared mode without settings exits with code 1 and prints the message, not a traceback.
 
-- [ ] **Step 4:** Run `uv run pytest tests/test_settings.py`. Expected: FAIL, no module `backend.settings`.
-- [ ] **Step 5: Implement both modules.** Read the file with `dotenv_values`, which returns a dict, so nothing from `.env` leaks into the environment. `run` sets `ACCOUNTABLE_LOCAL` before calling `uvicorn.run("backend.main:app", ...)`, so the reloader's child process gets it too.
-- [ ] **Step 6: Use it.** `dev` runs `uv run python -m backend.run --local --reload`. Playwright's server runs `uv run python -m backend.run --local --port 8100`.
-- [ ] **Step 7:** `npm run check` passes. Commit "Add local and shared modes".
+- [x] **Step 4:** Run `uv run pytest tests/test_settings.py`. Expected: FAIL, no module `backend.settings`.
+- [x] **Step 5: Implement both modules.** Read the file with `dotenv_values`, which returns a dict, so nothing from `.env` leaks into the environment. `run` sets `ACCOUNTABLE_LOCAL` before calling `uvicorn.run("backend.main:app", ...)`, so the reloader's child process gets it too.
+- [x] **Step 6: Use it.** `dev` runs `uv run python -m backend.run --local --reload`. Playwright's server runs `uv run python -m backend.run --local --port 8100`.
+- [x] **Step 7:** `npm run check` passes. Commit "Add local and shared modes".
 
 ### Task 2: The browser's time zone, and activity times in UTC
 

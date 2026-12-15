@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
 
-from backend import activities, contacts, db, deals, organizations, tables
+from backend import activities, contacts, db, deals, organizations, settings, tables
 from backend.main import app
 from backend.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
 
@@ -17,7 +17,19 @@ _names = count(1)
 
 
 @pytest.fixture(autouse=True)
-def fresh_database(tmp_path, monkeypatch) -> None:
+def local_mode(tmp_path, monkeypatch) -> Iterator[None]:
+    """Keep every test on this computer: local mode, and never the real settings file."""
+    monkeypatch.setenv(settings.LOCAL_VARIABLE, "1")
+    for name in ("RENDER", *settings.SHARED_NAMES):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(settings, "ENV_FILE", tmp_path / "no-settings-file")
+    settings.shared.cache_clear()
+    yield
+    settings.shared.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def fresh_database(local_mode, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(tmp_path / "test.db"))
     db.run_migrations()
 

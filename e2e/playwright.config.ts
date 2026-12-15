@@ -22,7 +22,7 @@ export default defineConfig({
   webServer: [
     {
       // Reseed first, so every run starts from the same full-size data.
-      command: `uv run python -m backend.seed --size year --yes && uv run uvicorn backend.main:app --port ${API_PORT}`,
+      command: `uv run python -m backend.seed --size year --yes && uv run python -m backend.run --local --port ${API_PORT}`,
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       env: { ACCOUNTABLE_DB_PATH: 'data/test.db' },
