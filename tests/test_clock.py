@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
-from conftest import make_contact, make_deal
+from conftest import make_contact, make_deal, use_blank_database
 from sqlalchemy import select
 
 from backend import db, deals
@@ -134,7 +134,7 @@ def in_chicago(monkeypatch):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows can't change its zone for a test")
 def test_the_migration_moves_stored_times_to_utc_and_back(tmp_path, monkeypatch, in_chicago):
-    monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(tmp_path / "old.db"))
+    use_blank_database(tmp_path, monkeypatch)
     assert os.environ["TZ"] == "America/Chicago"
     now = datetime(2026, 12, 1)
     local = datetime(2026, 12, 1, 10, 30)

@@ -25,7 +25,10 @@ LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10
 RequiredLongText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
 ]
-Money = Annotated[int, Field(ge=0)]
+PhoneText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)]
+IndustryText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+MAX_VALUE_USD = 2_000_000_000  # Postgres's integers stop just above this
+Money = Annotated[int, Field(ge=0, le=MAX_VALUE_USD)]
 TermMonths = Annotated[int, Field(ge=1, le=120)]
 Percentage = Annotated[int, Field(ge=0, le=100)]
 # A stored UTC time, sent with its Z so the browser shows it in its own time zone.
@@ -62,14 +65,14 @@ class Edit(Request):
 class OrganizationCreate(Request):
     name: RequiredText
     website: OptionalText = ""
-    industry: OptionalText = ""
+    industry: IndustryText = ""
     notes: LongText = ""
 
 
 class OrganizationUpdate(Edit):
     name: RequiredText | None = None
     website: OptionalText | None = None
-    industry: OptionalText | None = None
+    industry: IndustryText | None = None
     notes: LongText | None = None
 
 
@@ -92,7 +95,7 @@ class ContactCreate(Request):
     name: RequiredText
     organization_id: int
     email: OptionalText = ""
-    phone: OptionalText = ""
+    phone: PhoneText = ""
     job_title: OptionalText = ""
     status: ContactStatus = "lead"
 
@@ -101,7 +104,7 @@ class ContactUpdate(Edit):
     name: RequiredText | None = None
     organization_id: int | None = None
     email: OptionalText | None = None
-    phone: OptionalText | None = None
+    phone: PhoneText | None = None
     job_title: OptionalText | None = None
     status: ContactStatus | None = None
 

@@ -4,7 +4,7 @@ command line, in batch mode for SQLite."""
 from alembic import context
 from sqlalchemy.engine import Connection
 
-from backend.db import get_engine
+from backend.db import local_engine
 from backend.tables import metadata
 
 
@@ -19,5 +19,6 @@ given = context.config.attributes.get("connection")
 if given is not None:
     migrate(given)
 else:
-    with get_engine().begin() as connection:
+    # By hand it's always the local database. The shared one migrates when the app starts.
+    with local_engine().begin() as connection:
         migrate(connection)

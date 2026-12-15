@@ -2,11 +2,12 @@
 
 from datetime import timedelta
 
-from conftest import make_deal
+import pytest
+from conftest import make_deal, sqlite_only, use_blank_database
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select
 
-from backend import db, deletions
+from backend import db, deletions, seed
 from backend.main import app, start_up
 from backend.tables import deletions as deletions_table
 from backend.tables import organizations
@@ -17,6 +18,7 @@ def count(table) -> int:
         return conn.execute(select(func.count()).select_from(table)).scalar_one()
 
 
+@sqlite_only
 def test_data_survives_a_restart() -> None:
     with TestClient(app) as client:
         organization_id = client.post("/api/organizations", json={"name": "Kept Co"}).json()["id"]
@@ -30,9 +32,45 @@ def test_data_survives_a_restart() -> None:
 
 
 def test_a_new_database_is_migrated_and_filled(tmp_path, monkeypatch) -> None:
-    monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(tmp_path / "brand-new" / "accountable.db"))
+    use_blank_database(tmp_path, monkeypatch)
     start_up()
     assert count(organizations) == 60
+
+
+def test_a_first_start_that_fails_leaves_nothing_behind(tmp_path, monkeypatch) -> None:
+    use_blank_database(tmp_path, monkeypatch)
+    with monkeypatch.context() as failing:
+        failing.setattr(seed, "make_activities", lambda *_: 1 / 0)  # after tables are made
+        with pytest.raises(ZeroDivisionError):
+            start_up()
+    with db.get_engine().connect() as conn:
+        assert inspect(conn).get_table_names() == []
+    start_up()
+    assert count(organizations) == 60
+
+
+def test_a_first_start_that_fails_while_filling_starts_again(tmp_path, monkeypatch) -> None:
+    use_blank_database(tmp_path, monkeypatch)
+    fill = seed.fill
+
+    def dies_after_filling(*args) -> None:
+        fill(*args)
+        raise RuntimeError("The server stopped")
+
+    with monkeypatch.context() as failing:
+        failing.setattr(seed, "fill", dies_after_filling)
+        with pytest.raises(RuntimeError):
+            start_up()
+    start_up()
+    assert count(organizations) == 60
+
+
+def test_the_app_still_uses_the_database_normally_after_starting(tmp_path, monkeypatch) -> None:
+    use_blank_database(tmp_path, monkeypatch)
+    with TestClient(app) as client:
+        for name in ("First Co", "Second Co"):
+            assert client.post("/api/organizations", json={"name": name}).status_code == 201
+    assert count(organizations) == 62
 
 
 def test_an_existing_database_is_left_as_it_is() -> None:

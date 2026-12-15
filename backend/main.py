@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import inspect
 
 from backend import (
     activities,
@@ -18,24 +19,31 @@ from backend import (
     reports,
     seed,
 )
-from backend.schemas import FieldErrors
+from backend.schemas import MAX_VALUE_USD, FieldErrors
+from backend.tables import organizations as organizations_table
 
-# Friendlier words for the range rules, by field.
+# Friendlier words for the range rules, by field and which end of the range it's past.
+TERM_MESSAGE = "Term must be 1 to 120 months."
+PROBABILITY_MESSAGE = "Probability must be 0 to 100."
 RANGE_MESSAGES = {
-    "term_months": "Term must be 1 to 120 months.",
-    "probability": "Probability must be 0 to 100.",
-    "value_usd": "Value can't be negative.",
+    ("term_months", "greater_than_equal"): TERM_MESSAGE,
+    ("term_months", "less_than_equal"): TERM_MESSAGE,
+    ("probability", "greater_than_equal"): PROBABILITY_MESSAGE,
+    ("probability", "less_than_equal"): PROBABILITY_MESSAGE,
+    ("value_usd", "greater_than_equal"): "Value can't be negative.",
+    ("value_usd", "less_than_equal"): f"Value can be at most ${MAX_VALUE_USD:,}.",
 }
 
 
 def start_up() -> None:
     """Everything the app does when it starts.
 
-    A new database file is filled with the sample data. An existing one is never refilled,
-    so deleting every record doesn't bring the sample data back by surprise.
+    A new database is filled with the sample data. An existing one is never refilled, so
+    deleting every record doesn't bring the sample data back by surprise. It's all one
+    transaction: if the first start fails partway, the next one begins again from nothing.
     """
-    is_new = not db.database_path().exists()
-    with db.get_engine().begin() as conn:
+    with db.setting_up(db.get_engine()) as conn:
+        is_new = not inspect(conn).has_table(organizations_table.name)
         db.run_migrations(conn)
         if is_new:
             seed.fill(conn, "sample", db.today())
@@ -56,9 +64,7 @@ def field_message(error: dict) -> str:
     field = str(error["loc"][-1])
     if error["type"] in ("missing", "string_too_short") or error.get("input") in (None, ""):
         return "Required."
-    if error["type"] in ("greater_than_equal", "less_than_equal") and field in RANGE_MESSAGES:
-        return RANGE_MESSAGES[field]
-    return error["msg"]
+    return RANGE_MESSAGES.get((field, error["type"]), error["msg"])
 
 
 @app.exception_handler(RequestValidationError)

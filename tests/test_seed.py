@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 
 import pytest
-from conftest import make_deal
+from conftest import make_deal, sqlite_only
 from sqlalchemy import select
 
 from backend import db, deletions, reports, seed, stages
@@ -102,6 +102,7 @@ def test_year_size(conn, today) -> None:
     assert 2_800 <= len(rows(conn, activities)) <= 3_200
 
 
+@sqlite_only
 def test_command_asks_for_yes(conn, monkeypatch) -> None:
     make_deal(conn)
     monkeypatch.setattr("builtins.input", lambda _prompt: "no")
@@ -112,6 +113,7 @@ def test_command_asks_for_yes(conn, monkeypatch) -> None:
     assert len(rows(conn, deals)) == 150
 
 
+@sqlite_only
 def test_command_with_yes_does_not_ask(conn, monkeypatch) -> None:
     def refuse(_prompt: str) -> str:
         raise AssertionError("asked")

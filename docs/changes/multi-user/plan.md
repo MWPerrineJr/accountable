@@ -233,22 +233,22 @@ Also: a save with the current `updated_at` works, and so does one without `seen_
 
 **Produces:** `db.local_engine() -> Engine`, `db.shared_engine() -> Engine`, and `db.get_engine()`, which picks by `settings.is_local()`.
 
-- [ ] **Step 1:** `uv add "psycopg[binary]"`
-- [ ] **Step 2: Write the failing tests that need no Postgres.**
+- [x] **Step 1:** `uv add "psycopg[binary]"`
+- [x] **Step 2: Write the failing tests that need no Postgres.**
   - `shared_engine()` turns both `postgres://` and `postgresql://` into `postgresql+psycopg://`, and asks for SSL.
   - `postgresql://u:p@ss#1@host/db` raises `SettingsError` that mentions `DATABASE_URL` and "percent-encode", and doesn't contain `p@ss#1`.
   - Local mode with `DATABASE_URL` set still uses the SQLite file, and so does `seed.main(["--yes"])`.
   - A phone of 51 characters, an industry of 101 and a value of 2,000,000,001 each give 422. The last says "Value can be at most $2,000,000,000."
   - If `seed.fill` fails during the first start, the next `start_up()` ends with 60 organizations.
   - Migration 0004's `TABLES` is every table in `metadata`, plus `alembic_version`. A new table fails this test until a migration turns its security on.
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - The engine: `pool_pre_ping=True`, `pool_size=5`, `max_overflow=5`, and `connect_args` of `sslmode="require"`, `connect_timeout=10` and `prepare_threshold=None`. The last keeps it working if someone pastes the transaction pooler's address.
   - `start_up` uses one transaction: the database is new if it has no `organizations` table, then migrate, then fill if new. A failure undoes all of it.
   - On Postgres, `seed.fill` ends by moving each table's id counter past the sample ids, with `func.setval(func.pg_get_serial_sequence(...), func.max(id))`.
   - `reports.expected` casts the value to `BigInteger` before multiplying.
   - Migration 0004 does nothing on SQLite.
-- [ ] **Step 4: Let the backend tests run on a throwaway Postgres.** When `TEST_POSTGRES_URL` is set, `conftest.py` empties that database before each test and makes `db.get_engine` return it. It refuses any host but `localhost` or `127.0.0.1`. Tests about SQLite files are skipped there. `test_postgres.py` runs only there: every table has `relrowsecurity` on, a record can be added after the sample data, and a $2,000,000,000 deal at 75% doesn't break the dashboard.
-- [ ] **Step 5: Run them.** This downloads the `postgres:17` Docker image, about 150 MB, so ask the user first.
+- [x] **Step 4: Let the backend tests run on a throwaway Postgres.** When `TEST_POSTGRES_URL` is set, `conftest.py` empties that database before each test and makes `db.get_engine` return it. It refuses any host but `localhost` or `127.0.0.1`. Tests about SQLite files are skipped there. `test_postgres.py` runs only there: every table has `relrowsecurity` on, a record can be added after the sample data, and a $2,000,000,000 deal at 75% doesn't break the dashboard.
+- [x] **Step 5: Run them.** This downloads the `postgres:17` Docker image, about 150 MB, so ask the user first.
 
 ```bash
 docker run --rm -d --name accountable-pg -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:17
@@ -258,7 +258,7 @@ docker stop accountable-pg
 
 Expected: all pass, with only the SQLite-file tests skipped. `sslmode` isn't used here, because this engine is the tests' own.
 
-- [ ] **Step 6:** `npm run check` passes. Commit "Run on Postgres".
+- [x] **Step 6:** `npm run check` passes. Commit "Run on Postgres".
 
 ### Task 6: Check the token on every request
 

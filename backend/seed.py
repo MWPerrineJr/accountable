@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
 from faker import Faker
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Connection
 
 from backend import db, stages
@@ -418,6 +418,18 @@ def make_activities(
     return rows
 
 
+def count_past_sample_ids(conn: Connection) -> None:
+    """Move Postgres's id counters past the sample data, which brings its own ids.
+
+    Otherwise the first new record would be given id 1, which is taken. SQLite needs nothing.
+    """
+    if conn.dialect.name != "postgresql":
+        return
+    for table in (organizations, contacts, deals, activities):
+        counter = func.pg_get_serial_sequence(table.name, table.c.id.name)
+        conn.execute(select(func.setval(counter, func.max(table.c.id))))
+
+
 def fill(conn: Connection, size_name: str, today: date) -> None:
     """Empty the database and fill it with sample data of the given size."""
     size = SIZES[size_name]
@@ -446,8 +458,12 @@ def fill(conn: Connection, size_name: str, today: date) -> None:
     }
     conn.execute(
         activities.insert(),
-        [defaults | row | {"occurred_at": to_utc(row["occurred_at"])} for row in activity_rows],
+        [
+            defaults | row | {"id": index, "occurred_at": to_utc(row["occurred_at"])}
+            for index, row in enumerate(activity_rows, start=1)
+        ],
     )
+    count_past_sample_ids(conn)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -467,7 +483,8 @@ def main(argv: list[str] | None = None) -> None:
             logger.info("Nothing changed.")
             return
 
-    with db.get_engine().begin() as conn:
+    # Always the local database, even when the shared one's settings are there (Concern 14).
+    with db.setting_up(db.local_engine()) as conn:
         db.run_migrations(conn)
         fill(conn, args.size, db.today())
     logger.info("Filled %s with the %s data.", path, args.size)

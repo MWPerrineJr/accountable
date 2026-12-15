@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import Select, and_, case, func, select
+from sqlalchemy import BigInteger, Select, and_, case, cast, func, select
 from sqlalchemy.engine import Connection
 
 from backend import activities as activity_rules
@@ -32,8 +32,11 @@ def month_start(day: date, months_back: int = 0) -> date:
 
 
 def expected(value_column, probability_column):  # type: ignore[no-untyped-def]
-    """ACV × probability, in whole dollars, summed by SQL."""
-    return func.coalesce(func.sum(value_column * probability_column), 0) / 100.0
+    """ACV × probability, in whole dollars, summed by SQL.
+
+    In 64 bits, as Postgres would work it out in 32, where a $43 million deal at 50% is too big.
+    """
+    return func.coalesce(func.sum(cast(value_column, BigInteger) * probability_column), 0) / 100.0
 
 
 def won_by_month(conn: Connection, today: date) -> list[dict]:
