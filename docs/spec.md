@@ -17,7 +17,7 @@ What matters most to the person using it: it does what they need, it's easy to u
 It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, and four kinds of record: organizations, contacts, deals and activities. Two outside services are involved: Supabase, for the database and sign-in, and Render, which runs the app.
 
 Accountable runs in one of two modes:
-- **Shared mode** is the real one: signed in through Supabase, with the data in Supabase. It's how Render runs it, and how `npm start` runs it on a computer.
+- **Shared mode** is what the team uses: signed in through Supabase, with the data in Supabase. It's how Render runs it, and how `npm start` runs it on a computer.
 - **Local mode** is for building and testing: `npm run dev` and the tests, on one computer, with a SQLite file and a made-up signed-in user. It needs no internet and never touches Supabase (Concern 14).
 
 ## Concerns
@@ -44,10 +44,12 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes, apart from the places listed in Concern 7.
 11. **Whose "today" it is.** Render's clock runs on UTC, so in an American evening the server is already on tomorrow. "Today", and with it late deals, overdue follow-ups, months, the board's 90 days and default dates, is the date in the browser of the person looking. The browser sends its time zone with every request, and the server works out the date from that. Teammates in different time zones can briefly see different figures.
 12. **Two people editing the same record.** If someone else changed a record after you opened it to edit, your save is refused with a message and their change is kept. This covers the Edit forms for organizations, contacts, deals and activities. It doesn't cover single clicks and drags, where the last one wins: moving a card, ticking a follow-up, deleting and restoring. Moving a deal to another stage counts as changing it, but moving it up or down its column doesn't.
-13. **Seeing a teammate's change.** Each open page asks every 3 seconds whether anything has changed, and reloads its data only if something has. It stops asking while its tab is hidden and asks at once when the tab is shown again. An open form keeps what it opened with, so nothing arriving changes what someone is typing, and the board holds still while a card is being dragged. The one exception: if a teammate deletes the record whose page you're on, the page says it can't be found, and a form open on that page closes with it.
+13. **Seeing a teammate's change.** Each open page asks every 3 seconds whether anything has changed, and reloads its data only if something has. It stops asking while its tab is hidden and asks at once when the tab is shown again. An open form keeps what it opened with, so nothing arriving changes what someone is typing, and the board holds still while a card is being dragged. The one exception: if a teammate deletes the record whose page you're on, the page says the record was deleted, and a form open on that page closes with it.
 14. **The made-up user must never reach the web.** Shared mode is the default, and it refuses to start without its Supabase settings. Local mode has to be asked for, answers only on this computer, and refuses to start on Render. It always uses the SQLite file, even when the Supabase settings are there, and so does `npm run seed`.
 15. **Speed on Render.** The free plan stops the app after 15 minutes with no visits, and the next visit waits about a minute while it starts. Every action also crosses the internet. So the targets in R23 and Concern 6 are measured in local mode, and the app on Render has no target.
 16. **Who can sign in.** The publishable key is public, so anyone could use it to create an account if Supabase allowed that. New sign-ups are therefore turned off in Supabase, and people are added in its dashboard. Someone removed there can't sign in again, but a page they already have open can keep working for up to an hour, until its token runs out.
+17. **Keeping the shared data safe.** On Supabase's free plan, a project that's hardly used for a week is paused, and Accountable can't start until someone resumes it in Supabase's dashboard, within 90 days. The free plan has no backups to restore from either, so a copy has to be taken by hand with Supabase's command-line tool. Recently deleted brings back a delete from the last 30 days, but not an edit. Supabase's paid plan has daily backups and doesn't pause.
+18. **Room in the top bar.** With Sign out added, the labels no longer fit at 1024 px: the menu is pushed 73 px off centre. So below 1280 px wide, Recently deleted and Sign out show their icons only. Their names are still there for screen readers, and as a tooltip. From 1280 px up, both labels show and the menu stays centred.
 
 ## Requirements
 
@@ -185,15 +187,20 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 ### Light and dark mode
 
-**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and other open tabs follow it (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
+**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and after signing out, and other open tabs follow it (Concern 9). The sign-in screen has no mode button and uses the saved choice. Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
 
 ### Signing in
 
-**R26.** Signed out, every page shows the sign-in screen in place of the page, and every route under `/api` refuses with a 401. Signing in with an email and password opens the page that was asked for. A wrong email or password says "Wrong email or password." and doesn't say which. There's no sign-up page and no password reset: people are added, and passwords changed, in Supabase's dashboard (Concern 16).
+**R26.** Signed out, every page shows the sign-in screen in place of the page, and every route under `/api` refuses with a 401. Signing in with an email and password opens the page that was asked for. Spaces around the email are ignored. If signing in fails, what was typed stays and a message says why:
+- a wrong email or password: "Wrong email or password.", without saying which;
+- no connection: "Couldn't reach the sign-in service. Check your connection and try again.";
+- anything else: "Couldn't sign in. Try again in a moment."
 
-**R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser.
+If a sign-in ends while someone is working, because they signed out in another tab or were removed, the sign-in screen takes over and anything typed but not saved is lost. There's no sign-up page and no password reset: people are added, and passwords changed, in Supabase's dashboard (Concern 16).
 
-**R28.** The backend checks the sign-in token on every request under `/api`. The browser holds only Supabase's address and the publishable key. The database's address and password stay on the server.
+**R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser. If signing out fails, they stay signed in and a message says "Couldn't sign out. Check your connection and try again."
+
+**R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server. If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
 
 **R29.** In local mode a made-up user is already signed in. Sign out shows the sign-in screen, which says it's local mode and takes any email and password. A reload signs the made-up user in again.
 
@@ -232,6 +239,7 @@ Browser ── React app (Vite, port 5173) ── /api proxy ──▶ FastAPI (
 - **`backend/`** is FastAPI on Python 3.12, run with uv. `pyproject.toml` and `uv.lock` sit at the repo root. It uses SQLAlchemy Core with no raw SQL and Alembic for the database's structure, so later changes can be added as migrations. The one exception is the statement in a migration that turns on row-level security, which SQLAlchemy has no function for.
 - **Database:** in shared mode, Postgres on Supabase, reached through the session pooler, because Render has no IPv6 and Supabase's direct address needs it. In local mode, `data/accountable.db`, which git ignores. Its path comes from `ACCOUNTABLE_DB_PATH`, so the tests use a database of their own.
 - **Modes:** `python -m backend.run` starts shared mode and `python -m backend.run --local` starts local mode (Concern 14).
+- **`render.yaml`** describes the service on Render: the free plan, how to build and start it, a 3.12 release in `PYTHON_VERSION`, and deploys only once CI passes. It names the three settings below without their values, which are entered in Render. Render's health check asks for `/`, since every route under `/api` needs a sign-in.
 - **Settings for shared mode:** `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, from the git-ignored `.env` on a computer and from Render's own settings there. `.env.example` lists them.
 - **Sign-in token:** the backend checks each token's signature against the public keys Supabase publishes, along with its issuer, audience and expiry, and refuses anonymous users. If it can't fetch the keys it answers 503, not 401, so a network fault doesn't sign anyone out.
 - **The root `package.json`:**
@@ -309,11 +317,11 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 ### Frontend structure
 
 - **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`.
-- **Sign-in:** the sign-in screen takes the place of the whole app, at the same address, until someone signs in. It has no address of its own.
+- **Sign-in:** the sign-in screen takes the place of the whole app, at the same address, until someone signs in. It has no address of its own. Until the app knows whether someone is signed in, only the page background shows, so neither screen flashes up by mistake.
 - **Top bar**, on the page background with no rule under it:
   - The Accountable wordmark on the left.
   - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a rounded pill on Panel. The current page's link is filled Ink with On ink text: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
-  - On the right, the mode button, a "Recently deleted" icon link, then the Sign out button. The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
+  - On the right, the mode button, a "Recently deleted" icon link, then the Sign out button: a "log out" icon and "Sign out", in the same Muted text as the link beside it, turning Ink under the mouse. Below 1280 px both show their icons only (Concern 18). The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
 - **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode. A switch saved in one tab reaches the others through the browser's `storage` event.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
@@ -342,7 +350,7 @@ Where this section and mockup D differ in a detail, this section wins. One adjus
 
 | Use | Font | Size and weight |
 | --- | --- | --- |
-| Page titles | Instrument Sans | 28 px, semibold |
+| Page titles, and "Sign in" on the sign-in screen | Instrument Sans | 28 px, semibold |
 | Panel titles | Instrument Sans | 16 px, semibold |
 | Body, tables, forms | Instrument Sans | 14 px, regular |
 | Labels, table headings | Instrument Sans | 12 px, medium, Muted text |
@@ -408,9 +416,15 @@ Late and overdue use Raspberry:
 ### Screens
 
 **Sign in**
-- **Layout:** one panel in the middle of the page, up to 400 px wide, with the Accountable wordmark above it.
-- **In the panel:** the title "Sign in", Email, Password and a primary "Sign in" button across its width. The button says "Signing in…" while it works. A message about what went wrong sits above the button in Alert text.
-- **In local mode,** a line under the title says "Local mode: any email and password will do."
+- **Layout:** one panel in the middle of the window, 400 px wide, on the Page background, with the Accountable wordmark centred above it as it looks in the top bar. There's no top bar, tagline, picture or gradient.
+- **The panel** is like any other: Panel fill, 14 px corners, 24 px inside, and no outline or shadow. So it's white on pale grey in light mode, and black on deep blue in dark mode.
+- **In the panel, from the top:**
+  - the title "Sign in" in Ink;
+  - Email and Password, with the same labels and boxes as the app's other forms. Password managers can fill them in;
+  - a Primary button across the panel's width, Sea Green with Midnight text, that says "Sign in", or "Signing in…" while it works;
+  - when something goes wrong, the message (R26) between the fields and the button, in Alert text at 14 px, medium. Screen readers read it out.
+- **In local mode,** a line under the title says "Local mode: any email and password will do.", in Muted text at 12 px, medium.
+- **If Accountable doesn't answer,** the same panel says "Couldn't reach Accountable. Check your connection." with a "Try again" button, in place of the form.
 
 **Dashboard**
 - **Header:** the title "Dashboard", with today's date under it in Instrument Serif.
@@ -462,7 +476,7 @@ Late and overdue use Raspberry:
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
 
-No test touches Supabase. The backend tests can also be run against a throwaway Postgres on this computer, which is how the differences between SQLite and Postgres are checked. `docs/STATUS.md` says how.
+No test touches Supabase, and CI needs no secrets. The backend tests can also be run against a throwaway Postgres on this computer, which is how the differences between SQLite and Postgres are checked. `docs/STATUS.md` says how.
 
 ### When a change is done
 

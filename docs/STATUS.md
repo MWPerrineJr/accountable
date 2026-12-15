@@ -107,7 +107,7 @@ Two project subagents, both on Sonnet. Harness only, so no change folder and no 
 
 From `docs/changes/multi-user/`.
 
-- **Done:** `intent.md` is written with the user's answers, `docs/spec.md` describes the finished change (R26–R32, Concerns 11–16), and `plan.md` is drafted for the user to review.
+- **Done:** `intent.md` is written with the user's answers, `docs/spec.md` describes the finished change (R26–R32, Concerns 11–18), and `plan.md` is drafted for the user to review.
 - **To do:** every task in `plan.md`. No code has changed yet, so the app still runs on one computer with no sign-in.
 
 ## Seen once

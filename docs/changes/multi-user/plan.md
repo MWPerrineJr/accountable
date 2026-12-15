@@ -8,7 +8,7 @@
 
 **Tech stack:** FastAPI, SQLAlchemy Core, Alembic, psycopg 3, PyJWT, React, TanStack Query, supabase-js, Render.
 
-**Spec:** `docs/spec.md` (R1–R4, R20–R23, R26–R32, Concerns 11–16), from `docs/changes/multi-user/intent.md`.
+**Spec:** `docs/spec.md` (R1–R4, R20–R23, R25–R32, Concerns 11–18), from `docs/changes/multi-user/intent.md`.
 
 **Status:** nothing is built yet. The spec already describes the finished change.
 
@@ -300,17 +300,18 @@ export function useAuth(): AuthClient // inside AuthGate
   - `getToken` calls `getSession()` each time, which renews a token that has run out. It keeps no copy.
   - `signOut` passes `{ scope: 'local' }`. Supabase's default signs the person out of every device.
   - `request` sends `Authorization: Bearer <token>` when there is one. A 401 signs out. A 503 doesn't.
-  - `AuthGate`: signed out shows the sign-in screen, signed in shows the app. Signing out clears the query cache and closes the toasts, so no Undo is left behind. If `/config.json` can't be read it says "Couldn't reach Accountable." with a "Try again" button.
+  - `AuthGate`: signed out shows the sign-in screen, signed in shows the app. Signing out clears the query cache and closes the toasts, so no Undo is left behind. Until it knows, it shows only the page background. If `/config.json` can't be read it says "Couldn't reach Accountable. Check your connection." with a "Try again" button.
   - `SignIn`: labels tied to their fields, `autocomplete` of `username` and `current-password`, "Signing in…" while it works, and the message in a `role="alert"`. The local-mode line shows only in local mode.
+  - `TopBar`: Recently deleted and Sign out keep their names when only their icons show.
   - If Sign out fails, a toast says "Couldn't sign out. Check your connection and try again."
 - [ ] **Step 3:** Run `npm run test:frontend`. Expected: FAIL.
-- [ ] **Step 4: Implement.** `AuthGate` goes around `RouterProvider` and inside `QueryClientProvider`, so the address stays the same through sign-in. Load supabase-js with `await import(...)`, only in shared mode. The screen follows the spec's Screens section. Sign out is a button in the top bar, after Recently deleted, with lucide's `LogOut` icon, styled like its neighbour.
+- [ ] **Step 4: Implement.** `AuthGate` goes around `RouterProvider` and inside `QueryClientProvider`, so the address stays the same through sign-in. Load supabase-js with `await import(...)`, only in shared mode. The screen follows the spec's Screens section. Sign out is a button in the top bar, after Recently deleted, with lucide's `LogOut` icon, styled like its neighbour. Below Tailwind's `xl` (1280 px) both show icons only, with `aria-label` and a tooltip.
 - [ ] **Step 5: End-to-end tests.** In `e2e/sign-in.spec.ts`, `page.route` answers `/config.json` with shared mode and `http://localhost:5174` as Supabase's address, and answers `/auth/v1/token` and `/auth/v1/logout`. This runs the real supabase-js without leaving this computer.
   - Signed out, each of the 9 routes shows the sign-in screen and sends nothing to `/api`.
   - A wrong password shows the message.
   - Signing in at `/deals?stage=won` opens that page, and its `/api` requests carry the token.
   - A reload stays signed in. Sign out returns to the sign-in screen, in a second tab too.
-  - `e2e/layout.spec.ts` still passes at 1024 px with the extra button.
+  - `e2e/layout.spec.ts` still passes, and also checks that the menu is centred to within 2 px at 1280 and 1024 px.
 - [ ] **Step 6:** Check the sign-in screen by eye in light and dark mode. `npm run check` passes. Commit "Add the sign-in screen and Sign out".
 
 ### Task 8: Teammates' changes, and forms that keep what you typed
@@ -379,7 +380,7 @@ services:
 
 ### Task 10: Documents, and the check against Supabase
 
-- [ ] **Step 1: Documents.** `docs/TECH_STACK.md`: the two modes, Supabase and Render now rather than later, `npm start`, and the new packages. `docs/STATUS.md`: this change, how to set up `.env`, add a person, run `npm start` and run the backend tests on Postgres, and that Supabase pauses free projects after about a week unused. `pyproject.toml`'s description no longer says "one salesperson". Reread `AGENTS.md` for anything now out of date. `README.md` stays as it is, because it's the course's.
+- [ ] **Step 1: Documents.** `docs/TECH_STACK.md`: the two modes, Supabase and Render now rather than later, `npm start`, and the new packages. `docs/STATUS.md`: this change, how to set up `.env`, add a person, run `npm start` and run the backend tests on Postgres, how to take a copy of the shared data, and that Supabase pauses free projects after about a week unused (Concern 17). `pyproject.toml`'s description no longer says "one salesperson". Reread `AGENTS.md` for anything now out of date. `README.md` stays as it is, because it's the course's.
 - [ ] **Step 2: `npm start` against Supabase (success criterion 3).** Needs the user's setup. Check each of these and write down what happened:
   - the first start sets up the tables and the sample data, and a second start changes nothing;
   - signed out, every page shows the sign-in screen, and `curl` to `/api/deals` gives 401;
