@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 
 from backend import activities as activity_rules
 from backend import db, stages
+from backend.clock import BrowserClock
 from backend.schemas import (
     DealCreate,
     DealDetail,
@@ -238,32 +239,40 @@ def move_deal(conn: Connection, deal_id: int, move: DealMove, today: date) -> No
 
 
 @router.get("/deals", response_model=list[DealRow])
-def list_route(conn: Connection = Depends(db.connection)) -> list[dict]:
-    return list_deals(conn, db.today())
+def list_route(clock: BrowserClock, conn: Connection = Depends(db.connection)) -> list[dict]:
+    return list_deals(conn, clock.today())
 
 
 @router.get("/deals/{deal_id}", response_model=DealDetail)
-def read_route(deal_id: int, conn: Connection = Depends(db.connection)) -> dict:
-    deal = get_deal(conn, deal_id, db.today())
+def read_route(
+    deal_id: int, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
+    deal = get_deal(conn, deal_id, clock.today())
     deal["timeline"] = activity_rules.timeline(conn, deal_ids=[deal_id])
     return deal
 
 
 @router.post("/deals", response_model=DealRow, status_code=201)
-def create_route(data: DealCreate, conn: Connection = Depends(db.connection)) -> dict:
-    today = db.today()
+def create_route(
+    data: DealCreate, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
+    today = clock.today()
     return get_deal(conn, create_deal(conn, data, today), today)
 
 
 @router.patch("/deals/{deal_id}", response_model=DealRow)
-def update_route(deal_id: int, data: DealUpdate, conn: Connection = Depends(db.connection)) -> dict:
-    today = db.today()
+def update_route(
+    deal_id: int, data: DealUpdate, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
+    today = clock.today()
     update_deal(conn, deal_id, data, today)
     return get_deal(conn, deal_id, today)
 
 
 @router.post("/deals/{deal_id}/move", response_model=DealRow)
-def move_route(deal_id: int, move: DealMove, conn: Connection = Depends(db.connection)) -> dict:
-    today = db.today()
+def move_route(
+    deal_id: int, move: DealMove, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
+    today = clock.today()
     move_deal(conn, deal_id, move, today)
     return get_deal(conn, deal_id, today)

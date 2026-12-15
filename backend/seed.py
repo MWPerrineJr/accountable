@@ -443,7 +443,10 @@ def fill(conn: Connection, size_name: str, today: date) -> None:
         "created_at": now,
         "updated_at": now,
     }
-    conn.execute(activities.insert(), [defaults | row for row in activity_rows])
+    conn.execute(
+        activities.insert(),
+        [defaults | row | {"occurred_at": to_utc(row["occurred_at"])} for row in activity_rows],
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -463,8 +466,8 @@ def main(argv: list[str] | None = None) -> None:
             logger.info("Nothing changed.")
             return
 
-    db.run_migrations()
     with db.get_engine().begin() as conn:
+        db.run_migrations(conn)
         fill(conn, args.size, db.today())
     logger.info("Filled %s with the %s data.", path, args.size)
 

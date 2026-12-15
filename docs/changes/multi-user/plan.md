@@ -132,7 +132,7 @@ For `run`, replace `uvicorn.run` with a recorder and assert: `--local` binds `12
 - `db.run_migrations(conn: Connection, revision: str = "head") -> None`
 - `activities.create_activity(conn, data, clock)`, `activities.update_activity(conn, activity_id, data, clock)`, `reports.funnel(conn, start, end, clock)`
 
-- [ ] **Step 1: Write the failing clock tests,** with `db.utc_now` replaced to return `datetime(2026, 12, 10, 2, 0)`.
+- [x] **Step 1: Write the failing clock tests,** with `db.utc_now` replaced to return `datetime(2026, 12, 10, 2, 0)`.
 
 ```python
 @pytest.mark.parametrize(
@@ -158,12 +158,12 @@ def test_an_unusable_header_means_the_servers_zone(header): ...
 
 Through the API, with the header `America/New_York` at that moment: a deal due 9 December isn't late, and is with `Asia/Tokyo`. `GET /api/dashboard` gives `"today": "2026-12-09"`. An activity posted with `occurred_at` `2026-12-09T14:00` comes back as `2026-12-09T19:00:00Z`. A stage change's entry is stamped `2026-12-10T02:00:00Z`.
 
-- [ ] **Step 2: Write the failing migration test.** With `TZ` set to `America/Chicago` and `time.tzset()`: migrate to `0001`, insert an activity at `2026-12-01 10:30`, migrate to head, and expect `2026-12-01 16:30`. Skip it on Windows, which has no `tzset`.
-- [ ] **Step 3:** Run both. Expected: FAIL.
-- [ ] **Step 4: Implement.** Every route that calls `db.today()` takes a `BrowserClock` instead. `db.today()` stays for the sample data only. `add_stage_change` uses `db.utc_now()`. Delete `local_now`, `as_local` and `local_midnight_in_utc`. `ActivityRow.occurred_at` gets a serializer that adds `Z`. `seed.fill` passes activity times through its own `to_utc`. `env.py` takes its connection from `config.attributes["connection"]`. The migration converts each row in Python, both ways.
-- [ ] **Step 5: Frontend.** `request` sends `X-Time-Zone: Intl.DateTimeFormat().resolvedOptions().timeZone`. `forInput` in `Timeline.tsx` becomes `format(new Date(value), "yyyy-MM-dd'T'HH:mm")`. Test that editing an activity without touching its time sends back the same moment.
-- [ ] **Step 6: End-to-end test (success criterion 5).** Open two contexts with `timezoneId` `Pacific/Kiritimati` (UTC+14) and `Etc/GMT+12` (UTC−12). They're 26 hours apart, so their dates always differ. A deal due the day before Kiritimati's today shows the Late badge in the first and not in the second.
-- [ ] **Step 7:** `npm run check` passes. Commit "Use the browser's time zone and store activity times in UTC".
+- [x] **Step 2: Write the failing migration test.** With `TZ` set to `America/Chicago` and `time.tzset()`: migrate to `0001`, insert an activity at `2026-12-01 10:30`, migrate to head, and expect `2026-12-01 16:30`. Skip it on Windows, which has no `tzset`.
+- [x] **Step 3:** Run both. Expected: FAIL.
+- [x] **Step 4: Implement.** Every route that calls `db.today()` takes a `BrowserClock` instead. `db.today()` stays for the sample data only. `add_stage_change` uses `db.utc_now()`. Delete `local_now`, `as_local` and `local_midnight_in_utc`. `ActivityRow.occurred_at` gets a serializer that adds `Z`. `seed.fill` passes activity times through its own `to_utc`. `env.py` takes its connection from `config.attributes["connection"]`. The migration converts each row in Python, both ways.
+- [x] **Step 5: Frontend.** `request` sends `X-Time-Zone: Intl.DateTimeFormat().resolvedOptions().timeZone`. `forInput` in `Timeline.tsx` becomes `format(new Date(value), "yyyy-MM-dd'T'HH:mm")`. Test that editing an activity without touching its time sends back the same moment.
+- [x] **Step 6: End-to-end test (success criterion 5).** Open two contexts with `timezoneId` `Pacific/Kiritimati` (UTC+14) and `Etc/GMT+12` (UTC−12). They're 26 hours apart, so their dates always differ. A deal due the day before Kiritimati's today shows the Late badge in the first and not in the second.
+- [x] **Step 7:** `npm run check` passes. Commit "Use the browser's time zone and store activity times in UTC".
 
 ### Task 3: Count every save, and commit before answering
 

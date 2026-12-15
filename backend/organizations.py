@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection
 from backend import contacts as contact_rules
 from backend import db, stages
 from backend import deals as deal_rules
+from backend.clock import BrowserClock
 from backend.schemas import (
     OrganizationCreate,
     OrganizationDetail,
@@ -94,10 +95,14 @@ def list_route(conn: Connection = Depends(db.connection)) -> list[dict]:
 
 
 @router.get("/organizations/{organization_id}", response_model=OrganizationDetail)
-def read_route(organization_id: int, conn: Connection = Depends(db.connection)) -> dict:
+def read_route(
+    organization_id: int, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
     organization = get_organization(conn, organization_id)
     organization["contacts"] = contact_rules.list_contacts(conn, organization_id=organization_id)
-    organization["deals"] = deal_rules.list_deals(conn, db.today(), organization_id=organization_id)
+    organization["deals"] = deal_rules.list_deals(
+        conn, clock.today(), organization_id=organization_id
+    )
     return organization
 
 

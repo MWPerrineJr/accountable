@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Connection
 
 from backend import activities, contacts, db, deals, organizations, settings, tables
+from backend.clock import Clock
 from backend.main import app
 from backend.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
 
@@ -31,7 +32,8 @@ def local_mode(tmp_path, monkeypatch) -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def fresh_database(local_mode, tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("ACCOUNTABLE_DB_PATH", str(tmp_path / "test.db"))
-    db.run_migrations()
+    with db.get_engine().begin() as conn:
+        db.run_migrations(conn)
 
 
 @pytest.fixture
@@ -100,6 +102,6 @@ def make_deal(
 def make_activity(conn: Connection, **fields) -> int:
     fields.setdefault("type", "note")
     fields.setdefault("description", f"Activity {next(_names)}")
-    activity_id = activities.create_activity(conn, ActivityCreate(**fields))
+    activity_id = activities.create_activity(conn, ActivityCreate(**fields), Clock(None))
     conn.commit()
     return activity_id

@@ -25,8 +25,8 @@ def start_up() -> None:
     so deleting every record doesn't bring the sample data back by surprise.
     """
     is_new = not db.database_path().exists()
-    db.run_migrations()
     with db.get_engine().begin() as conn:
+        db.run_migrations(conn)
         if is_new:
             seed.fill(conn, "sample", db.today())
         deletions.purge(conn, db.utc_now())

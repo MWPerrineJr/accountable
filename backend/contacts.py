@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 from backend import activities as activity_rules
 from backend import db
 from backend import deals as deal_rules
+from backend.clock import BrowserClock
 from backend.schemas import ContactCreate, ContactDetail, ContactRow, ContactUpdate, FieldErrors
 from backend.tables import contacts, organizations
 
@@ -95,9 +96,11 @@ def list_route(conn: Connection = Depends(db.connection)) -> list[dict]:
 
 
 @router.get("/contacts/{contact_id}", response_model=ContactDetail)
-def read_route(contact_id: int, conn: Connection = Depends(db.connection)) -> dict:
+def read_route(
+    contact_id: int, clock: BrowserClock, conn: Connection = Depends(db.connection)
+) -> dict:
     contact = get_contact(conn, contact_id)
-    contact["deals"] = deal_rules.list_deals(conn, db.today(), contact_id=contact_id)
+    contact["deals"] = deal_rules.list_deals(conn, clock.today(), contact_id=contact_id)
     contact["timeline"] = activity_rules.timeline(conn, contact_id=contact_id)
     return contact
 

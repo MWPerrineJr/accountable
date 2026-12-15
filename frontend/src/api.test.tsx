@@ -16,6 +16,8 @@ import {
 } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 
+const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
+
 // Sonner keeps its toasts between tests and replays them into the next Toaster.
 afterEach(() => {
   toast.dismiss()
@@ -56,7 +58,7 @@ describe('requests', () => {
     expect(await api.createOrganization(input)).toEqual({ id: 9, name: 'Northwind Ltd' })
     expect(fetchMock).toHaveBeenCalledWith('/api/organizations', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Time-Zone': ZONE },
       body: JSON.stringify(input),
     })
   })
@@ -66,7 +68,7 @@ describe('requests', () => {
     await api.deals()
     expect(fetchMock).toHaveBeenCalledWith('/api/deals', {
       method: 'GET',
-      headers: undefined,
+      headers: { 'X-Time-Zone': ZONE },
       body: undefined,
     })
   })

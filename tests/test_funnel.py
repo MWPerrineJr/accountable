@@ -5,14 +5,16 @@ from datetime import date, datetime, timedelta
 from conftest import make_contact, make_deal, make_org
 
 from backend import deals, reports
+from backend.clock import Clock
 from backend.schemas import DealMove
 
+HERE = Clock(None)
 START, END = date(2026, 10, 1), date(2026, 12, 31)
 
 
 def created_on(day: date) -> datetime:
     """Local noon on a day, as the UTC time the database stores."""
-    return reports.local_midnight_in_utc(day) + timedelta(hours=12)
+    return HERE.midnight_utc(day) + timedelta(hours=12)
 
 
 def build(conn, today) -> None:
@@ -41,7 +43,7 @@ def build(conn, today) -> None:
 
 def test_counts_value_and_shares(conn, today) -> None:
     build(conn, today)
-    result = reports.funnel(conn, START, END)
+    result = reports.funnel(conn, START, END, HERE)
     assert [(r["stage"], r["count"], r["value"], r["share_to_next"]) for r in result["rows"]] == [
         ("new", 5, 150_000, 80),
         ("qualified", 4, 140_000, 75),
@@ -53,7 +55,7 @@ def test_counts_value_and_shares(conn, today) -> None:
 
 def test_lost_deals_count_up_to_their_furthest_stage_and_in_the_lost_line(conn, today) -> None:
     build(conn, today)
-    result = reports.funnel(conn, START, END)
+    result = reports.funnel(conn, START, END, HERE)
     assert (result["lost_count"], result["lost_value"]) == (1, 50_000)
     negotiation = next(r for r in result["rows"] if r["stage"] == "negotiation")
     assert negotiation["count"] == 2  # the lost deal only reached Proposal
@@ -61,14 +63,14 @@ def test_lost_deals_count_up_to_their_furthest_stage_and_in_the_lost_line(conn, 
 
 def test_only_deals_created_in_the_range(conn, today) -> None:
     build(conn, today)
-    one_day = reports.funnel(conn, date(2026, 12, 31), date(2026, 12, 31))
+    one_day = reports.funnel(conn, date(2026, 12, 31), date(2026, 12, 31), HERE)
     assert [r["count"] for r in one_day["rows"]] == [1, 1, 1, 1, 1]
-    september = reports.funnel(conn, date(2026, 9, 1), date(2026, 9, 30))
+    september = reports.funnel(conn, date(2026, 9, 1), date(2026, 9, 30), HERE)
     assert september["rows"][0]["value"] == 99_000
 
 
 def test_an_empty_range_gives_zeros(conn) -> None:
-    result = reports.funnel(conn, date(2020, 1, 1), date(2020, 3, 31))
+    result = reports.funnel(conn, date(2020, 1, 1), date(2020, 3, 31), HERE)
     assert [(r["count"], r["value"], r["share_to_next"]) for r in result["rows"]] == [
         (0, 0, None)
     ] * 5

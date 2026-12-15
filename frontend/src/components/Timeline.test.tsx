@@ -9,12 +9,15 @@ import { isoDate } from '@/lib/periods'
 import { mockApi, renderWithProviders } from '@/test/render'
 import { Timeline } from './Timeline'
 
+// The API sends UTC. The entry shows and edits in the browser's own zone.
+const HALF_PAST_TEN = new Date(2026, 11, 1, 10, 30).toISOString()
+
 function activity(extra: Partial<Activity> = {}): Activity {
   return {
     id: 5,
     type: 'call',
     description: 'Rang Ann about the renewal',
-    occurred_at: '2026-12-01T10:30:00',
+    occurred_at: HALF_PAST_TEN,
     follow_up_date: null,
     done: false,
     contact_id: 3,
@@ -75,10 +78,7 @@ describe('Timeline', () => {
       'Note',
     ])
     expect(entries[0]).toHaveTextContent('Moved from New to Qualified')
-    expect(within(entries[0]).getByText('1 Dec 2026')).toHaveAttribute(
-      'datetime',
-      '2026-12-01T10:30:00',
-    )
+    expect(within(entries[0]).getByText('1 Dec 2026')).toHaveAttribute('datetime', HALF_PAST_TEN)
     expect(within(entries[0]).queryByRole('button')).not.toBeInTheDocument()
     expect(
       within(entries[1]).getByRole('button', { name: 'Actions for Sent the proposal' }),
@@ -191,10 +191,27 @@ describe('Edit and delete', () => {
       {
         type: 'email',
         description: 'Emailed Ann',
-        occurred_at: '2026-12-01T10:30',
+        // Not touched, so the same moment goes back.
+        occurred_at: HALF_PAST_TEN,
         follow_up_date: null,
       },
     ])
+  })
+
+  test('a new time goes back as the browser shows it', async () => {
+    const fetchMock = mockApi({ 'PATCH /activities/5': { id: 5 } })
+    renderWithProviders(<Timeline entries={[activity()]} contactId={3} />)
+    await openMenu('Edit', 'Rang Ann about the renewal')
+    const dialog = await screen.findByRole('dialog', { name: 'Edit activity' })
+    fireEvent.change(within(dialog).getByLabelText('When'), {
+      target: { value: '2026-12-02T09:15' },
+    })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(bodiesFor(fetchMock, 'PATCH /activities/5')).toEqual([
+        expect.objectContaining({ occurred_at: '2026-12-02T09:15' }),
+      ]),
+    )
   })
 
   test('an edit that fails keeps the dialog open with the reason', async () => {

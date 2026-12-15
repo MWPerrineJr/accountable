@@ -1,9 +1,16 @@
 """Pydantic models for every request and response, and the field-error exception."""
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    model_validator,
+)
 
 Stage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
 ContactStatus = Literal["lead", "qualified", "customer"]
@@ -21,6 +28,8 @@ RequiredLongText = Annotated[
 Money = Annotated[int, Field(ge=0)]
 TermMonths = Annotated[int, Field(ge=1, le=120)]
 Percentage = Annotated[int, Field(ge=0, le=100)]
+# A stored UTC time, sent with its Z so the browser shows it in its own time zone.
+UtcMoment = Annotated[datetime, PlainSerializer(lambda moment: moment.replace(tzinfo=UTC))]
 
 
 class FieldErrors(Exception):
@@ -178,7 +187,7 @@ class ActivityRow(BaseModel):
     id: int
     type: Literal["note", "call", "email", "stage_change"]
     description: str
-    occurred_at: datetime
+    occurred_at: UtcMoment
     follow_up_date: date | None
     done: bool
     contact_id: int | None

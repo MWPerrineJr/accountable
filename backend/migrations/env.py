@@ -1,12 +1,23 @@
-"""Alembic's environment: migrations run against the app's engine, in batch mode for SQLite."""
+"""Alembic's environment: migrations run in the app's own transaction, or by hand from the
+command line, in batch mode for SQLite."""
 
 from alembic import context
+from sqlalchemy.engine import Connection
 
 from backend.db import get_engine
 from backend.tables import metadata
 
-# SQLite can't alter most columns in place, so batch mode copies the table instead.
-with get_engine().connect() as connection:
+
+def migrate(connection: Connection) -> None:
+    # SQLite can't alter most columns in place, so batch mode copies the table instead.
     context.configure(connection=connection, target_metadata=metadata, render_as_batch=True)
     with context.begin_transaction():
         context.run_migrations()
+
+
+given = context.config.attributes.get("connection")
+if given is not None:
+    migrate(given)
+else:
+    with get_engine().begin() as connection:
+        migrate(connection)

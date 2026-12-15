@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { ArrowRightLeft, Mail, MoreHorizontal, Phone, StickyNote } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -71,9 +72,9 @@ type ActivityFields = {
   follow_up_date: string
 }
 
-/** Times are local and shown to the minute, as a datetime-local input wants them. */
+/** A UTC time from the API in local time, to the minute, as a datetime-local input wants it. */
 function forInput(value: string): string {
-  return value.slice(0, 16)
+  return format(new Date(value), "yyyy-MM-dd'T'HH:mm")
 }
 
 function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: number }) {
@@ -172,7 +173,7 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
       follow_up_date: activity.follow_up_date ?? '',
     },
   })
-  const { errors, isSubmitting } = form.formState
+  const { errors, isSubmitting, dirtyFields } = form.formState
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, [
     'type',
@@ -183,7 +184,13 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
 
   const submit = form.handleSubmit(async (values) => {
     const result = await handleSave(() =>
-      api.updateActivity(activity.id, { ...values, follow_up_date: values.follow_up_date || null }),
+      api.updateActivity(activity.id, {
+        ...values,
+        // A local time can't tell the repeated hour apart when clocks go back, so a time that
+        // wasn't touched goes back exactly as it came.
+        occurred_at: dirtyFields.occurred_at ? values.occurred_at : activity.occurred_at,
+        follow_up_date: values.follow_up_date || null,
+      }),
     )
     setFormError(result.message)
     if (result.ok) onClose()

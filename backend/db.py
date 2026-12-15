@@ -41,9 +41,16 @@ def get_engine() -> Engine:
     return _engine_for(str(path))
 
 
-def run_migrations() -> None:
-    """Bring the database's structure up to date."""
-    command.upgrade(Config(str(ALEMBIC_INI)), "head")
+def alembic_config(conn: Connection) -> Config:
+    """Alembic's settings, with the connection its migrations run on."""
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["connection"] = conn
+    return config
+
+
+def run_migrations(conn: Connection, revision: str = "head") -> None:
+    """Bring the database's structure up to date, inside the connection's transaction."""
+    command.upgrade(alembic_config(conn), revision)
 
 
 def connection() -> Iterator[Connection]:
@@ -53,7 +60,7 @@ def connection() -> Iterator[Connection]:
 
 
 def today() -> date:
-    """Today's date in the computer's local time zone."""
+    """This computer's date, for the sample data. Requests use the browser's (clock.py)."""
     return date.today()
 
 

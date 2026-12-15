@@ -21,8 +21,8 @@ def year_database(tmp_path_factory) -> Iterator[str]:
     path = str(tmp_path_factory.mktemp("speed") / "year.db")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("ACCOUNTABLE_DB_PATH", path)
-        db.run_migrations()
         with db.get_engine().begin() as conn:
+            db.run_migrations(conn)
             seed.fill(conn, "year", db.today())
     yield path
 

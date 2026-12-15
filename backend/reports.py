@@ -1,6 +1,6 @@
 """The dashboard (R14) and the sales funnel (R15), worked out in SQL."""
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Select, and_, case, func, select
@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection
 
 from backend import activities as activity_rules
 from backend import db, stages
+from backend.clock import BrowserClock, Clock
 from backend.schemas import Dashboard, Funnel
 from backend.tables import deals
 
@@ -156,19 +157,14 @@ def dashboard(conn: Connection, today: date) -> dict:
     }
 
 
-def local_midnight_in_utc(day: date) -> datetime:
-    """The UTC time, without time zone info, of the local midnight that starts a day.
+def funnel(conn: Connection, start: date, end: date, clock: Clock) -> dict:
+    """For deals created in the range, how many reached each stage, lost deals included.
 
-    Deals record when they were created in UTC, but periods are local calendar days.
+    Deals record when they were created in UTC, but the range is the clock's calendar days.
     """
-    return datetime.combine(day, time.min).astimezone().astimezone(UTC).replace(tzinfo=None)
-
-
-def funnel(conn: Connection, start: date, end: date) -> dict:
-    """For deals created in the range, how many reached each stage, lost deals included."""
     live_deals = db.live(deals)
-    first = local_midnight_in_utc(start)
-    after_last = local_midnight_in_utc(end + timedelta(days=1))
+    first = clock.midnight_utc(start)
+    after_last = clock.midnight_utc(end + timedelta(days=1))
     created_in_range = and_(live_deals.c.created_at >= first, live_deals.c.created_at < after_last)
     rows = conn.execute(
         select(
@@ -215,16 +211,17 @@ def funnel(conn: Connection, start: date, end: date) -> dict:
 
 
 @router.get("/dashboard", response_model=Dashboard)
-def dashboard_route(conn: Connection = Depends(db.connection)) -> dict:
-    return dashboard(conn, db.today())
+def dashboard_route(clock: BrowserClock, conn: Connection = Depends(db.connection)) -> dict:
+    return dashboard(conn, clock.today())
 
 
 @router.get("/funnel", response_model=Funnel)
 def funnel_route(
+    clock: BrowserClock,
     start: date = Query(alias="from"),
     end: date = Query(alias="to"),
     conn: Connection = Depends(db.connection),
 ) -> dict:
     if end < start:
         raise HTTPException(422, "The period ends before it starts.")
-    return funnel(conn, start, end)
+    return funnel(conn, start, end, clock)
