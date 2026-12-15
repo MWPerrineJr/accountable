@@ -9,7 +9,7 @@ import sys
 
 import uvicorn
 
-from backend import db, settings
+from backend import db, settings, web
 
 THIS_COMPUTER = "127.0.0.1"
 EVERY_ADDRESS = "0.0.0.0"
@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if not settings.is_local():
             db.shared_engine()  # reads every setting, and doesn't connect yet
+            web.check_built()
     except settings.SettingsError as error:
         print(error, file=sys.stderr)
         sys.exit(1)

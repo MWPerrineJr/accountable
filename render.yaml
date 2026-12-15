@@ -1,0 +1,24 @@
+# How Render runs the shared app. See docs/spec.md, R32.
+services:
+  - type: web
+    name: accountable
+    runtime: python
+    plan: free
+    region: virginia # the closest to the Supabase project, in US East. It can't be changed later.
+    # --ignore-scripts skips the git hooks that `prepare` installs for working on the code.
+    buildCommand: npm ci --ignore-scripts && npm run build -w frontend && uv sync --locked --no-dev
+    startCommand: uv run --no-sync python -m backend.run
+    healthCheckPath: / # outside /api, so it needs no sign-in
+    autoDeployTrigger: checksPass # only once CI has passed
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.12
+      - key: NODE_VERSION
+        value: 26.11.1
+      # Render asks for these when the service is made. .env.example says where they come from.
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false

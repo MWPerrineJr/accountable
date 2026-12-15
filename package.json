@@ -6,6 +6,7 @@
   ],
   "scripts": {
     "dev": "concurrently --names api,web --prefix-colors blue,green --kill-others-on-fail \"uv run python -m backend.run --local --reload\" \"npm run dev -w frontend\"",
+    "start": "npm run build -w frontend && uv run python -m backend.run",
     "seed": "uv run python -m backend.seed",
     "test": "node scripts/test.mjs",
     "test:backend": "uv run pytest --cov --cov-report=term",

@@ -350,13 +350,13 @@ export function useAuth(): AuthClient // inside AuthGate
 
 **Files:** create `render.yaml`, `.env.example`, `tests/test_web.py`. Modify `backend/web.py`, `backend/main.py`, `package.json`.
 
-**Produces:** `web.BuiltFrontend(StaticFiles)`, mounted at `/` after the API, in shared mode only.
+**Produces:** `web.frontend_route`, the last route of all, which serves the build in shared mode only. (Changed while building from a mounted `BuiltFrontend` class: a mount is fixed when the app is imported, before the mode is known.) `web.check_built()`, which stops shared mode when there's no build.
 
-- [ ] **Step 1: Write the failing tests,** with a made-up `dist` folder. `/` and `/deals/3` give `index.html` with `Cache-Control: no-cache`. `/assets/app.js` gives the file. `/assets/missing.js` gives 404, not `index.html`. `/api/nope` gives 401. `/..%2f..%2fpyproject.toml` doesn't give the file. Shared mode without a `dist` folder stops with "The frontend isn't built. Run npm start."
-- [ ] **Step 2:** Run it. Expected: FAIL. Implement, and run it again. Expected: PASS.
-- [ ] **Step 3:** Add `"start": "npm run build -w frontend && uv run python -m backend.run"`.
-- [ ] **Step 4: Write `.env.example`** with the three names, placeholder values, and comments saying to use the session pooler's address and to percent-encode the password. Check that gitleaks passes on it.
-- [ ] **Step 5: Write `render.yaml`.** Set `region` to the one closest to the Supabase project, which the user gives.
+- [x] **Step 1: Write the failing tests,** with a made-up `dist` folder. `/` and `/deals/3` give `index.html` with `Cache-Control: no-cache`. `/assets/app.js` gives the file. `/assets/missing.js` gives 404, not `index.html`. `/api/nope` gives 401. `/..%2f..%2fpyproject.toml` doesn't give the file. Shared mode without a `dist` folder stops with "The frontend isn't built. Run npm start."
+- [x] **Step 2:** Run it. Expected: FAIL. Implement, and run it again. Expected: PASS.
+- [x] **Step 3:** Add `"start": "npm run build -w frontend && uv run python -m backend.run"`.
+- [x] **Step 4: Write `.env.example`** with the three names, placeholder values, and comments saying to use the session pooler's address and to percent-encode the password. Check that gitleaks passes on it.
+- [x] **Step 5: Write `render.yaml`.** Set `region` to the one closest to the Supabase project, which the user gives.
 
 ```yaml
 services:
@@ -384,8 +384,8 @@ services:
 
 `--ignore-scripts` skips the `prepare` script, which installs git hooks Render doesn't need.
 
-- [ ] **Step 6: Try the build command** in a fresh clone in the scratchpad folder. Expected: it builds, and the start command then stops with the missing-settings message.
-- [ ] **Step 7:** `npm run check` passes. Commit "Serve the built frontend and describe the Render service".
+- [x] **Step 6: Try the build command** in a fresh clone in the scratchpad folder. Expected: it builds, and the start command then stops with the missing-settings message.
+- [x] **Step 7:** `npm run check` passes. Commit "Serve the built frontend and describe the Render service".
 
 ### Task 10: Documents, and the check against Supabase
 

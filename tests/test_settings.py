@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from backend import run, settings
+from backend import run, settings, web
 from backend.settings import SettingsError
 
 SHARED = {
@@ -15,9 +15,11 @@ SHARED = {
 
 
 @pytest.fixture
-def shared_settings(monkeypatch) -> None:
+def shared_settings(monkeypatch, tmp_path) -> None:
     for name, value in SHARED.items():
         monkeypatch.setenv(name, value)
+    (tmp_path / "index.html").write_text("made-up build")
+    monkeypatch.setattr(web, "DIST", tmp_path)
 
 
 @pytest.fixture
@@ -109,6 +111,17 @@ def test_shared_mode_without_settings_stops_with_a_message(started, capsys) -> N
         run.main([])
     assert stopped.value.code == 1
     assert "DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY" in capsys.readouterr().err
+    assert started == []
+
+
+def test_shared_mode_without_the_built_frontend_stops_with_a_message(
+    monkeypatch, started, shared_settings, tmp_path, capsys
+) -> None:
+    monkeypatch.setattr(web, "DIST", tmp_path / "never-built")
+    with pytest.raises(SystemExit) as stopped:
+        run.main([])
+    assert stopped.value.code == 1
+    assert capsys.readouterr().err == "The frontend isn't built. Run npm start.\n"
     assert started == []
 
 
