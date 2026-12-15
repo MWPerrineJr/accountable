@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { AuthClient } from '@/lib/auth'
 import { moveDeal } from '@/lib/pipeline'
 import { isoDate } from '@/lib/periods'
 
@@ -182,13 +183,30 @@ function timeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
+let auth: AuthClient | undefined
+
+/** Where requests get their token. AuthGate sets it before any page opens. */
+export function setAuth(client: AuthClient): void {
+  auth = client
+}
+
+async function getToken(): Promise<string | null> {
+  try {
+    return (await auth?.getToken()) ?? null
+  } catch (error) {
+    throw new ApiError(503, (error as Error).message)
+  }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = await getToken()
   let response: Response
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: {
         'X-Time-Zone': timeZone(),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -197,6 +215,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "Couldn't reach Accountable. Check it's still running.")
   }
   if (response.status === 204) return undefined as T
+  if (response.status === 401) void auth?.signOut() // the sign-in screen takes over
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
     const detail = typeof payload.detail === 'string' ? payload.detail : 'Something went wrong.'

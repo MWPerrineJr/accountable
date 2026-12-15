@@ -198,7 +198,7 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 If a sign-in ends while someone is working, because they signed out in another tab or were removed, the sign-in screen takes over and anything typed but not saved is lost. There's no sign-up page and no password reset: people are added, and passwords changed, in Supabase's dashboard (Concern 16).
 
-**R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser. If signing out fails, they stay signed in and a message says "Couldn't sign out. Check your connection and try again."
+**R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser. Signing out works without a connection too, because the sign-in is removed from the browser before Supabase is told.
 
 **R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server. If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
 

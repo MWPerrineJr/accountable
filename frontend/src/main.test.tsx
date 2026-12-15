@@ -13,7 +13,11 @@ test('mounts the app into #root', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => new Promise(() => {})),
+    vi.fn((url: string) =>
+      url === '/config.json'
+        ? Promise.resolve(new Response(JSON.stringify({ local: true })))
+        : new Promise(() => {}),
+    ),
   )
   const root = document.createElement('div')
   root.id = 'root'

@@ -10,7 +10,11 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => new Promise(() => {})),
+    vi.fn((url: string) =>
+      url === '/config.json'
+        ? Promise.resolve(new Response(JSON.stringify({ local: true })))
+        : new Promise(() => {}),
+    ),
   )
 })
 afterEach(() => {
@@ -21,7 +25,7 @@ afterEach(() => {
 describe('App', () => {
   test('opens on the dashboard, inside the menu', async () => {
     render(<App />)
-    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const nav = await screen.findByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -32,7 +36,7 @@ describe('App', () => {
 
   test('the menu moves between pages', async () => {
     render(<App />)
-    await userEvent.click(screen.getByRole('link', { name: 'Recently deleted' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Recently deleted' }))
     expect(window.location.pathname).toBe('/deleted')
     expect(screen.getByRole('link', { name: 'Recently deleted' })).toHaveAttribute(
       'aria-current',

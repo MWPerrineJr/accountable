@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   api,
   ApiError,
+  setAuth,
   useMarkDone,
   useMoveDeal,
   useSnapshot,
@@ -15,6 +16,7 @@ import {
   type Deal,
 } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
+import { fakeAuth } from '@/test/render'
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -22,6 +24,7 @@ const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 afterEach(() => {
   toast.dismiss()
   vi.unstubAllGlobals()
+  setAuth(fakeAuth())
 })
 
 type Reply = { status: number; body?: unknown } | 'network down' | 'hold'
@@ -124,6 +127,40 @@ describe('requests', () => {
       status: 0,
       message: "Couldn't reach Accountable. Check it's still running.",
     })
+  })
+})
+
+describe('signing in', () => {
+  test('the token goes with every request', async () => {
+    setAuth(fakeAuth({ getToken: async () => 'a-token' }))
+    const { fetchMock } = stubFetch({ status: 200, body: [] })
+    await api.deals()
+    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer a-token' })
+  })
+
+  test('a refused token signs out', async () => {
+    const signOut = vi.fn(async () => {})
+    setAuth(fakeAuth({ getToken: async () => 'old', signOut }))
+    stubFetch({ status: 401, body: { detail: 'Sign in to use Accountable.' } })
+    await expect(api.deals()).rejects.toMatchObject({ status: 401 })
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  test("a token the server couldn't check doesn't", async () => {
+    const signOut = vi.fn(async () => {})
+    setAuth(fakeAuth({ signOut }))
+    const detail = "Couldn't check your sign-in. Try again in a moment."
+    stubFetch({ status: 503, body: { detail } })
+    await expect(api.deals()).rejects.toMatchObject({ status: 503, message: detail })
+    expect(signOut).not.toHaveBeenCalled()
+  })
+
+  test("a token that can't be renewed for now sends nothing", async () => {
+    const message = "Couldn't check your sign-in. Try again in a moment."
+    setAuth(fakeAuth({ getToken: () => Promise.reject(new Error(message)) }))
+    const { fetchMock } = stubFetch({ status: 200, body: [] })
+    await expect(api.deals()).rejects.toMatchObject({ status: 503, message })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 

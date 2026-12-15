@@ -46,3 +46,26 @@ for (const width of WIDTHS) {
     expect(overflow).toBeGreaterThan(0)
   })
 }
+
+for (const width of WIDTHS) {
+  test(`at ${width} px the menu is centred, with Sign out beside it`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const menu = await page.getByRole('navigation', { name: 'Main' }).boundingBox()
+    const inner = await page.evaluate(() => document.documentElement.clientWidth)
+    expect(Math.abs(menu!.x + menu!.width / 2 - inner / 2)).toBeLessThanOrEqual(2)
+
+    // From 1280 px the names show. Below that only the icons do, with the name as a tooltip.
+    const labelled = width >= 1280
+    for (const name of ['Recently deleted', 'Sign out']) {
+      const item = page.getByRole('banner').getByLabel(name)
+      await expect(item).toBeVisible()
+      await expect(item.getByText(name)).toBeVisible({ visible: labelled })
+      await item.hover()
+      await expect(
+        page.locator('[data-slot="tooltip-content"]').filter({ hasText: name }),
+      ).toBeVisible({ visible: !labelled })
+      await page.mouse.move(width / 2, 700, { steps: 5 }) // a tooltip stays while it's crossed
+    }
+  })
+}

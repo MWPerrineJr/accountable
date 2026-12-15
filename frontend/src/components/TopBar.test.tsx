@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test } from 'vitest'
-import { renderWithProviders } from '@/test/render'
+import { describe, expect, test, vi } from 'vitest'
+import { fakeAuth, renderWithProviders } from '@/test/render'
 import { TopBar } from './TopBar'
 
 describe('TopBar', () => {
@@ -17,6 +17,33 @@ describe('TopBar', () => {
     expect(screen.getByRole('link', { name: 'Recently deleted' })).not.toHaveAttribute(
       'aria-current',
     )
+  })
+
+  test('Sign out, after Recently deleted', async () => {
+    const signOut = vi.fn(async () => {})
+    renderWithProviders(<TopBar />, { auth: fakeAuth({ signOut }) })
+    const button = screen.getByRole('button', { name: 'Sign out' })
+    const link = screen.getByRole('link', { name: 'Recently deleted' })
+    expect(link.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await userEvent.click(button)
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  // Below 1280 px only their icons show. jsdom applies no styles, so this checks the names
+  // don't come from the text that's hidden there. e2e/layout.spec.ts checks the rest.
+  test.each([
+    ['link', 'Recently deleted'],
+    ['button', 'Sign out'],
+  ])('the %s %s is named even when its label is hidden', (role, name) => {
+    renderWithProviders(<TopBar />)
+    expect(screen.getByRole(role, { name })).toHaveAttribute('aria-label', name)
+  })
+
+  test('Recently deleted and Sign out are drawn alike', () => {
+    renderWithProviders(<TopBar />)
+    const link = screen.getByRole('link', { name: 'Recently deleted' })
+    const button = screen.getByRole('button', { name: 'Sign out' })
+    expect([...link.classList]).toEqual(expect.arrayContaining([...button.classList]))
   })
 
   test('a record page marks its section', () => {

@@ -304,8 +304,8 @@ export function useAuth(): AuthClient // inside AuthGate
 
 `api.ts` gets `setAuth(auth: AuthClient): void`.
 
-- [ ] **Step 1:** `npm install @supabase/supabase-js -w frontend`
-- [ ] **Step 2: Write the failing unit tests.**
+- [x] **Step 1:** `npm install @supabase/supabase-js -w frontend`
+- [x] **Step 2: Write the failing unit tests.**
   - The Supabase client signs in with the email trimmed. "Invalid login credentials" becomes "Wrong email or password.", a network failure "Couldn't reach the sign-in service. Check your connection and try again.", and anything else "Couldn't sign in. Try again in a moment."
   - `getToken` calls `getSession()` each time, which renews a token that has run out. It keeps no copy.
   - `signOut` passes `{ scope: 'local' }`. Supabase's default signs the person out of every device.
@@ -313,16 +313,16 @@ export function useAuth(): AuthClient // inside AuthGate
   - `AuthGate`: signed out shows the sign-in screen, signed in shows the app. Signing out clears the query cache and closes the toasts, so no Undo is left behind. Until it knows, it shows only the page background. If `/config.json` can't be read it says "Couldn't reach Accountable. Check your connection." with a "Try again" button.
   - `SignIn`: labels tied to their fields, `autocomplete` of `username` and `current-password`, "Signing in…" while it works, and the message in a `role="alert"`. The local-mode line shows only in local mode.
   - `TopBar`: Recently deleted and Sign out keep their names when only their icons show.
-  - If Sign out fails, a toast says "Couldn't sign out. Check your connection and try again."
-- [ ] **Step 3:** Run `npm run test:frontend`. Expected: FAIL.
-- [ ] **Step 4: Implement.** `AuthGate` goes around `RouterProvider` and inside `QueryClientProvider`, so the address stays the same through sign-in. Load supabase-js with `await import(...)`, only in shared mode. The screen follows the spec's Screens section. Sign out is a button in the top bar, after Recently deleted, with lucide's `LogOut` icon, styled like its neighbour. Below Tailwind's `xl` (1280 px) both show icons only, with `aria-label` and a tooltip.
-- [ ] **Step 5: End-to-end tests.** In `e2e/sign-in.spec.ts`, `page.route` answers `/config.json` with shared mode and `http://localhost:5174` as Supabase's address, and answers `/auth/v1/token` and `/auth/v1/logout`. This runs the real supabase-js without leaving this computer.
+  - Signing out works with no connection. (Changed while building: supabase-js removes the sign-in from the browser before it tells Supabase, so the failure message first planned here could never show.)
+- [x] **Step 3:** Run `npm run test:frontend`. Expected: FAIL.
+- [x] **Step 4: Implement.** `AuthGate` goes around `RouterProvider` and inside `QueryClientProvider`, so the address stays the same through sign-in. Load supabase-js with `await import(...)`, only in shared mode. The screen follows the spec's Screens section. Sign out is a button in the top bar, after Recently deleted, with lucide's `LogOut` icon, styled like its neighbour. Below Tailwind's `xl` (1280 px) both show icons only, with `aria-label` and a tooltip.
+- [x] **Step 5: End-to-end tests.** In `e2e/sign-in.spec.ts`, `page.route` answers `/config.json` with shared mode and `http://localhost:5174` as Supabase's address, and answers `/auth/v1/token` and `/auth/v1/logout`. This runs the real supabase-js without leaving this computer.
   - Signed out, each of the 9 routes shows the sign-in screen and sends nothing to `/api`.
   - A wrong password shows the message.
   - Signing in at `/deals?stage=won` opens that page, and its `/api` requests carry the token.
   - A reload stays signed in. Sign out returns to the sign-in screen, in a second tab too.
   - `e2e/layout.spec.ts` still passes, and also checks that the menu is centred to within 2 px at 1280 and 1024 px.
-- [ ] **Step 6:** Check the sign-in screen by eye in light and dark mode. `npm run check` passes. Commit "Add the sign-in screen and Sign out".
+- [x] **Step 6:** Check the sign-in screen by eye in light and dark mode. `npm run check` passes. Commit "Add the sign-in screen and Sign out".
 
 ### Task 8: Teammates' changes, and forms that keep what you typed
 

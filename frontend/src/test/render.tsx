@@ -7,17 +7,35 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { AuthContext, type AuthClient } from '@/lib/auth'
 
 type Options = {
   // The address the page opens at, such as '/deals/3'.
   path?: string
   // The route pattern the element is mounted at, such as '/deals/:id'.
   route?: string
+  // Who is signed in, for the parts that ask.
+  auth?: AuthClient
+}
+
+/** A signed-in person, with whatever the test changes about them. */
+export function fakeAuth(changed: Partial<AuthClient> = {}): AuthClient {
+  return {
+    local: true,
+    getToken: async () => null,
+    signIn: async () => {},
+    signOut: async () => {},
+    onChange: (listener) => {
+      listener(true)
+      return () => {}
+    },
+    ...changed,
+  }
 }
 
 export function renderWithProviders(
   element: ReactElement,
-  { path = '/', route = '*' }: Options = {},
+  { path = '/', route = '*', auth = fakeAuth() }: Options = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -32,7 +50,9 @@ export function renderWithProviders(
   const result = render(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <RouterProvider router={router} />
+        <AuthContext value={auth}>
+          <RouterProvider router={router} />
+        </AuthContext>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>,
