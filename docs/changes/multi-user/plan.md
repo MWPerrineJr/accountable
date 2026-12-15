@@ -135,15 +135,22 @@ For `run`, replace `uvicorn.run` with a recorder and assert: `--local` binds `12
 - [ ] **Step 1: Write the failing clock tests,** with `db.utc_now` replaced to return `datetime(2026, 12, 10, 2, 0)`.
 
 ```python
-@pytest.mark.parametrize(("zone", "expected"), [
-    ("America/New_York", date(2026, 12, 9)),
-    ("UTC", date(2026, 12, 10)),
-    ("Asia/Tokyo", date(2026, 12, 10)),
-])
+@pytest.mark.parametrize(
+    ("zone", "expected"),
+    [
+        ("America/New_York", date(2026, 12, 9)),
+        ("UTC", date(2026, 12, 10)),
+        ("Asia/Tokyo", date(2026, 12, 10)),
+    ],
+)
 def test_today_is_the_browsers(zone, expected): ...
 
+
 def test_to_utc():
-    assert Clock(ZoneInfo("America/New_York")).to_utc(datetime(2026, 12, 9, 14)) == datetime(2026, 12, 9, 19)
+    assert Clock(ZoneInfo("America/New_York")).to_utc(datetime(2026, 12, 9, 14)) == datetime(
+        2026, 12, 9, 19
+    )
+
 
 @pytest.mark.parametrize("header", [None, "", "Etc/Unknown", "../etc/passwd", "America"])
 def test_an_unusable_header_means_the_servers_zone(header): ...
@@ -173,12 +180,15 @@ Through the API, with the header `America/New_York` at that moment: a deal due 9
 ```python
 def test_a_save_is_committed_before_the_answer():
     seen = []
+
     async def spy(scope, receive, send):
         async def watched(message):
             if message["type"] == "http.response.start":
                 seen.append(count(organizations))
             await send(message)
+
         await app(scope, receive, watched)
+
     TestClient(spy).post("/api/organizations", json={"name": "Seen Co"})
     assert seen == [1]
 ```
