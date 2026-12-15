@@ -8,6 +8,7 @@ from backend import contacts as contact_rules
 from backend import db, stages
 from backend import deals as deal_rules
 from backend.clock import BrowserClock
+from backend.edits import check_unchanged
 from backend.schemas import (
     OrganizationCreate,
     OrganizationDetail,
@@ -48,6 +49,7 @@ def list_organizations(conn: Connection) -> list[dict]:
             live_orgs.c.website,
             live_orgs.c.industry,
             live_orgs.c.notes,
+            live_orgs.c.updated_at,
             func.coalesce(contact_counts.c.n, 0).label("contacts_count"),
             func.coalesce(open_deals.c.n, 0).label("open_deals_count"),
             func.coalesce(open_deals.c.value, 0).label("open_pipeline"),
@@ -80,8 +82,9 @@ def create_organization(conn: Connection, data: OrganizationCreate) -> int:
 
 def update_organization(conn: Connection, organization_id: int, data: OrganizationUpdate) -> None:
     """Change an organization's fields."""
-    get_organization(conn, organization_id)
-    changes = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
+    current = get_organization(conn, organization_id)
+    check_unchanged(data.seen_updated_at, current["updated_at"], "organization")
+    changes = {k: v for k, v in data.changes().items() if v is not None}
     conn.execute(
         update(organizations)
         .where(organizations.c.id == organization_id)

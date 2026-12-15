@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 
 from backend import db, stages
 from backend.clock import BrowserClock, Clock
+from backend.edits import check_unchanged
 from backend.schemas import ActivityCreate, ActivityRow, ActivityUpdate, FieldErrors
 from backend.tables import activities, contacts, deals, organizations
 
@@ -42,6 +43,7 @@ def select_activity_rows() -> Select:
             live_orgs.c.name.label("organization_name"),
             live_activities.c.from_stage,
             live_activities.c.to_stage,
+            live_activities.c.updated_at,
         )
         .select_from(live_activities)
         .outerjoin(live_contacts, live_contacts.c.id == live_activities.c.contact_id)
@@ -131,10 +133,13 @@ def create_activity(conn: Connection, data: ActivityCreate, clock: Clock) -> int
     ).scalar_one()
 
 
-def check_not_stage_change(conn: Connection, activity_id: int) -> None:
-    """Stage-change entries are a record of what happened, so they can't be changed by hand."""
+def get_editable(conn: Connection, activity_id: int) -> Any:
+    """An activity that can be changed by hand: its type and when it was last updated.
+
+    Stage-change entries are a record of what happened, so they're refused.
+    """
     row = conn.execute(
-        select(activities.c.type).where(
+        select(activities.c.type, activities.c.updated_at).where(
             activities.c.id == activity_id, activities.c.deleted_at.is_(None)
         )
     ).first()
@@ -142,12 +147,14 @@ def check_not_stage_change(conn: Connection, activity_id: int) -> None:
         raise HTTPException(404, "Activity not found")
     if row.type == "stage_change":
         raise HTTPException(409, "Stage changes can't be edited or deleted.")
+    return row
 
 
 def update_activity(conn: Connection, activity_id: int, data: ActivityUpdate, clock: Clock) -> None:
     """Edit an activity or mark its follow-up done."""
-    check_not_stage_change(conn, activity_id)
-    changes = data.model_dump(exclude_unset=True)
+    current = get_editable(conn, activity_id)
+    check_unchanged(data.seen_updated_at, current.updated_at, "activity")
+    changes = data.changes()
     for field in ("type", "description", "occurred_at", "done"):
         if field in changes and changes[field] is None:
             raise FieldErrors({field: "Required."})

@@ -84,8 +84,9 @@ def test_organization_list_counts_and_open_pipeline(conn, client) -> None:
     assert rows["Acme"]["contacts_count"] == 2
     assert rows["Acme"]["open_deals_count"] == 2
     assert rows["Acme"]["open_pipeline"] == 35_000
-    assert rows["Empty Co"] | {"id": 0} == {
+    assert rows["Empty Co"] | {"id": 0, "updated_at": ""} == {
         "id": 0,
+        "updated_at": "",
         "name": "Empty Co",
         "website": "",
         "industry": "",

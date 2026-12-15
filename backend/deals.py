@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from backend import activities as activity_rules
 from backend import db, stages
 from backend.clock import BrowserClock
+from backend.edits import check_unchanged
 from backend.schemas import (
     DealCreate,
     DealDetail,
@@ -203,7 +204,8 @@ def update_deal(conn: Connection, deal_id: int, data: DealUpdate, today: date) -
     ).first()
     if current is None:
         raise HTTPException(404, "Deal not found")
-    changes = data.model_dump(exclude_unset=True)
+    check_unchanged(data.seen_updated_at, current.updated_at, "deal")
+    changes = data.changes()
     for field in ("name", "organization_id", "contact_id", "stage", "value_usd", "term_months"):
         if field in changes and changes[field] is None:
             raise FieldErrors({field: "Required."})

@@ -206,7 +206,7 @@ def test_a_save_is_committed_before_the_answer():
 - `updated_at: datetime` on `OrganizationRow`, `OrganizationDetail`, `ContactRow`, `DealRow` and `ActivityRow`
 - `seen_updated_at: datetime | None = None` on the four `...Update` models, never written to the table
 
-- [ ] **Step 1: Write the failing tests,** for each of the four record types.
+- [x] **Step 1: Write the failing tests,** for each of the four record types.
 
 ```python
 def test_a_save_over_someone_elses_change_is_refused(client, kind):
@@ -223,9 +223,9 @@ def test_a_save_over_someone_elses_change_is_refused(client, kind):
 
 Also: a save with the current `updated_at` works, and so does one without `seen_updated_at`. A teammate's move to another **stage** causes a refusal, and a move within the column doesn't. A deleted record gives 404.
 
-- [ ] **Step 2:** Run it. Expected: FAIL, `seen_updated_at` isn't an allowed field.
-- [ ] **Step 3: Implement.** Compare for exact equality: both databases keep microseconds. Each update function checks straight after it reads the current row.
-- [ ] **Step 4:** `npm run check` passes. Commit "Refuse a save over someone else's change".
+- [x] **Step 2:** Run it. Expected: FAIL, `seen_updated_at` isn't an allowed field.
+- [x] **Step 3: Implement.** Compare for exact equality: both databases keep microseconds. Each update function checks straight after it reads the current row.
+- [x] **Step 4:** `npm run check` passes. Commit "Refuse a save over someone else's change".
 
 ### Task 5: Postgres
 

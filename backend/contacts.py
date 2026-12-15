@@ -10,6 +10,7 @@ from backend import activities as activity_rules
 from backend import db
 from backend import deals as deal_rules
 from backend.clock import BrowserClock
+from backend.edits import check_unchanged
 from backend.schemas import ContactCreate, ContactDetail, ContactRow, ContactUpdate, FieldErrors
 from backend.tables import contacts, organizations
 
@@ -27,6 +28,7 @@ def select_contact_rows() -> Select:
             live_contacts.c.phone,
             live_contacts.c.job_title,
             live_contacts.c.status,
+            live_contacts.c.updated_at,
             live_contacts.c.organization_id,
             live_orgs.c.name.label("organization_name"),
         )
@@ -76,8 +78,9 @@ def create_contact(conn: Connection, data: ContactCreate) -> int:
 
 def update_contact(conn: Connection, contact_id: int, data: ContactUpdate) -> None:
     """Change a contact's fields. Their existing deals keep them if they change organization."""
-    get_contact(conn, contact_id)
-    changes = data.model_dump(exclude_unset=True)
+    current = get_contact(conn, contact_id)
+    check_unchanged(data.seen_updated_at, current["updated_at"], "contact")
+    changes = data.changes()
     if "organization_id" in changes:
         check_organization(conn, changes["organization_id"])
     if "name" in changes and changes["name"] is None:

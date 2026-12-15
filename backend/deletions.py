@@ -135,7 +135,7 @@ def _first_names(conn: Connection, table: Table, ids: list[int]) -> list[str]:
 def preview(conn: Connection, record_type: str, record_id: int) -> dict:
     """What deleting a record would take, for the confirm dialog, or why it's blocked."""
     if record_type == "activity":
-        activity_rules.check_not_stage_change(conn, record_id)
+        activity_rules.get_editable(conn, record_id)
     label = _label(conn, record_type, record_id)
     taken = collect(conn, record_type, record_id)
     others = {kind: [i for i in ids if kind != record_type] for kind, ids in taken.items()}
@@ -159,7 +159,7 @@ def preview(conn: Connection, record_type: str, record_id: int) -> dict:
 def delete_record(conn: Connection, record_type: str, record_id: int, now: datetime) -> int:
     """Soft-delete a record and everything that goes with it, under one deletion. Returns its id."""
     if record_type == "activity":
-        activity_rules.check_not_stage_change(conn, record_id)
+        activity_rules.get_editable(conn, record_id)
     label = _label(conn, record_type, record_id)
     taken = collect(conn, record_type, record_id)
     if record_type == "organization":

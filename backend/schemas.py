@@ -1,7 +1,7 @@
 """Pydantic models for every request and response, and the field-error exception."""
 
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -46,6 +46,16 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class Edit(Request):
+    """Base for edits: the fields to change, and what the form saw when it opened."""
+
+    seen_updated_at: datetime | None = None
+
+    def changes(self) -> dict[str, Any]:
+        """Only the record's own fields, and only those that were sent."""
+        return self.model_dump(exclude_unset=True, exclude={"seen_updated_at"})
+
+
 # Organizations
 
 
@@ -56,7 +66,7 @@ class OrganizationCreate(Request):
     notes: LongText = ""
 
 
-class OrganizationUpdate(Request):
+class OrganizationUpdate(Edit):
     name: RequiredText | None = None
     website: OptionalText | None = None
     industry: OptionalText | None = None
@@ -65,6 +75,7 @@ class OrganizationUpdate(Request):
 
 class OrganizationRow(BaseModel):
     id: int
+    updated_at: datetime
     name: str
     website: str
     industry: str
@@ -86,7 +97,7 @@ class ContactCreate(Request):
     status: ContactStatus = "lead"
 
 
-class ContactUpdate(Request):
+class ContactUpdate(Edit):
     name: RequiredText | None = None
     organization_id: int | None = None
     email: OptionalText | None = None
@@ -97,6 +108,7 @@ class ContactUpdate(Request):
 
 class ContactRow(BaseModel):
     id: int
+    updated_at: datetime
     name: str
     email: str
     phone: str
@@ -120,7 +132,7 @@ class DealCreate(Request):
     close_date: date | None = None
 
 
-class DealUpdate(Request):
+class DealUpdate(Edit):
     name: RequiredText | None = None
     organization_id: int | None = None
     contact_id: int | None = None
@@ -152,6 +164,7 @@ class DealRow(BaseModel):
     close_date: date
     position: int
     created_at: datetime
+    updated_at: datetime
     late: bool
     on_board: bool
 
@@ -175,7 +188,7 @@ class ActivityCreate(Request):
         return self
 
 
-class ActivityUpdate(Request):
+class ActivityUpdate(Edit):
     type: ActivityType | None = None
     description: RequiredLongText | None = None
     occurred_at: datetime | None = None
@@ -185,6 +198,7 @@ class ActivityUpdate(Request):
 
 class ActivityRow(BaseModel):
     id: int
+    updated_at: datetime
     type: Literal["note", "call", "email", "stage_change"]
     description: str
     occurred_at: UtcMoment
@@ -209,6 +223,7 @@ class LinkedRecord(BaseModel):
 
 class OrganizationDetail(BaseModel):
     id: int
+    updated_at: datetime
     name: str
     website: str
     industry: str
