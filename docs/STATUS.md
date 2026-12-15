@@ -103,6 +103,13 @@ Two project subagents, both on Sonnet. Harness only, so no change folder and no 
 - **Tests:** `npm test` runs the hook and launcher tests as its Harness suite (`node --test`, 9 tests), after the frontend unit tests.
 - **Known limits:** this build of Claude Code has no Grep or Glob tool, so the reviewer greps through Bash (`git grep` or `rg -t`, since `grep -r` is refused) and ui-check reads whole files. Prettier's check covers `frontend`, `e2e` and `scripts` only, so the hook files in `.claude/hooks/` aren't format-checked. Nothing pins Node, and the scripts need 20.11 or later for `import.meta.dirname`. ui-check can't click, so it doesn't check dialogs, dragging or chart point tooltips.
 
+## Sign-in and a shared database (`multi-user` branch): in progress
+
+From `docs/changes/multi-user/`.
+
+- **Done:** `intent.md` is written with the user's answers, `docs/spec.md` describes the finished change (R26–R32, Concerns 11–16), and `plan.md` is drafted for the user to review.
+- **To do:** every task in `plan.md`. No code has changed yet, so the app still runs on one computer with no sign-in.
+
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.

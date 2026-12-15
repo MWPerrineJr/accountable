@@ -10,11 +10,15 @@ A small business keeps track of its customers and sales in spreadsheets, inboxes
 
 ### What Accountable is
 
-Accountable is a business management system: a sales CRM that will grow into a full Business OS, including ERP. Today it's a complete sales CRM for one B2B salesperson selling SaaS products, running on their own computer with no internet connection needed: a private Salesforce that does the everyday CRM essentials really well. It feels sharp, modern and professional, and instant.
+Accountable is a business management system: a sales CRM that will grow into a full Business OS, including ERP. Today it's a complete sales CRM for a small B2B team selling SaaS products: a private Salesforce that does the everyday CRM essentials really well. The team shares one Accountable on the web. Everyone signs in and works on the same organizations, contacts and deals. It feels sharp, modern and professional, and instant.
 
 What matters most to the person using it: it does what they need, it's easy to use, and it's fast. A tool that works but is slow or awkward is a failure. The sales funnel is the heart of the product: the view a salesperson at a live SaaS business checks every morning.
 
-It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, and four kinds of record: organizations, contacts, deals and activities. No other systems are involved.
+It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, and four kinds of record: organizations, contacts, deals and activities. Two outside services are involved: Supabase, for the database and sign-in, and Render, which runs the app.
+
+Accountable runs in one of two modes:
+- **Shared mode** is the real one: signed in through Supabase, with the data in Supabase. It's how Render runs it, and how `npm start` runs it on a computer.
+- **Local mode** is for building and testing: `npm run dev` and the tests, on one computer, with a SQLite file and a made-up signed-in user. It needs no internet and never touches Supabase (Concern 14).
 
 ## Concerns
 
@@ -25,7 +29,7 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 3. **Won and Lost columns would grow forever.** After a year there are hundreds of closed deals, which would make the board slow and hard to scan. The Won and Lost columns show deals closed in the last 90 days, with a "View all in Deals" link under them. The board's totals are for open deals anyway.
 4. **Stage-change entries in a timeline.** Activities can be edited and deleted, but stage changes are a record of what happened. Stage-change entries can't be edited or deleted by hand. They go when their deal is deleted.
 5. **Restoring a record whose parent was deleted later.** Example: a contact is deleted, then a day later its organization is deleted. Restoring the contact alone would leave it without an organization, so the restore is refused with a message naming the parent to restore first, such as "Restore Northwind Ltd first".
-6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second.
+6. **What "within 200 milliseconds" measures.** From the user's action (a click, a keystroke, a drop) to the finished screen in Chrome, with the app already open and the year's worth of data loaded. It covers moving between pages, searching, sorting, saving, deleting, undoing and dragging. Starting the app and the browser's first load of it aren't counted, but the first load must be under 1 second. Both figures are for local mode. The app on Render is an exception (Concern 15).
 7. **Brand colors and small text.** With white text, Raspberry (`#EF476F`) reaches a contrast of 3.6:1 and Cerulean (`#118AB2`) 4.0:1. Both are under the 4.5:1 that small text needs to be easy to read. They're used at full strength for fills, chart marks and large text, and the darker versions in [Colors](#colors) are used for small text and small badges. In dark mode the small-text versions are lighter instead, as the brand asks, and are listed in the same table. These places fall short of 4.5:1 today and are kept as they are, so that light mode doesn't change. They're left for a later change:
    - white text on the Cerulean Negotiation badge (4.0:1), in both modes;
    - white text on Raspberry delete buttons (3.6:1), in both modes;
@@ -38,6 +42,12 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 8. **Six stages, five brand colors.** The brand gives an order of five colors for series, and Raspberry is also the alert color. The four open stages take Sea Green, Marigold, Coral and Cerulean in order. Won is Midnight and Lost is a muted grey. Raspberry stays for late deals and overdue follow-ups only, so red always means "needs attention". In dark mode, Midnight would disappear against the dark page, so Won takes Sea Mist, the brand's ink on dark backgrounds, and Lost turns a darker slate, so the two closed stages still look different.
 9. **Where the light or dark choice is kept.** The choice is saved in the browser, not in the database, so it needs no change to the backend. Another browser on the same computer opens in light mode until it's switched there too. Other tabs open in the same browser follow a switch straight away. The page reads the saved choice before it first draws, so a dark-mode user never sees a flash of light mode.
 10. **Chart marks and contrast.** On a white panel, Sea Green, Marigold, Coral and Sea Mist reach less than 3:1, the contrast usually asked of chart marks. Raising them would change light mode and the brand's look, so chart marks keep their brand colors in both modes, and every bar and point has its figure beside it or on hover. The contrast rules apply to text: at least 4.5:1 for small text and 3:1 for large text, in both modes, apart from the places listed in Concern 7.
+11. **Whose "today" it is.** Render's clock runs on UTC, so in an American evening the server is already on tomorrow. "Today", and with it late deals, overdue follow-ups, months, the board's 90 days and default dates, is the date in the browser of the person looking. The browser sends its time zone with every request, and the server works out the date from that. Teammates in different time zones can briefly see different figures.
+12. **Two people editing the same record.** If someone else changed a record after you opened it to edit, your save is refused with a message and their change is kept. This covers the Edit forms for organizations, contacts, deals and activities. It doesn't cover single clicks and drags, where the last one wins: moving a card, ticking a follow-up, deleting and restoring. Moving a deal to another stage counts as changing it, but moving it up or down its column doesn't.
+13. **Seeing a teammate's change.** Each open page asks every 3 seconds whether anything has changed, and reloads its data only if something has. It stops asking while its tab is hidden and asks at once when the tab is shown again. An open form keeps what it opened with, so nothing arriving changes what someone is typing, and the board holds still while a card is being dragged. The one exception: if a teammate deletes the record whose page you're on, the page says it can't be found, and a form open on that page closes with it.
+14. **The made-up user must never reach the web.** Shared mode is the default, and it refuses to start without its Supabase settings. Local mode has to be asked for, answers only on this computer, and refuses to start on Render. It always uses the SQLite file, even when the Supabase settings are there, and so does `npm run seed`.
+15. **Speed on Render.** The free plan stops the app after 15 minutes with no visits, and the next visit waits about a minute while it starts. Every action also crosses the internet. So the targets in R23 and Concern 6 are measured in local mode, and the app on Render has no target.
+16. **Who can sign in.** The publishable key is public, so anyone could use it to create an account if Supabase allowed that. New sign-ups are therefore turned off in Supabase, and people are added in its dashboard. Someone removed there can't sign in again, but a page they already have open can keep working for up to an hour, until its token runs out.
 
 ## Requirements
 
@@ -45,13 +55,13 @@ Requirements are numbered so plans, code and tests can point at them. A change a
 
 ### Records
 
-**R1. Organization.** Name (required), website, industry and notes. It has many contacts and many deals.
+**R1. Organization.** Name (required), website, industry (up to 100 characters) and notes. It has many contacts and many deals.
 
-**R2. Contact.** Name (required), email, phone, job title, organization (required) and status: Lead, Qualified or Customer (required, Lead by default). A contact can't be saved without an organization.
+**R2. Contact.** Name (required), email, phone (up to 50 characters), job title, organization (required) and status: Lead, Qualified or Customer (required, Lead by default). A contact can't be saved without an organization.
 
 **R3. Deal.** Name, organization, main contact, stage, value, contract term, probability and close date are all required. The main contact must work at the deal's organization when the deal is saved (Concern 2).
 - **Stage** is one of New, Qualified, Proposal, Negotiation, Won and Lost.
-- **Value** is the annual contract value (ACV) in whole US dollars, 0 or more. ACV is the value shown everywhere: in tables, on the pipeline, in the funnel and on the dashboard.
+- **Value** is the annual contract value (ACV) in whole US dollars, from 0 to 2,000,000,000. ACV is the value shown everywhere: in tables, on the pipeline, in the funnel and on the dashboard.
 - **Contract term** is a number of months from 1 to 120, 12 by default.
 - **TCV** (total contract value) is ACV × term ÷ 12. It's worked out, never stored, and shown on the deal's page and in the Deals table.
 - **Probability of close** is a whole percentage from 0 to 100. Each stage has a default: New 10, Qualified 25, Proposal 50, Negotiation 75, Won 100, Lost 0. A new deal takes its stage's default. When the stage changes, the probability goes back to the new stage's default, even if it was set by hand.
@@ -60,6 +70,7 @@ Requirements are numbered so plans, code and tests can point at them. A change a
 - **Late:** a deal is late when it's still open (not Won or Lost) and its close date is before today.
 
 **R4. Activity.** Type (Note, Call or Email), description (required), date and time it happened (now by default), an optional follow-up date, and whether the follow-up is done. Each activity is logged on exactly one contact or one deal.
+- The time it happened shows in each person's own time zone, so a call logged at 14:00 in New York shows as 19:00 in London.
 - An activity logged on a deal also shows on the timeline of the deal's current main contact. If the main contact changes, its activities show on the new contact's timeline.
 - When a deal changes stage, a stage-change entry such as "Moved from Proposal to Negotiation" is added to its timeline by itself, including moves to Won and Lost. It can't be edited or deleted by hand.
 
@@ -148,16 +159,17 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 
 ### Data, commands and speed
 
-**R20.** Every change is saved straight away and is still there after a refresh and a restart.
+**R20.** Every change is saved straight away, for everyone, and is still there after a refresh and a restart.
 
-**R21.** The commands work the same on Mac, Linux and Windows, and need no internet to run:
-- `npm run dev` starts the app;
+**R21.** The commands work the same on Mac, Linux and Windows. All but `npm start` use local mode, need no internet and never touch Supabase:
+- `npm run dev` starts the app in local mode;
+- `npm start` builds the frontend and runs the app in shared mode, the way Render does;
 - `npm test` runs every test;
 - `npm run check` runs the formatting, lint, complexity, type, secret and coverage checks, then every test, and `npm run check:quick` does the same without the end-to-end tests;
 - `npm run format` fixes the formatting;
-- `npm run seed` asks for `yes`, then resets the data to the sample data, which also empties Recently deleted.
+- `npm run seed` asks for `yes`, then resets the local SQLite file to the sample data, which also empties Recently deleted. It can't reach the shared database.
 
-The database is filled with the sample data the first time the app starts.
+A database, local or shared, is filled with the sample data once, when its tables are first created.
 
 **R22.** The sample data is the book of one B2B SaaS salesperson:
 - about 60 organizations across 8 or more industries, and about 200 contacts with all three statuses;
@@ -167,7 +179,7 @@ The database is filled with the sample data the first time the app starts.
 
 Every date is set relative to the day the data is made, and the same seed gives the same data.
 
-**R23.** Every page and action responds within 200 ms, measured as in Concern 6, with 300 organizations, 1,000 contacts, 400 deals and 3,000 activities.
+**R23.** Every page and action responds within 200 ms, measured as in Concern 6, with 300 organizations, 1,000 contacts, 400 deals and 3,000 activities. This is for local mode. The app on Render is an exception (Concern 15).
 
 **R24.** It's designed for laptop and desktop screens from 1280 px wide. It still works, without looking broken, down to 1024 px, where the Deals table scrolls sideways inside its own panel and the page itself doesn't.
 
@@ -175,23 +187,56 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 **R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and other open tabs follow it (Concern 9). Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
 
+### Signing in
+
+**R26.** Signed out, every page shows the sign-in screen in place of the page, and every route under `/api` refuses with a 401. Signing in with an email and password opens the page that was asked for. A wrong email or password says "Wrong email or password." and doesn't say which. There's no sign-up page and no password reset: people are added, and passwords changed, in Supabase's dashboard (Concern 16).
+
+**R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser.
+
+**R28.** The backend checks the sign-in token on every request under `/api`. The browser holds only Supabase's address and the publishable key. The database's address and password stay on the server.
+
+**R29.** In local mode a made-up user is already signed in. Sign out shows the sign-in screen, which says it's local mode and takes any email and password. A reload signs the made-up user in again.
+
+### Working at the same time
+
+**R30.** A teammate's change appears on every open page within 5 seconds, without a refresh. It never changes what someone is typing in an open form, apart from a form on the page of a record that's just been deleted, and never moves a card out of the hand of someone dragging it (Concern 13).
+
+**R31.** Saving an Edit form is refused if someone else changed the record after the form was opened (Concern 12). The form stays open with what was typed, and says "Someone else changed this deal while you had it open. Copy anything you need, then close this and open it again.", with the record's own type.
+
+### Running on the web
+
+**R32.** The app runs on Render's free plan as one web service at its `onrender.com` address, described in `render.yaml`. FastAPI serves the built frontend and the API. The tables are set up when it starts. Render deploys a new version only once CI passes, and the Supabase settings are entered in Render, never written in a file that git keeps.
+
 ### Not in Accountable yet
 
-Sign-in, accounts or more than one user; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
+A sign-up page, a password reset, Google sign-in or magic links; roles and permissions (everyone can do everything); a record of who did what; moving local data to the shared database; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
 
 ## Design
 
 ### Architecture
 
+Shared mode, on Render or with `npm start`:
+
+```
+Browser ── React app ──▶ FastAPI (the built frontend and /api) ──▶ Postgres on Supabase
+   └── email and password ──▶ Supabase Auth ── token ──▶ back to the browser, sent with every /api request
+```
+
+Local mode, with `npm run dev`:
+
 ```
 Browser ── React app (Vite, port 5173) ── /api proxy ──▶ FastAPI (port 8000) ──▶ SQLite file
 ```
 
-- **`frontend/`** is React with TypeScript and Vite, an npm workspace of the root `package.json`. In development, Vite sends `/api` to the backend, so the browser only talks to one address.
-- **`backend/`** is FastAPI on Python 3.12, run with uv. `pyproject.toml` and `uv.lock` sit at the repo root. It uses SQLAlchemy Core with no raw SQL and Alembic for the database's structure, so later changes can be added as migrations.
-- **Database:** `data/accountable.db`, which git ignores. Its path comes from `ACCOUNTABLE_DB_PATH`, so the tests use a database of their own.
+- **`frontend/`** is React with TypeScript and Vite, an npm workspace of the root `package.json`. In local mode, Vite sends `/api` and `/config.json` to the backend, so the browser only talks to one address. In shared mode, FastAPI serves the built files from `frontend/dist`, and answers any page address with `index.html`.
+- **`backend/`** is FastAPI on Python 3.12, run with uv. `pyproject.toml` and `uv.lock` sit at the repo root. It uses SQLAlchemy Core with no raw SQL and Alembic for the database's structure, so later changes can be added as migrations. The one exception is the statement in a migration that turns on row-level security, which SQLAlchemy has no function for.
+- **Database:** in shared mode, Postgres on Supabase, reached through the session pooler, because Render has no IPv6 and Supabase's direct address needs it. In local mode, `data/accountable.db`, which git ignores. Its path comes from `ACCOUNTABLE_DB_PATH`, so the tests use a database of their own.
+- **Modes:** `python -m backend.run` starts shared mode and `python -m backend.run --local` starts local mode (Concern 14).
+- **Settings for shared mode:** `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, from the git-ignored `.env` on a computer and from Render's own settings there. `.env.example` lists them.
+- **Sign-in token:** the backend checks each token's signature against the public keys Supabase publishes, along with its issuer, audience and expiry, and refuses anonymous users. If it can't fetch the keys it answers 503, not 401, so a network fault doesn't sign anyone out.
 - **The root `package.json`:**
-  - `dev` starts both servers with `concurrently`;
+  - `dev` starts both servers in local mode with `concurrently`;
+  - `start` builds the frontend, then runs the backend in shared mode;
   - `seed` runs `uv run python -m backend.seed`;
   - `test` runs pytest, then Vitest, then Playwright, and fails if any of them fails.
 
@@ -213,10 +258,14 @@ Popular, well-supported libraries do the heavy lifting:
 | Icons | lucide-react |
 | Fonts, bundled for offline use | `@fontsource/instrument-sans`, `@fontsource/instrument-serif`, `@fontsource/jetbrains-mono` |
 | Sample data | Faker (Python), with a fixed seed |
+| Sign-in in the browser | `@supabase/supabase-js`, loaded only in shared mode |
+| Checking sign-in tokens | PyJWT with `cryptography` |
+| Postgres driver | psycopg 3 |
+| Reading `.env` | python-dotenv |
 
 ### Data model
 
-All tables have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), and `deleted_at` and `deletion_id` (both empty unless deleted).
+All tables but `deletions` and `changes` have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), and `deleted_at` and `deletion_id` (both empty unless deleted).
 
 | Table | Columns |
 | --- | --- |
@@ -225,10 +274,13 @@ All tables have `id` (integer key), `created_at` and `updated_at` (UTC timestamp
 | `deals` | `organization_id`, `contact_id` → contacts, `name`, `stage`, `furthest_stage`, `value_usd` (integer), `term_months`, `probability`, `close_date` (date), `position` (integer, place in its column) |
 | `activities` | `contact_id` or `deal_id` (exactly one), `type` (`note`, `call`, `email`, `stage_change`), `description`, `occurred_at`, `follow_up_date` (date), `done`, `from_stage`, `to_stage` |
 | `deletions` | `id`, `record_type`, `record_id`, `label`, `summary`, `deleted_at` |
+| `changes` | `id`, `version`: one row, whose number goes up with every save |
 
 - **Indexes:** every foreign key, `deals.stage` with `position`, `deals.created_at`, `deals.close_date`, `activities.follow_up_date` with `done`, `activities.occurred_at`, and `deleted_at` on each table.
 - **Soft delete:** a delete creates one `deletions` row and stamps its id on every record it takes. Undo and Restore clear the stamp on every record with that `deletion_id`. Every normal query leaves out rows with `deleted_at` set. Purging removes the stamped rows and the `deletions` row.
-- **Dates and time zone:** dates with no time, such as close and follow-up dates, are stored as plain dates. "Today", months and quarters use the computer's local time zone, since the browser and the server run on the same machine. The frontend works out period start and end dates and sends them to the API.
+- **Dates and time zone:** dates with no time, such as close and follow-up dates, are stored as plain dates. Moments, such as when an activity happened, are stored in UTC. "Today", months and quarters use the browser's time zone, which it sends with every request as `X-Time-Zone` (Concern 11). Without that header, the server's own time zone is used. The frontend works out period start and end dates and sends them to the API.
+- **Row-level security** is on for every table in the shared database, Alembic's own included, with no policies. That shuts out Supabase's public data API, which the publishable key could otherwise reach. The backend connects as the tables' owner, so it isn't affected.
+- **Saves:** every save first adds one to the number in `changes`, in the same transaction. Open pages watch that number (Concern 13). It also makes saves wait their turn, so two people dragging at once can't scramble a column. A save is finished before the API answers.
 
 ### API
 
@@ -236,6 +288,8 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /health` | Says the API is up, to someone signed in |
+| `GET /changes` | The number that goes up with every save |
 | `GET/POST /organizations`, `GET/PATCH/DELETE /organizations/{id}` | List with counts and open pipeline, create, read with contacts and deals, update, delete |
 | `GET/POST /contacts`, `GET/PATCH/DELETE /contacts/{id}` | Same pattern; read includes organization, deals and timeline |
 | `GET/POST /deals`, `GET/PATCH/DELETE /deals/{id}` | Same pattern; read includes TCV and timeline |
@@ -247,20 +301,24 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 | `GET /funnel?from=&to=` | Funnel rows for deals created in the range |
 
 - **Lists:** the list endpoints return every record in one response. With 1,000 contacts that's about 200 KB, and it makes search and sort instant in the browser.
-- **Errors:** validation errors return 422 with a message for each field, which the form shows under that field.
+- **Errors:** validation errors return 422 with a message for each field, which the form shows under that field. A missing or refused token returns 401, and the browser goes back to the sign-in screen.
+- **Refused saves:** organizations, contacts, deals and activities are sent with their `updated_at`. An Edit form sends it back as `seen_updated_at`, and a save whose value is out of date returns 409 (Concern 12).
+- **`GET /config.json`** sits outside `/api` and needs no sign-in, because the sign-in screen needs it. It says whether this is local mode and, in shared mode, gives Supabase's address and the publishable key, and nothing else.
 - **Business rules:** R3's stage rules, the furthest stage, deletes and restores all live in the backend, in plain functions in each feature's module, never in the frontend.
 
 ### Frontend structure
 
 - **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`.
+- **Sign-in:** the sign-in screen takes the place of the whole app, at the same address, until someone signs in. It has no address of its own.
 - **Top bar**, on the page background with no rule under it:
   - The Accountable wordmark on the left.
   - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a rounded pill on Panel. The current page's link is filled Ink with On ink text: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
-  - On the right, the mode button, then a "Recently deleted" icon link. The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
+  - On the right, the mode button, a "Recently deleted" icon link, then the Sign out button. The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
 - **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode. A switch saved in one tab reaches the others through the browser's `storage` event.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
 - **After a change,** the related queries refresh, so the dashboard reflects a deal marked Won or a new follow-up the next time it's shown.
+- **Teammates' changes** arrive the same way: when the number from `GET /changes` goes up, the queries on the open page refresh. That waits while a card is being dragged or a drop, a ticked follow-up or an Undo is still being saved.
 
 ### Visual design
 
@@ -349,6 +407,11 @@ Late and overdue use Raspberry:
 
 ### Screens
 
+**Sign in**
+- **Layout:** one panel in the middle of the page, up to 400 px wide, with the Accountable wordmark above it.
+- **In the panel:** the title "Sign in", Email, Password and a primary "Sign in" button across its width. The button says "Signing in…" while it works. A message about what went wrong sits above the button in Alert text.
+- **In local mode,** a line under the title says "Local mode: any email and password will do."
+
 **Dashboard**
 - **Header:** the title "Dashboard", with today's date under it in Instrument Serif.
 - **Row 1:** six tiles (R14), each with a big figure and a short label. The overdue follow-ups tile turns its figure red when it's above zero.
@@ -392,13 +455,15 @@ Late and overdue use Raspberry:
 
 | Layer | Tool | Covers |
 | --- | --- | --- |
-| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative |
-| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the contrast of every text and background token pair in both modes, read from `index.css` |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; no errors in the console |
+| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative, every API route refusing without a good token, shared mode refusing to start without its settings and local mode refusing to start on Render, dates following the browser's time zone, refused saves, the number in `changes` going up with every save |
+| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the sign-in screen, an open form keeping what was typed when its record changes, the contrast of every text and background token pair in both modes, read from `index.css` |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; signed out, every page showing the sign-in screen, with Supabase's answers made up by the test; two browsers seeing each other's changes and a refused save; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
 
+No test touches Supabase. The backend tests can also be run against a throwaway Postgres on this computer, which is how the differences between SQLite and Postgres are checked. `docs/STATUS.md` says how.
+
 ### When a change is done
 
-All of `npm run check` passes. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand in light and dark mode, with no errors in the console.
+All of `npm run check` passes. A change to the database, sign-in or how the app starts is also checked with `npm start`, signed in against Supabase. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand in light and dark mode, with no errors in the console.
