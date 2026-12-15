@@ -56,7 +56,7 @@ def shared_client(monkeypatch) -> TestClient:
     monkeypatch.delenv(settings.LOCAL_VARIABLE)
     monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
     monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
-    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "made-up-publishable")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
     use_keys(monkeypatch, PUBLISHED)
     return TestClient(app)
 
@@ -211,7 +211,7 @@ def test_config_for_shared_mode_is_only_what_the_browser_may_have(shared_client)
     assert response.json() == {
         "local": False,
         "supabase_url": SUPABASE_URL,
-        "publishable_key": "made-up-publishable",
+        "publishable_key": "sb_publishable_made-up",
     }
     assert response.headers["cache-control"] == "no-store"
 

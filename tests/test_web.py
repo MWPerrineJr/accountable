@@ -30,7 +30,7 @@ def shared_client(dist, monkeypatch) -> TestClient:
     monkeypatch.delenv(settings.LOCAL_VARIABLE)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:made-up@db.example/postgres")
     monkeypatch.setenv("SUPABASE_URL", "https://made-up.supabase.co")
-    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "made-up-publishable")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
     return TestClient(app)
 
 

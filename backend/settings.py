@@ -13,6 +13,7 @@ from dotenv import dotenv_values
 
 ENV_FILE = Path(__file__).parent.parent / ".env"
 LOCAL_VARIABLE = "ACCOUNTABLE_LOCAL"
+PUBLISHABLE_PREFIX = "sb_publishable_"
 SHARED_NAMES = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")
 
 
@@ -52,6 +53,12 @@ def shared() -> SharedSettings:
         raise SettingsError(
             f"Missing settings: {', '.join(missing)}. Add them to .env on a computer, or to "
             "the service's environment on Render. .env.example lists them."
+        )
+    # /config.json sends this key to everyone, and a secret key would open all the data.
+    if not values["SUPABASE_PUBLISHABLE_KEY"].startswith(PUBLISHABLE_PREFIX):
+        raise SettingsError(
+            f"SUPABASE_PUBLISHABLE_KEY must start with {PUBLISHABLE_PREFIX}, because browsers are "
+            "sent it. Copy the publishable key from Supabase: Project Settings, then API Keys."
         )
     return SharedSettings(
         database_url=values["DATABASE_URL"],

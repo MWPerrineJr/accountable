@@ -19,7 +19,7 @@ def shared_mode(monkeypatch) -> None:
     monkeypatch.delenv(settings.LOCAL_VARIABLE)
     monkeypatch.setenv("DATABASE_URL", f"postgresql://u:{PASSWORD}@db.example:5432/postgres")
     monkeypatch.setenv("SUPABASE_URL", "https://made-up.supabase.co")
-    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "made-up")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
 
 
 @pytest.mark.parametrize("scheme", ["postgres", "postgresql"])
@@ -42,6 +42,7 @@ def test_shared_mode_uses_postgres_over_ssl(monkeypatch, shared_mode, scheme) ->
         "postgresql://u:p@ss#1@db.example/postgres",
         "postgresql://u:p@ss#1@db.example:5432/postgres",
         "postgresql://u:p@ss/1@db.example/postgres",
+        "postgresql://u:p@ss/1?x@db.example/postgres",
         "p@ss#1",
         "https://p@ss#1.supabase.co",
     ],

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 // These run the real supabase-js against a made-up Supabase, so they notice if it changes.
 const SUPABASE = 'https://made-up.supabase.co'
-const STORAGE_KEY = 'sb-made-up-auth-token'
-const SHARED = { local: false, supabase_url: SUPABASE, publishable_key: 'made-up-publishable' }
+const STORAGE_KEY = 'accountable-sign-in'
+const SHARED = { local: false, supabase_url: SUPABASE, publishable_key: 'sb_publishable_made-up' }
 
 type Answer = { status: number; body?: unknown } | 'no connection'
 type Call = { url: string; method?: string; body?: unknown }
@@ -166,6 +166,26 @@ describe('shared mode', () => {
     expect(calls.at(-1)?.url).toContain('scope=local')
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(await auth.getToken()).toBeNull()
+  })
+})
+
+describe('signing out with a token that has run out', () => {
+  test.each<[string, Answer]>([
+    ['no connection', 'no connection'],
+    ['Supabase failing', { status: 503 }],
+  ])('is done at once, with %s', async (_name, reply) => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session('ann')))
+    answer({ '/config.json': { status: 200, body: SHARED }, [SUPABASE]: reply })
+    const auth = await load()
+    const seen: boolean[] = []
+    auth.onChange((signedIn) => seen.push(signedIn))
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(true))
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session('ann', -60)))
+    void auth.signOut()
+    // supabase-js would try to renew the token for about 25 seconds first.
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(false), { timeout: 500 })
   })
 })
 

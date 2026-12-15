@@ -64,7 +64,8 @@ def postgres_url(address: str) -> URL:
         raise unreadable from None
     # A bare @ or / in the password leaves part of it in the host or the database's name.
     readable = (
-        url.drivername in ("postgres", "postgresql")
+        address.count("@") == 1
+        and url.drivername in ("postgres", "postgresql")
         and re.fullmatch(r"[\w.-]+", url.host or "")
         and re.fullmatch(r"[\w-]+", url.database or "")
     )

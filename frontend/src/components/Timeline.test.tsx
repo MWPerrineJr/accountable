@@ -226,6 +226,28 @@ describe('Edit and delete', () => {
     expect(screen.getByRole('dialog', { name: 'Edit activity' })).toBeInTheDocument()
   })
 
+  test.each([
+    ['occurred_at', 'Check the date.'],
+    ['follow_up_date', 'Input should be a valid date'],
+  ])('a refused %s says why under the field, in both forms', async (field, message) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response(JSON.stringify({ errors: { [field]: message } }), { status: 422 }),
+      ),
+    )
+    renderWithProviders(<Timeline entries={[activity()]} contactId={3} />)
+    const log = screen.getByRole('form', { name: 'Log activity' })
+    await userEvent.type(within(log).getByRole('textbox', { name: /What happened/ }), 'Rang')
+    await userEvent.click(within(log).getByRole('button', { name: 'Log activity' }))
+    expect(await within(log).findByText(message)).toBeInTheDocument()
+
+    await openMenu('Edit', 'Rang Ann about the renewal')
+    const dialog = await screen.findByRole('dialog', { name: 'Edit activity' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText(message)).toBeInTheDocument()
+  })
+
   test('an edit needs a description', async () => {
     const fetchMock = mockApi({})
     renderWithProviders(<Timeline entries={[activity()]} contactId={3} />)

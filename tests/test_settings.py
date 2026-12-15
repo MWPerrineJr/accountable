@@ -10,7 +10,7 @@ from backend.settings import SettingsError
 SHARED = {
     "DATABASE_URL": "postgresql://postgres:made-up@db.example/postgres",
     "SUPABASE_URL": "https://env.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "made-up-publishable",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_made-up",
 }
 
 
@@ -65,6 +65,15 @@ def test_real_environment_wins_over_the_file(monkeypatch, tmp_path, shared_setti
 
 def test_the_database_address_is_kept_out_of_printed_settings(shared_settings) -> None:
     assert "made-up@db" not in repr(settings.shared())
+
+
+@pytest.mark.parametrize("key", ["sb_secret_made-up", "eyJ.made-up.service-role", "made-up"])
+def test_only_a_publishable_key_is_accepted(monkeypatch, shared_settings, key) -> None:
+    # Every browser is sent this key, signed in or not, and a secret one opens all the data.
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", key)
+    with pytest.raises(SettingsError, match="sb_publishable_") as refused:
+        settings.shared()
+    assert key not in str(refused.value)
 
 
 def test_local_mode_refuses_to_run_on_render(monkeypatch) -> None:

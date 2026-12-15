@@ -200,13 +200,13 @@ If a sign-in ends while someone is working, because they signed out in another t
 
 **R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser. Signing out works without a connection too, because the sign-in is removed from the browser before Supabase is told.
 
-**R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server. If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
+**R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets, and the app won't start with a key of any other kind in its place. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server. If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
 
 **R29.** In local mode a made-up user is already signed in. Sign out shows the sign-in screen, which says it's local mode and takes any email and password. A reload signs the made-up user in again.
 
 ### Working at the same time
 
-**R30.** A teammate's change appears on every open page within 5 seconds, without a refresh. It never changes what someone is typing in an open form, apart from a form on the page of a record that's just been deleted, and never moves a card out of the hand of someone dragging it (Concern 13).
+**R30.** A teammate's change appears on every open page within 5 seconds, without a refresh. A page that couldn't load because the server or the connection failed loads by itself within 5 seconds of it coming back. It never changes what someone is typing in an open form, apart from a form on the page of a record that's just been deleted, and never moves a card out of the hand of someone dragging it (Concern 13).
 
 **R31.** Saving an Edit form is refused if someone else changed the record after the form was opened (Concern 12). The form stays open with what was typed, and says "Someone else changed this deal while you had it open. Copy anything you need, then close this and open it again.", with the record's own type.
 

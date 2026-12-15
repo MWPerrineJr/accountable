@@ -16,7 +16,11 @@ afterEach(() => {
 
 function Deals() {
   const deals = useQuery({ queryKey: ['deals'], queryFn: api.deals })
-  return <p>Page open {deals.isSuccess && 'with deals'}</p>
+  return (
+    <p>
+      Page open {deals.isSuccess && 'with deals'} {deals.isError && 'with an error'}
+    </p>
+  )
 }
 
 let finishSave = () => {}
@@ -42,6 +46,23 @@ async function openApp(version: { now: number }) {
   renderWithProviders(<App />)
   await screen.findByText('Page open with deals')
   return { deals, changes }
+}
+
+/** The app with a page that couldn't load its data, though the number of saves could be read. */
+async function openBroken(status: number) {
+  const deals = vi.fn(() => {
+    if (status === 0) throw new TypeError('Failed to fetch')
+    return new Response('{}', { status })
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/deals' ? deals() : new Response(JSON.stringify({ version: 1 })),
+    ),
+  )
+  renderWithProviders(<App />)
+  await screen.findByText('Page open with an error')
+  return { deals }
 }
 
 const poll = () => act(() => vi.advanceTimersByTimeAsync(POLL_MS))
@@ -92,6 +113,22 @@ describe('useLiveUpdates', () => {
     expect(deals).toHaveBeenCalledTimes(1)
     await act(async () => finishSave())
     await waitFor(() => expect(deals).toHaveBeenCalledTimes(2))
+  })
+
+  test.each([0, 500, 503])('a page that failed with %i is asked for again', async (status) => {
+    const { deals } = await openBroken(status)
+    deals.mockImplementation(() => new Response('[]'))
+    await poll()
+    await screen.findByText('Page open with deals')
+    await poll()
+    expect(deals).toHaveBeenCalledTimes(2)
+  })
+
+  test('a page whose record is gone is not asked for again', async () => {
+    const { deals } = await openBroken(404)
+    await poll()
+    await poll()
+    expect(deals).toHaveBeenCalledTimes(1)
   })
 
   test('if the number cannot be read the page still opens, and refreshes once it can', async () => {

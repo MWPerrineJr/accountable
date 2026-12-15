@@ -396,7 +396,7 @@ services:
   - signed in, add, edit, move, delete and undo all work, with two people signed in;
   - with the publishable key, Supabase's data API returns no rows from any table, and signing up is refused;
   - Supabase's security advisor has no errors. It will note that row-level security is on with no policies, which is what we want.
-- [ ] **Step 3: Review** the branch against `docs/REVIEW.md` and fix every Important finding.
+- [x] **Step 3: Review** the branch against `docs/REVIEW.md` and fix every Important finding.
 - [ ] **Step 4: By hand,** in Chrome, in light and dark mode, as the spec's "When a change is done" says.
 - [ ] **Step 5: Deploy, only when the user says so.** The user merges and pushes to their fork, checks GitHub Actions is turned on there, and creates the Blueprint in Render, which asks for the three settings. Then repeat Step 2's checks at the `onrender.com` address, and look at the dates from a browser in an American time zone.
 - [ ] **Step 6:** Follow `docs/IMPROVE.md`, then update this plan and `docs/STATUS.md`.

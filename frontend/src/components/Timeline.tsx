@@ -140,19 +140,25 @@ function LogActivityForm({ contactId, dealId }: { contactId?: number; dealId?: n
         />
       </Field>
       <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
-        <Field id="activity-when" label="When">
+        <Field id="activity-when" label="When" error={errors.occurred_at?.message}>
           <Input
             id="activity-when"
             type="datetime-local"
             className="bg-panel"
+            aria-invalid={!!errors.occurred_at}
             {...form.register('occurred_at')}
           />
         </Field>
-        <Field id="activity-follow-up" label="Follow up on (optional)">
+        <Field
+          id="activity-follow-up"
+          label="Follow up on (optional)"
+          error={errors.follow_up_date?.message}
+        >
           <Input
             id="activity-follow-up"
             type="date"
             className="bg-panel"
+            aria-invalid={!!errors.follow_up_date}
             {...form.register('follow_up_date')}
           />
         </Field>
@@ -227,11 +233,25 @@ function EditActivityDialog({ activity, onClose }: { activity: Activity; onClose
         />
       </Field>
       <div className="grid grid-cols-2 gap-4">
-        <Field id="edit-activity-when" label="When">
-          <Input id="edit-activity-when" type="datetime-local" {...form.register('occurred_at')} />
+        <Field id="edit-activity-when" label="When" error={errors.occurred_at?.message}>
+          <Input
+            id="edit-activity-when"
+            type="datetime-local"
+            aria-invalid={!!errors.occurred_at}
+            {...form.register('occurred_at')}
+          />
         </Field>
-        <Field id="edit-activity-follow-up" label="Follow up on">
-          <Input id="edit-activity-follow-up" type="date" {...form.register('follow_up_date')} />
+        <Field
+          id="edit-activity-follow-up"
+          label="Follow up on"
+          error={errors.follow_up_date?.message}
+        >
+          <Input
+            id="edit-activity-follow-up"
+            type="date"
+            aria-invalid={!!errors.follow_up_date}
+            {...form.register('follow_up_date')}
+          />
         </Field>
       </div>
     </FormDialog>

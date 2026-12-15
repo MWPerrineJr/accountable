@@ -29,7 +29,7 @@ function makeSession(name: string, expiresIn = 3600) {
 async function useSharedMode(context: BrowserContext): Promise<void> {
   await context.route('**/config.json', (route) =>
     route.fulfill({
-      json: { local: false, supabase_url: SUPABASE, publishable_key: 'made-up-publishable' },
+      json: { local: false, supabase_url: SUPABASE, publishable_key: 'sb_publishable_made-up' },
     }),
   )
   await context.route('**/auth/v1/token*', (route) => {
@@ -134,7 +134,7 @@ test.describe('shared mode', () => {
   test('a laptop waking after the token ran out stays signed in', async ({ page }) => {
     await page.goto('/')
     await page.evaluate(
-      (session) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session)),
+      (session) => localStorage.setItem('accountable-sign-in', JSON.stringify(session)),
       makeSession('old', -60),
     )
     const requests = apiRequests(page)

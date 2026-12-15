@@ -15,11 +15,16 @@ export type AuthClient = {
 
 type Config = { local: true } | { local: false; supabase_url: string; publishable_key: string }
 
+/** Where supabase-js keeps the sign-in in local storage. */
+const STORAGE_KEY = 'accountable-sign-in'
+
 /** The tokens themselves stay with supabase-js: it keeps them in local storage and renews them. */
 async function supabaseAuth(url: string, publishableKey: string): Promise<AuthClient> {
   // Loaded only here, so local mode starts as fast as it did without it.
   const { createClient, isAuthRetryableFetchError } = await import('@supabase/supabase-js')
-  const { auth } = createClient(url, publishableKey, { auth: { detectSessionInUrl: false } })
+  const { auth } = createClient(url, publishableKey, {
+    auth: { detectSessionInUrl: false, storageKey: STORAGE_KEY },
+  })
 
   return {
     local: false,
@@ -39,9 +44,14 @@ async function supabaseAuth(url: string, publishableKey: string): Promise<AuthCl
       throw new Error("Couldn't sign in. Try again in a moment.")
     },
     async signOut() {
+      // Taken away first: supabase-js would try to renew a token that has run out before
+      // signing out, which takes about 25 seconds without a connection.
+      const stored = localStorage.getItem(STORAGE_KEY)
+      localStorage.removeItem(STORAGE_KEY)
       // 'local' is this browser. The default would sign out the person's other devices too.
-      // The sign-in is gone from here even if Supabase can't be told, so an error is no failure.
       await auth.signOut({ scope: 'local' })
+      // Then Supabase is told. The sign-in is gone from here even if it can't be.
+      if (stored) await auth.admin.signOut(JSON.parse(stored).access_token, 'local')
     },
     onChange(listener) {
       const { data } = auth.onAuthStateChange((_event, session) => listener(session !== null))
