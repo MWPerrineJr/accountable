@@ -2,7 +2,9 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { getJson } from './helpers'
 
-const WIDTHS = [1280, 1024]
+/** From here up the board's columns fit, and the top bar shows its side labels. */
+const WIDE = 1440
+const WIDTHS = [WIDE, 1280, 1024]
 
 async function pages(page: Page): Promise<string[]> {
   const [organization] = await getJson<{ id: number }[]>(page.request, '/organizations')
@@ -15,6 +17,7 @@ async function pages(page: Page): Promise<string[]> {
     '/contacts',
     '/organizations',
     '/deleted',
+    '/people',
     `/organizations/${organization.id}`,
     `/contacts/${contact.id}`,
     `/deals/${deal.id}`,
@@ -38,12 +41,12 @@ for (const width of WIDTHS) {
       expect(await sidewaysScroll(page), `${path} scrolls sideways`).toBe(0)
     }
 
-    // The board scrolls inside itself once its six columns don't fit.
+    // The board scrolls inside itself when its six columns don't fit.
     await page.goto('/pipeline')
     const board = page.getByTestId('board')
     await expect(board).toBeVisible()
     const overflow = await board.evaluate((element) => element.scrollWidth - element.clientWidth)
-    expect(overflow).toBeGreaterThan(0)
+    expect(overflow > 0).toBe(width < WIDE)
   })
 }
 
@@ -55,9 +58,9 @@ for (const width of WIDTHS) {
     const inner = await page.evaluate(() => document.documentElement.clientWidth)
     expect(Math.abs(menu!.x + menu!.width / 2 - inner / 2)).toBeLessThanOrEqual(2)
 
-    // From 1280 px the names show. Below that only the icons do, with the name as a tooltip.
-    const labelled = width >= 1280
-    for (const name of ['Recently deleted', 'Sign out']) {
+    // From 1440 px the names show. Below that only the icons do, with the name as a tooltip.
+    const labelled = width >= WIDE
+    for (const name of ['People', 'Recently deleted', 'Sign out']) {
       const item = page.getByRole('banner').getByLabel(name)
       await expect(item).toBeVisible()
       await expect(item.getByText(name)).toBeVisible({ visible: labelled })

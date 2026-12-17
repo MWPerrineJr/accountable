@@ -14,6 +14,7 @@ import DealPage from '@/pages/DealPage'
 import Deals from '@/pages/Deals'
 import OrganizationPage from '@/pages/OrganizationPage'
 import Organizations from '@/pages/Organizations'
+import People from '@/pages/People'
 import Pipeline from '@/pages/Pipeline'
 import RecentlyDeleted from '@/pages/RecentlyDeleted'
 
@@ -48,6 +49,7 @@ const router = createBrowserRouter([
       { path: '/organizations', element: <Organizations /> },
       { path: '/organizations/:id', element: <OrganizationPage /> },
       { path: '/deleted', element: <RecentlyDeleted /> },
+      { path: '/people', element: <People /> },
     ],
   },
 ])

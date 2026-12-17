@@ -1,8 +1,9 @@
-import { LogOut, Trash2 } from 'lucide-react'
+import { LogOut, Trash2, Users, type LucideIcon } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { NavLink } from 'react-router'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAuth } from '@/lib/auth'
+import { useMe } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -15,24 +16,41 @@ const LINKS = [
 ]
 
 const SIDE_ITEM =
-  'flex items-center gap-2 font-medium whitespace-nowrap text-muted-text hover:text-ink max-xl:size-8 max-xl:justify-center'
+  'flex items-center gap-2 font-medium whitespace-nowrap text-muted-text hover:text-ink max-wide:size-8 max-wide:justify-center'
 
-/** The name as a tooltip, where only the icon shows: below 1280 px the labels don't fit. */
+/** The name as a tooltip, where only the icon shows: below 1440 px the labels don't fit. */
 function NamedWhenNarrow({ name, children }: { name: string; children: ReactElement }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className="xl:hidden">{name}</TooltipContent>
+      <TooltipContent className="wide:hidden">{name}</TooltipContent>
     </Tooltip>
+  )
+}
+
+function SideLink({ to, name, icon: Icon }: { to: string; name: string; icon: LucideIcon }) {
+  return (
+    <NamedWhenNarrow name={name}>
+      <NavLink
+        to={to}
+        aria-label={name}
+        // Not NavLink's function form: the tooltip around it would turn that into text.
+        className={cn(SIDE_ITEM, 'aria-[current=page]:text-ink')}
+      >
+        <Icon className="size-4" aria-hidden />
+        <span className="max-wide:hidden">{name}</span>
+      </NavLink>
+    </NamedWhenNarrow>
   )
 }
 
 /**
  * The wordmark, the menu pill with the current page filled Ink, and on the right the mode
- * button, Recently deleted and Sign out.
+ * button, People for managers, Recently deleted and Sign out.
  */
 export function TopBar() {
   const { signOut } = useAuth()
+  const me = useMe()
   return (
     <header className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
       <NavLink to="/" className="text-xl font-bold tracking-tight">
@@ -55,19 +73,10 @@ export function TopBar() {
           </NavLink>
         ))}
       </nav>
-      <div className="flex items-center gap-4 justify-self-end max-xl:gap-1">
+      <div className="flex items-center gap-4 justify-self-end max-wide:gap-1">
         <ThemeToggle />
-        <NamedWhenNarrow name="Recently deleted">
-          <NavLink
-            to="/deleted"
-            aria-label="Recently deleted"
-            // Not NavLink's function form: the tooltip around it would turn that into text.
-            className={cn(SIDE_ITEM, 'aria-[current=page]:text-ink')}
-          >
-            <Trash2 className="size-4" aria-hidden />
-            <span className="max-xl:hidden">Recently deleted</span>
-          </NavLink>
-        </NamedWhenNarrow>
+        {me.role === 'manager' && <SideLink to="/people" name="People" icon={Users} />}
+        <SideLink to="/deleted" name="Recently deleted" icon={Trash2} />
         <NamedWhenNarrow name="Sign out">
           <button
             type="button"
@@ -76,7 +85,7 @@ export function TopBar() {
             className={SIDE_ITEM}
           >
             <LogOut className="size-4" aria-hidden />
-            <span className="max-xl:hidden">Sign out</span>
+            <span className="max-wide:hidden">Sign out</span>
           </button>
         </NamedWhenNarrow>
       </div>

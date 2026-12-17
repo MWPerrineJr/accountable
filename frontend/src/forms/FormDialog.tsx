@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError } from '@/api'
@@ -18,28 +18,45 @@ const CONFLICT = 409
 const NOT_FOUND = 404
 const OUT_OF_DATE = [CONFLICT, NOT_FOUND]
 
-/** The Add and Edit dialog around a form. */
+type SubmitButton = {
+  label: string
+  savingLabel: string
+  variant?: ComponentProps<typeof Button>['variant']
+}
+
+const SAVE: SubmitButton = { label: 'Save', savingLabel: 'Saving…' }
+
+/** The Add and Edit dialog around a form, and any other that asks for something to be typed. */
 export function FormDialog({
   open,
   onOpenChange,
   title,
+  description,
   onSubmit,
+  submitButton = SAVE,
   saving,
+  staysOpenWhileSaving = false,
   formError,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
+  /** A line under the title, for a dialog that asks before it does something. */
+  description?: string
   onSubmit: () => void
+  submitButton?: SubmitButton
   saving: boolean
+  /** For a save whose answer has to be seen, or that mustn't be started again meanwhile. */
+  staysOpenWhileSaving?: boolean
   formError?: string
   children: ReactNode
 }) {
+  const isHeldOpen = staysOpenWhileSaving && saving
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => !isHeldOpen && onOpenChange(next)}>
       {/* Radix focuses the first field when the dialog opens, so no field needs autoFocus. */}
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" showCloseButton={!isHeldOpen}>
         <form
           noValidate
           onSubmit={(event) => {
@@ -50,7 +67,9 @@ export function FormDialog({
         >
           <DialogHeader>
             <DialogTitle className="text-lg">{title}</DialogTitle>
-            <DialogDescription className="sr-only">Fields marked * are required.</DialogDescription>
+            <DialogDescription className={description ? undefined : 'sr-only'}>
+              {description} <span className="sr-only">Fields marked * are required.</span>
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">{children}</div>
           {formError && (
@@ -59,11 +78,16 @@ export function FormDialog({
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isHeldOpen}
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
+            <Button type="submit" variant={submitButton.variant} disabled={saving}>
+              {saving ? submitButton.savingLabel : submitButton.label}
             </Button>
           </DialogFooter>
         </form>

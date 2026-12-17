@@ -45,6 +45,9 @@
   /* The edge of a card being dragged: none in light mode, where its shadow lifts it. */
   --color-lift-edge: transparent;
 
+  /* 1440 px, from which the top bar's side labels fit (Concern 18). */
+  --breakpoint-wide: 90rem;
+
   --radius-panel: 14px;
   --radius-card: 12px;
   /* Tailwind copies a shadow's color into its class, so each color is its own variable,
