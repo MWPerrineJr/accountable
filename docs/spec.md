@@ -14,7 +14,7 @@ Accountable is a business management system: a sales CRM that will grow into a f
 
 What matters most to the person using it: it does what they need, it's easy to use, and it's fast. A tool that works but is slow or awkward is a failure. The sales funnel is the heart of the product: the view a salesperson at a live SaaS business checks every morning.
 
-It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, and four kinds of record: organizations, contacts, deals and activities. Two outside services are involved: Supabase, for the database and sign-in, and Render, which runs the app.
+It has five sections (Dashboard, Pipeline, Deals, Contacts and Organizations), a Recently deleted page, a People page for managers, and four kinds of record: organizations, contacts, deals and activities. Two outside services are involved: Supabase, for the database and sign-in, and Render, which runs the app.
 
 Accountable runs in one of two modes:
 - **Shared mode** is what the team uses: signed in through Supabase, with the data in Supabase. It's how Render runs it, and how `npm start` runs it on a computer.
@@ -47,9 +47,10 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 13. **Seeing a teammate's change.** Each open page asks every 3 seconds whether anything has changed, and reloads its data only if something has. It stops asking while its tab is hidden and asks at once when the tab is shown again. An open form keeps what it opened with, so nothing arriving changes what someone is typing, and the board holds still while a card is being dragged. The one exception: if a teammate deletes the record whose page you're on, the page says the record was deleted, and a form open on that page closes with it.
 14. **The made-up user must never reach the web.** Shared mode is the default, and it refuses to start without its Supabase settings. Local mode has to be asked for, answers only on this computer, and refuses to start on Render. It always uses the SQLite file, even when the Supabase settings are there, and so does `npm run seed`.
 15. **Speed on Render.** The free plan stops the app after 15 minutes with no visits, and the next visit waits about a minute while it starts. Every action also crosses the internet. So the targets in R23 and Concern 6 are measured in local mode, and the app on Render has no target.
-16. **Who can sign in.** The publishable key is public, so anyone could use it to create an account if Supabase allowed that. New sign-ups are therefore turned off in Supabase, and people are added in its dashboard. Someone removed there can't sign in again, but a page they already have open can keep working for up to an hour, until its token runs out.
+16. **Who can sign in.** The publishable key is public, so anyone could use it to create an account if Supabase allowed that. New sign-ups are therefore turned off in Supabase, and managers add people on the People page (R34), where the server creates the sign-in with the secret key. Someone removed there can't sign in again, and the server looks the person up on every request, so a page they already have open is refused at once and doesn't keep working until its token runs out. Supabase's "Require current password when changing password" setting must be on, so a signed-in laptop can't change a password by calling Supabase directly (R36). Someone who already has a sign-in in Supabase, such as one made in its dashboard, keeps it and becomes a sales rep the first time they open Accountable.
 17. **Keeping the shared data safe.** On Supabase's free plan, a project that's hardly used for a week is paused, and Accountable can't start until someone resumes it in Supabase's dashboard, within 90 days. The free plan has no backups to restore from either, so a copy has to be taken by hand with Supabase's command-line tool. Recently deleted brings back a delete from the last 30 days, but not an edit. Supabase's paid plan has daily backups and doesn't pause.
-18. **Room in the top bar.** With Sign out added, the labels no longer fit at 1024 px: the menu is pushed 73 px off centre. So below 1280 px wide, Recently deleted and Sign out show their icons only. Their names are still there for screen readers, and as a tooltip. From 1280 px up, both labels show and the menu stays centred.
+18. **Room in the top bar.** With Sign out, and for managers People, added, the labels no longer fit at narrower widths: they push the menu off centre. So below 1440 px wide, People, Recently deleted and Sign out show their icons only. Their names are still there for screen readers, and as a tooltip. From 1440 px up, every label shows and the menu stays centred.
+19. **MANAGER_EMAIL only counts while there's no manager.** While the people table has no manager, whoever signs in with that email, ignoring capitals, becomes a manager, whether or not they were already listed as a sales rep. After that the setting does nothing, and roles change on the People page only. It's also the way back in if the shared data is ever emptied.
 
 ## Requirements
 
@@ -187,7 +188,7 @@ Every date is set relative to the day the data is made, and the same seed gives 
 
 ### Light and dark mode
 
-**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and after signing out, and other open tabs follow it (Concern 9). The sign-in screen has no mode button and uses the saved choice. Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
+**R25.** A button in the top bar switches every page between light and dark mode, charts included. Light mode is the default. The choice is remembered in this browser after a reload or a restart, and after signing out, and other open tabs follow it (Concern 9). The sign-in and Choose your password screens have no mode button and use the saved choice. Text is easy to read in both modes: at least 4.5:1 for small text and 3:1 for large text (Concern 10), apart from the places kept as they were before dark mode (Concern 7).
 
 ### Signing in
 
@@ -196,13 +197,13 @@ Every date is set relative to the day the data is made, and the same seed gives 
 - no connection: "Couldn't reach the sign-in service. Check your connection and try again.";
 - anything else: "Couldn't sign in. Try again in a moment."
 
-If a sign-in ends while someone is working, because they signed out in another tab or were removed, the sign-in screen takes over and anything typed but not saved is lost. There's no sign-up page and no password reset: people are added, and passwords changed, in Supabase's dashboard (Concern 16).
+If a sign-in ends while someone is working, because they signed out in another tab or were removed, the sign-in screen takes over and anything typed but not saved is lost. There's no sign-up page and no "forgot password": managers add people and reset passwords on the People page (R34, Concern 16). A removed person can't sign in, and their open pages are refused at once with a 401, so the sign-in screen takes over.
 
 **R27.** A Sign out button sits in the top bar. It signs out this browser, its other tabs included, and not the person's other devices. Signing out clears the data the page was holding. A signed-in person stays signed in after a reload or a restart of the browser. Signing out works without a connection too, because the sign-in is removed from the browser before Supabase is told.
 
-**R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets, and the app won't start with a key of any other kind in its place. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server. If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
+**R28.** The backend checks the sign-in token on every request under `/api`. The publishable key is the only Supabase key the browser ever gets, and the app won't start with a key of any other kind in its place. Besides that it holds Supabase's address and the person's own sign-in, which Supabase's library keeps in local storage. The database's address and password stay on the server, and so does Supabase's secret key, which the server uses to create and remove sign-ins and to check passwords. The secret key is never in the browser, a log, an answer or a file git keeps. The server also looks up who the person is and what they may do on every request (R33). If the server can't check a token because Supabase doesn't answer, the person stays signed in and a message says "Couldn't check your sign-in. Try again in a moment."
 
-**R29.** In local mode a made-up user is already signed in. Sign out shows the sign-in screen, which says it's local mode and takes any email and password. A reload signs the made-up user in again.
+**R29.** In local mode a made-up user is already signed in. Sign out shows the sign-in screen, which says it's local mode and takes any email and password. A reload signs the made-up user in again. The made-up user is a manager, so the People page can be tried. Adding, resetting and removing people there make no request to Supabase, and any password is accepted except `wrong`, so a refusal can be tried too.
 
 ### Working at the same time
 
@@ -214,9 +215,42 @@ If a sign-in ends while someone is working, because they signed out in another t
 
 **R32.** The app runs on Render's free plan as one web service at its `onrender.com` address, described in `render.yaml`. FastAPI serves the built frontend and the API. The tables are set up when it starts. Render deploys a new version only once CI passes, and the Supabase settings are entered in Render, never written in a file that git keeps.
 
+### Roles and people
+
+**R33. Roles.** Everyone is a manager or a sales rep, shown as "Manager" and "Sales rep". Only managers can see or change people, and the server refuses anyone else with a 403 and "Only a manager can do this." Everything else is open to both. The server looks the person up on every request under `/api`, so a removal, a reset or a new role counts on their very next request. Someone with a sign-in but no row yet becomes a sales rep when they first open Accountable, apart from the first manager (Concern 19). A rep opening `/people` sees "Only managers can see this page."
+
+**R34. People page.** Managers have a People link in the top bar and a page that lists everyone who hasn't been removed, by name, with their name, email and role. Their own row is marked "(you)".
+- **Add person:** name (required), email and role (Sales rep by default). The server makes a temporary password like `Kf7m-Qz3p-Wn8x` and shows it once, with a Copy button, to pass on. Once the dialog is closed it can't be seen again, and no email is sent. Accountable never stores or logs it.
+- **Edit:** changes a person's name or role. On their own row, a manager can change the name only.
+- **Reset password:** gives a new temporary password, shown once in the same way, and signs the person out everywhere (R36). They choose their own at their next sign-in (R35).
+- **Remove:** the person loses access at once and their sign-in is deleted. The records they worked on stay. To come back, they're added again, and their email can be used again.
+- **Change password:** only on a manager's own row. They give their current password and a new one. Every other device they're signed in on is signed out, and this browser stays signed in.
+- **Email:** spaces around it are ignored and it's kept in lower case. Someone's email can't be used twice.
+- **Never without a manager:** a manager can't remove themselves, change their own role or reset their own password (they use Change password), and the last manager can't be taken away, even by two managers acting at the same moment.
+- **Messages,** shown under the field they're about where there is one:
+  - an email that isn't valid, under Email: "Enter an email address.";
+  - an email already in use, under Email: "Someone with this email already has a sign-in. If they're not listed here, they will be once they sign in.";
+  - a blank name: "Required.";
+  - resetting yourself, 409: "Use Change password for your own.";
+  - removing yourself or changing your own role, 409: "You can't remove yourself or change your own role. Another manager can.";
+  - taking away the last manager, 409: "Accountable needs at least one manager.";
+  - a new password under 8 characters: "Use at least 8 characters.";
+  - a new password the same as the one in use: "Choose a different password from the one you have now.";
+  - Supabase not answering, 503, with nothing saved: "Couldn't reach the sign-in service. Try again in a moment."
+
+**R35. Choosing a password.** After being added or reset, a person sees only the "Choose your password" screen until they've chosen one. They give the temporary password and a new one of at least 8 characters, different from it. The server refuses every other `/api` route but `GET /me` and `POST /me/password` with a 403 and "Choose your own password first.", so the screen can't be skipped by calling the API. Once chosen, this browser stays signed in and opens the page that was asked for. A manager's own password, and that of anyone who already had a sign-in, is theirs from the start.
+
+**R36. A lost or stolen laptop.** Someone holding a laptop that's still signed in must not be able to reset or change anyone's password, or add themselves a way back in. Four rules:
+- **Every change to people asks for the manager's own password,** each time: adding, editing, resetting and removing. Being signed in isn't enough.
+- **Choosing or changing a password asks for the current one** (the temporary one, for someone new or reset).
+- **Five wrong passwords in a row sign that person out everywhere,** and the fifth answers 401. A blank one isn't counted, and a right one sets the count back to 0.
+- **A reset cuts the laptop off at once.** Its open pages are refused with a 401 and show the sign-in screen, never the Choose your password screen, and only someone who knows the temporary password can sign in.
+
+The server checks the password with Supabase each time, so the checks can't be skipped by calling it directly. A wrong password is a 422 under the password field with "Wrong password."; a missing or blank one is "Required." A typed password is never stored, logged or repeated in an answer. Until a manager resets the password, a laptop that's still signed in can see and edit records, as its owner could, so the sooner it's reported, the better.
+
 ### Not in Accountable yet
 
-A sign-up page, a password reset, Google sign-in or magic links; roles and permissions (everyone can do everything); a record of who did what; moving local data to the shared database; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
+A sign-up page, a "forgot password" link, Google sign-in or magic links; deal owners, or records only some people can see; a record of who did what; emailed invitations; a Change password button for sales reps (a manager resets theirs); signing people out after a time without use; restoring a removed person (they're added again instead); moving local data to the shared database; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
 
 ## Design
 
@@ -227,6 +261,7 @@ Shared mode, on Render or with `npm start`:
 ```
 Browser ── React app ──▶ FastAPI (the built frontend and /api) ──▶ Postgres on Supabase
    └── email and password ──▶ Supabase Auth ── token ──▶ back to the browser, sent with every /api request
+FastAPI ── secret key, to add and remove people and check passwords ──▶ Supabase Auth
 ```
 
 Local mode, with `npm run dev`:
@@ -235,13 +270,17 @@ Local mode, with `npm run dev`:
 Browser ── React app (Vite, port 5173) ── /api proxy ──▶ FastAPI (port 8000) ──▶ SQLite file
 ```
 
+In local mode nothing reaches Supabase: a stand-in takes the place of Supabase's Auth API and makes no request.
+
 - **`frontend/`** is React with TypeScript and Vite, an npm workspace of the root `package.json`. In local mode, Vite sends `/api` and `/config.json` to the backend, so the browser only talks to one address. In shared mode, FastAPI serves the built files from `frontend/dist`, and answers any page address with `index.html`.
 - **`backend/`** is FastAPI on Python 3.12, run with uv. `pyproject.toml` and `uv.lock` sit at the repo root. It uses SQLAlchemy Core with no raw SQL and Alembic for the database's structure, so later changes can be added as migrations. The one exception is the statement in a migration that turns on row-level security, which SQLAlchemy has no function for.
 - **Database:** in shared mode, Postgres on Supabase, reached through the session pooler, because Render has no IPv6 and Supabase's direct address needs it. In local mode, `data/accountable.db`, which git ignores. Its path comes from `ACCOUNTABLE_DB_PATH`, so the tests use a database of their own.
 - **Modes:** `python -m backend.run` starts shared mode and `python -m backend.run --local` starts local mode (Concern 14).
-- **`render.yaml`** describes the service on Render: the free plan, how to build and start it, a 3.12 release in `PYTHON_VERSION`, and deploys only once CI passes. It names the three settings below without their values, which are entered in Render. Render's health check asks for `/`, since every route under `/api` needs a sign-in.
-- **Settings for shared mode:** `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, from the git-ignored `.env` on a computer and from Render's own settings there. `.env.example` lists them.
-- **Sign-in token:** the backend checks each token's signature against the public keys Supabase publishes, along with its issuer, audience and expiry, and refuses anonymous users. If it can't fetch the keys it answers 503, not 401, so a network fault doesn't sign anyone out.
+- **`render.yaml`** describes the service on Render: the free plan, how to build and start it, a 3.12 release in `PYTHON_VERSION`, and deploys only once CI passes. It names the five settings below without their values, which are entered in Render. Render's health check asks for `/`, since every route under `/api` needs a sign-in.
+- **Settings for shared mode:** `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL`, from the git-ignored `.env` on a computer and from Render's own settings there. `.env.example` lists them. The secret key starts with `sb_secret_`, and the app won't start with a key of another kind in its place. It goes to Supabase in the `apikey` header only, never in `Authorization: Bearer`. `MANAGER_EMAIL` names the first manager (Concern 19).
+- **Sign-in token:** the backend checks each token's signature against the public keys Supabase publishes, along with its issuer, audience and expiry, and refuses anonymous users. If it can't fetch the keys it answers 503, not 401, so a network fault doesn't sign anyone out. It then looks the person up in `people` (R33): a removed person, and a token issued before `signed_out_at` that isn't from `kept_session`, are refused with a 401.
+- **Sign-ins:** `backend/sign_ins.py` is the only file that calls Supabase's Auth API, with `urllib` from the standard library. It creates and removes sign-ins with the secret key, and checks a person's password by signing in with it using the publishable key and then closing that extra session.
+- **Order in a route:** a person's own password is checked before the route reads or writes the database, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's asked last, so if it fails the database change is undone. Adding someone is the one exception: the row needs the id Supabase gives, so the route checks everything it can, creates the sign-in, then inserts the row.
 - **The root `package.json`:**
   - `dev` starts both servers in local mode with `concurrently`;
   - `start` builds the frontend, then runs the backend in shared mode;
@@ -268,12 +307,13 @@ Popular, well-supported libraries do the heavy lifting:
 | Sample data | Faker (Python), with a fixed seed |
 | Sign-in in the browser | `@supabase/supabase-js`, loaded only in shared mode |
 | Checking sign-in tokens | PyJWT with `cryptography` |
+| Adding and removing sign-ins in Supabase | `urllib`, from the standard library |
 | Postgres driver | psycopg 3 |
 | Reading `.env` | python-dotenv |
 
 ### Data model
 
-All tables but `deletions` and `changes` have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), and `deleted_at` and `deletion_id` (both empty unless deleted).
+All tables but `deletions`, `changes` and `people` have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), and `deleted_at` and `deletion_id` (both empty unless deleted). `people` has `id`, `created_at` and `updated_at` too, but no `deleted_at`.
 
 | Table | Columns |
 | --- | --- |
@@ -283,9 +323,11 @@ All tables but `deletions` and `changes` have `id` (integer key), `created_at` a
 | `activities` | `contact_id` or `deal_id` (exactly one), `type` (`note`, `call`, `email`, `stage_change`), `description`, `occurred_at`, `follow_up_date` (date), `done`, `from_stage`, `to_stage` |
 | `deletions` | `id`, `record_type`, `record_id`, `label`, `summary`, `deleted_at` |
 | `changes` | `id`, `version`: one row, whose number goes up with every save |
+| `people` | `auth_id` (Supabase's id for the sign-in, unique), `name`, `email`, `role` (`manager`, `rep`), `must_change_password`, `wrong_passwords` (in a row), `signed_out_at`, `kept_session`, `removed_at` |
 
 - **Indexes:** every foreign key, `deals.stage` with `position`, `deals.created_at`, `deals.close_date`, `activities.follow_up_date` with `done`, `activities.occurred_at`, and `deleted_at` on each table.
 - **Soft delete:** a delete creates one `deletions` row and stamps its id on every record it takes. Undo and Restore clear the stamp on every record with that `deletion_id`. Every normal query leaves out rows with `deleted_at` set. Purging removes the stamped rows and the `deletions` row.
+- **People:** a removal sets `removed_at` and keeps the row, and deletes the Supabase sign-in. Removed people are left out of the People page and the email checks, and aren't in Recently deleted. A person's row is made, with role `rep`, the first time their token is seen. Signing someone out everywhere sets `signed_out_at` to now, and a token issued before it is refused, unless it belongs to `kept_session`: the session of the browser that has just changed its own password. Five wrong passwords in a row, a reset and a removal all sign the person out everywhere. A reset also sets `must_change_password`, and choosing a password clears it.
 - **Dates and time zone:** dates with no time, such as close and follow-up dates, are stored as plain dates. Moments, such as when an activity happened, are stored in UTC. "Today", months and quarters use the browser's time zone, which it sends with every request as `X-Time-Zone` (Concern 11). Without that header, the server's own time zone is used. The frontend works out period start and end dates and sends them to the API.
 - **Row-level security** is on for every table in the shared database, Alembic's own included, with no policies. That shuts out Supabase's public data API, which the publishable key could otherwise reach. The backend connects as the tables' owner, so it isn't affected.
 - **Saves:** every save first adds one to the number in `changes`, in the same transaction. Open pages watch that number (Concern 13). It also makes saves wait their turn, so two people dragging at once can't scramble a column. A save is finished before the API answers.
@@ -307,21 +349,28 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 | `GET /deletions`, `POST /deletions/{id}/restore` | Recently deleted and restore (also used by Undo) |
 | `GET /dashboard` | Tiles, 12 months of wins, open pipeline by stage, follow-ups, recent activity |
 | `GET /funnel?from=&to=` | Funnel rows for deals created in the range |
+| `GET /me` | Who is signed in: name, email, role, and whether they must choose a password first. It's the one route besides the next that a person who must still choose a password can use |
+| `POST /me/password` | Body `{current_password, password}`; chooses or changes the person's own password, and answers 204 |
+| `GET /people`, `POST /people` | Managers only. List, and add a person with `{name, email, role}`. Adding answers with the person and their `temporary_password` |
+| `PATCH /people/{id}` | Managers only. Change a person's name or role |
+| `POST /people/{id}/reset` | Managers only. New temporary password: answers with the person and their `temporary_password` |
+| `POST /people/{id}/remove` | Managers only. Remove a person, and answer 204 |
 
 - **Lists:** the list endpoints return every record in one response. With 1,000 contacts that's about 200 KB, and it makes search and sort instant in the browser.
-- **Errors:** validation errors return 422 with a message for each field, which the form shows under that field. A missing or refused token returns 401, and the browser goes back to the sign-in screen.
+- **Errors:** validation errors return 422 with a message for each field, which the form shows under that field. A missing or refused token returns 401, and the browser goes back to the sign-in screen. So does a token from a removed person, or one issued before the person was signed out everywhere (R36).
+- **People routes:** every change takes the person's own `your_password` (R36). A rep gets 403 (R33), and someone who must still choose a password gets 403 (R35). Other refusals are 409 and 503, with the messages in R34.
 - **Refused saves:** organizations, contacts, deals and activities are sent with their `updated_at`. An Edit form sends it back as `seen_updated_at`, and a save whose value is out of date returns 409 (Concern 12).
 - **`GET /config.json`** sits outside `/api` and needs no sign-in, because the sign-in screen needs it. It says whether this is local mode and, in shared mode, gives Supabase's address and the publishable key, and nothing else.
 - **Business rules:** R3's stage rules, the furthest stage, deletes and restores all live in the backend, in plain functions in each feature's module, never in the frontend.
 
 ### Frontend structure
 
-- **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`.
-- **Sign-in:** the sign-in screen takes the place of the whole app, at the same address, until someone signs in. It has no address of its own. Until the app knows whether someone is signed in, only the page background shows, so neither screen flashes up by mistake.
+- **Routes:** `/` (Dashboard), `/pipeline`, `/deals`, `/deals/:id`, `/contacts`, `/contacts/:id`, `/organizations`, `/organizations/:id`, `/deleted`, `/people`.
+- **Sign-in:** the sign-in screen takes the place of the whole app, at the same address, until someone signs in. It has no address of its own. Until the app knows whether someone is signed in, only the page background shows, so neither screen flashes up by mistake. After sign-in the app asks `GET /me` before it draws a page, and in the same way shows only the page background until the answer is in. A person who must choose a password sees the Choose your password screen in place of the whole app, at the same address, until they have.
 - **Top bar**, on the page background with no rule under it:
   - The Accountable wordmark on the left.
   - In the centre, the links Dashboard, Pipeline, Deals, Contacts and Organizations, in a rounded pill on Panel. The current page's link is filled Ink with On ink text: Midnight with white text in light mode, Sea Mist with Midnight text in dark mode.
-  - On the right, the mode button, a "Recently deleted" icon link, then the Sign out button: a "log out" icon and "Sign out", in the same Muted text as the link beside it, turning Ink under the mouse. Below 1280 px both show their icons only (Concern 18). The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
+  - On the right, the mode button, for managers a "People" icon link, a "Recently deleted" icon link, then the Sign out button: a "log out" icon and "Sign out", in the same Muted text as the links beside it, turning Ink under the mouse. Below 1440 px all three show their icons only (Concern 18). The mode button shows a moon in light mode and a sun in dark mode, and is named "Switch to dark mode" or "Switch to light mode".
 - **Light and dark mode:** dark mode is a `dark` class on `<html>`. The choice is saved in the browser's local storage under `accountable-theme`, and a short script in `index.html` sets the class before the app draws (Concern 9). If local storage can't be read, the page opens in light mode. A switch saved in one tab reaches the others through the browser's `storage` event.
 - **Add and Edit** open a dialog over the current page. The organization and contact fields are searchable comboboxes. The contact list only shows contacts at the chosen organization.
 - **Optimistic updates:** dragging, marking a follow-up done and Undo update TanStack Query's cache at once, then save. On an error, they roll back and show a message. The board and column totals are worked out from the cached deals, which is why they change the moment a card drops.
@@ -461,6 +510,17 @@ Late and overdue use Raspberry:
 - **The deal page's header** shows the stage badge, ACV, TCV, probability and close date as a row of small figures.
 - **The timeline** starts with a "Log activity" form: type, description, date, and an optional follow-up date. The entries are under it, newest first. A stage-change entry has its own icon and no Edit or Delete.
 
+**Choose your password**
+- **Layout:** the same as Sign in: one panel, 400 px wide, in the middle of the window on the Page background, with the wordmark above it and no top bar.
+- **In the panel, from the top:** the title "Choose your password" in Ink; a line saying it's their first time or their password was reset, so they need one of their own; Current password (the temporary one) and New password, with the same labels and boxes as the app's other forms; a Primary button across the panel's width that says "Choose password", or "Choosing…" while it works; and a Sign out button under it, so someone can leave without choosing. Messages (R34, R36) show under their fields.
+
+**People** (managers only)
+- **Header:** the title "People", with the number of people in Instrument Serif under it, and the Add person button on the right.
+- **Table:** one panel with rows divided by Lines. The columns are Name, Email and Role ("Manager" or "Sales rep"), and each row ends with its actions as text buttons: Edit, then Change password on a manager's own row (marked "(you)") or Reset password and Remove on everyone else's.
+- **Dialogs:** each change opens a dialog like the app's other forms. Add person has Name, Email and Role. Edit has Name and Role. Reset password and Remove name the person and ask only for the password, with a Remove button styled as the other delete buttons. Change password has Current password and New password. Every one but Change password also has "Your password" (R36), cleared each time it opens, and Cancel.
+- **A temporary password** replaces the form after Add person or Reset password: the name, the password in JetBrains Mono, a Copy button that says "Copied" afterwards, a line saying it won't be shown again, and Done.
+- **A rep** who opens `/people` sees "Only managers can see this page." in place of the table.
+
 **Recently deleted**
 - A table with Record, Type, What went with it, Deleted, Days left and a Restore button.
 - **When it's empty:** "Nothing deleted in the last 30 days."
@@ -469,9 +529,9 @@ Late and overdue use Raspberry:
 
 | Layer | Tool | Covers |
 | --- | --- | --- |
-| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative, every API route refusing without a good token, shared mode refusing to start without its settings and local mode refusing to start on Render, dates following the browser's time zone, refused saves, the number in `changes` going up with every save |
-| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the sign-in screen, an open form keeping what was typed when its record changes, the contrast of every text and background token pair in both modes, read from `index.css` |
-| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; signed out, every page showing the sign-in screen, with Supabase's answers made up by the test; two browsers seeing each other's changes and a refused save; no errors in the console |
+| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative, every API route refusing without a good token, shared mode refusing to start without its settings and local mode refusing to start on Render, dates following the browser's time zone, refused saves, the number in `changes` going up with every save, roles (every people route refusing a rep and someone who must still choose a password, the last manager, taking the first manager from `MANAGER_EMAIL`, two requests on a first visit making one row), the password checks (a wrong, blank or right password, five wrong ones in a row, a reset or removal refusing an open token at once, `kept_session`), and Supabase not answering halfway through an add, a reset or a removal, with the Supabase calls made up by the test |
+| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the sign-in screen, the People page and its dialogs, the Choose your password screen, an open form keeping what was typed when its record changes, the contrast of every text and background token pair in both modes, read from `index.css` |
+| End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; signed out, every page showing the sign-in screen, with Supabase's answers made up by the test; two browsers seeing each other's changes and a refused save; a manager adding, editing, resetting and removing a person, and changing their own password, in local mode; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
@@ -480,4 +540,4 @@ No test touches Supabase, and CI needs no secrets. The backend tests can also be
 
 ### When a change is done
 
-All of `npm run check` passes. A change to the database, sign-in or how the app starts is also checked with `npm start`, signed in against Supabase. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand in light and dark mode, with no errors in the console.
+All of `npm run check` passes. A change to the database, sign-in, people or how the app starts is also checked with `npm start`, signed in against Supabase. Then someone uses the app end to end in Chrome as a salesperson would: every section and action in this spec, each screen checked by eye against the brand in light and dark mode, with no errors in the console.
