@@ -6,7 +6,7 @@ import socket
 import threading
 import traceback
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -151,14 +151,25 @@ def test_delete_deletes_the_person(supabase) -> None:
     assert "authorization" not in seen.headers
 
 
-def test_delete_counts_a_404_as_done(supabase) -> None:
+def test_delete_counts_someone_already_gone_as_done(supabase) -> None:
     supabase.answer_with(404, {"error_code": "user_not_found"})
 
     supabase.client().delete("abc-123")
 
 
-def test_delete_still_fails_on_a_500(supabase) -> None:
-    supabase.answer_with(500, {"msg": "boom"})
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (500, {"msg": "boom"}),
+        (500, {"error_code": "user_not_found"}),
+        (404, None),
+        (404, {"msg": "no Route matched with those values"}),
+        (404, {"error_code": "something_else"}),
+    ],
+)
+def test_delete_fails_on_anything_else(supabase, status, body) -> None:
+    """Such as a 404 for a wrong address, which would leave the person able to sign in."""
+    supabase.answer_with(status, body)
 
     with pytest.raises(SignInError, match="Couldn't reach"):
         supabase.client().delete("abc-123")
@@ -281,6 +292,7 @@ def test_sign_out_everywhere_uses_the_persons_own_token(supabase) -> None:
             "password",
             "Choose a different password from the one you have now.",
         ),
+        ("current_password_invalid", "current_password", "Wrong password."),
     ],
 )
 def test_known_error_codes_name_their_field(supabase, code, field_name, message) -> None:
@@ -490,11 +502,15 @@ def test_local_mode_makes_no_request_and_the_stand_in_does_nothing(monkeypatch) 
 def test_shared_mode_gets_supabase_with_the_settings(supabase, monkeypatch) -> None:
     monkeypatch.delenv(settings.LOCAL_VARIABLE)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:made-up-password@db.example/postgres")
-    monkeypatch.setenv("SUPABASE_URL", supabase.url)
+    monkeypatch.setenv("SUPABASE_URL", "https://made-up.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", PUBLISHABLE_KEY)
     monkeypatch.setenv("SUPABASE_SECRET_KEY", SECRET_KEY)
     monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
     supabase.answer_with(200, {"id": "abc-123"})
+    # The settings take https only, which the server on this computer doesn't speak.
+    here = replace(settings.shared(), supabase_url=supabase.url)
 
-    assert sign_ins.client().create("ann@example.com", PASSWORD) == "abc-123"
+    with monkeypatch.context() as patch:
+        patch.setattr(settings, "shared", lambda: here)
+        assert sign_ins.client().create("ann@example.com", PASSWORD) == "abc-123"
     assert supabase.seen[0].headers["apikey"] == SECRET_KEY

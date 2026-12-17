@@ -116,6 +116,18 @@ def test_a_token_with_no_time_is_refused_after_a_sign_out(shared_client) -> None
     assert status(shared_client, token(iat=None)) == 401
 
 
+@pytest.mark.parametrize("ahead", [-60, 5])
+@pytest.mark.parametrize("signed_out", [True, False])
+@pytest.mark.parametrize("write", [str, lambda _moment: True], ids=["text", "true"])
+def test_a_token_whose_time_is_not_a_number_is_refused(
+    shared_client, write, signed_out, ahead
+) -> None:
+    add_person(signed_out_at=db.utc_now() if signed_out else None)
+    odd = token(iat=write(int(time.time()) + ahead))
+    response = shared_client.get("/api/deals", headers=bearer(odd))
+    assert (response.status_code, response.json()) == (401, {"detail": REFUSED})
+
+
 def test_the_kept_session_stays_signed_in(shared_client) -> None:
     add_person(signed_out_at=db.utc_now(), kept_session="this-browser")
     earlier = int(time.time()) - 60
@@ -135,7 +147,9 @@ def test_a_renewed_sign_in_is_as_old_as_the_password_it_came_from(shared_client)
     assert answer(before) == 401
     assert answer(before + 0.5) == 401
     assert answer(after) == 200
-    assert answer(after, before) == 401  # the earliest counts, wherever it is in the list
+    # The earliest counts, wherever it is in the list.
+    assert answer(after, before) == 401
+    assert answer(before, after) == 401
 
 
 def test_a_renewed_sign_in_is_let_in_when_never_signed_out(shared_client) -> None:

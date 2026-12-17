@@ -450,6 +450,30 @@ describe('leaving the page', () => {
     },
   )
 
+  test('Back is held from the moment Save is pressed, before anything else can happen', async () => {
+    const { reply } = slowAnswer()
+    const { router } = await showPeople({ 'POST /people/2/reset': reply })
+    await confirmWith('Reset password for Sam Ortiz')
+    const submit = button('Reset password')
+    // Inside act, React would finish everything before the press returned, as a browser doesn't.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
+    await new Promise<void>((done) => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => {
+        void router.navigate('/deals')
+        port1.close()
+        done()
+      }
+      submit.click()
+      // Queued during the press, so nothing comes between the two.
+      port2.postMessage('Back')
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20)) // long enough for the page to change
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    expect(reply).toHaveBeenCalledOnce()
+    expect(router.state.location.pathname).toBe('/people')
+  })
+
   test('once a save has been refused, the page can be left again', async () => {
     const { router } = await showPeople({
       'POST /people/2/reset': refusal(503, { detail: UNREACHABLE }),

@@ -4,10 +4,12 @@ The database is a SQLite file, unless TEST_POSTGRES_URL names a throwaway Postgr
 """
 
 import json
+import math
 import os
 import time
-from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
 from functools import cache
 from itertools import count
 from pathlib import Path
@@ -17,13 +19,26 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
-from sqlalchemy import Engine, MetaData, Row, create_engine, make_url, select
+from sqlalchemy import Engine, MetaData, Row, create_engine, make_url, select, update
 from sqlalchemy.engine import Connection
 
-from backend import activities, auth, contacts, db, deals, organizations, settings, tables, web
+from backend import (
+    activities,
+    auth,
+    contacts,
+    db,
+    deals,
+    organizations,
+    people,
+    settings,
+    sign_ins,
+    tables,
+    web,
+)
 from backend.clock import Clock
 from backend.main import app
 from backend.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
+from backend.sign_ins import SignInError
 
 TODAY = date(2026, 12, 9)
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
@@ -33,6 +48,16 @@ SUPABASE_URL = "https://made-up.supabase.co"
 DATABASE_URL = "postgresql://u:made-up-password@db.example/postgres"
 MANAGER_EMAIL = "dana@example.com"
 REFUSED = "Sign in to use Accountable."
+RIGHT = "Made-up-pass-1"
+WRONG = "Made-up-guess-2"
+CHOSEN = "Made-up-choice-3"
+UNREACHABLE = "Couldn't reach the sign-in service. Try again in a moment."
+
+# In the order the fixture adds them.
+MIA, SAM = 1, 2
+MIA_TOKEN = {"sub": "mia", "email": "mia@example.com", "session_id": "mias-browser"}
+SAM_TOKEN = {"sub": "sam", "email": "sam@example.com", "session_id": "sams-browser"}
+
 KEY = ec.generate_private_key(ec.SECP256R1())
 RSA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -254,3 +279,165 @@ def make_activity(conn: Connection, **fields) -> int:
     activity_id = activities.create_activity(conn, ActivityCreate(**fields), Clock(None))
     conn.commit()
     return activity_id
+
+
+# A team, for the tests that change people and passwords
+
+
+@dataclass
+class FakeSignIns:
+    """Records each call, and can fail or do something while it's being called."""
+
+    calls: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+    failing: set[str] = field(default_factory=set)
+    during: dict[str, Callable[[], object]] = field(default_factory=dict)
+
+    def _called(self, name: str, *given: str) -> None:
+        self.calls.append((name, given))
+        if name in self.during:
+            self.during[name]()
+        if name in self.failing:
+            raise SignInError()
+
+    def named(self, name: str) -> list[tuple[str, ...]]:
+        """What each call of this name was given."""
+        return [given for called, given in self.calls if called == name]
+
+    def create(self, email: str, password: str) -> str:
+        self._called("create", email, password)
+        return f"made-for-{email}"[:36]  # as long as a real one, and Postgres checks
+
+    def set_password(self, auth_id: str, password: str) -> None:
+        self._called("set_password", auth_id, password)
+
+    def delete(self, auth_id: str) -> None:
+        self._called("delete", auth_id)
+
+    def check_password(self, auth_id: str, email: str, password: str) -> bool:
+        self._called("check_password", auth_id, email, password)
+        return password == RIGHT
+
+    def choose_password(self, token: str, current: str, password: str) -> None:
+        self._called("choose_password", token, current, password)
+
+    def sign_out_everywhere(self, token: str) -> None:
+        self._called("sign_out_everywhere", token)
+
+
+@dataclass
+class StoppedClock:
+    """The server's clock, stopped until a test moves it on."""
+
+    moment: datetime
+
+    def utc_now(self) -> datetime:
+        return self.moment
+
+    def move_on(self, seconds: int) -> None:
+        self.moment += timedelta(seconds=seconds)
+
+    def token_time(self) -> int:
+        """Now as a token has it: in whole seconds."""
+        return int(self.moment.replace(tzinfo=UTC).timestamp())
+
+
+@pytest.fixture
+def fake(monkeypatch) -> FakeSignIns:
+    service = FakeSignIns()
+    monkeypatch.setattr(sign_ins, "client", lambda: service)
+    return service
+
+
+@pytest.fixture
+def clock(monkeypatch) -> StoppedClock:
+    """Stops the server's clock. A file whose tests sign people out uses it for all of them.
+
+    With a running one, a token made just after a sign-out would be newer than it whenever a
+    second ticked over in between.
+    """
+    # Half past a second, so a token's time is always rounded down.
+    start = datetime.fromtimestamp(math.floor(time.time()) + 0.5, UTC).replace(tzinfo=None)
+    stopped = StoppedClock(start)
+    monkeypatch.setattr(db, "utc_now", stopped.utc_now)
+    return stopped
+
+
+@pytest.fixture
+def team(shared_client, fake) -> Iterator[None]:
+    """Mia, a manager, and Sam, a rep."""
+    add_person(auth_id="mia", email="mia@example.com", name="Mia Cole", role="manager")
+    add_person(auth_id="sam", email="sam@example.com", name="Sam Ortiz")
+    yield
+
+
+@pytest.fixture
+def ask(shared_client, team) -> Callable:
+    """Send a request as Mia with her right password, unless told otherwise."""
+
+    def send(method: str, path: str, body: dict | None = None, *, who=MIA_TOKEN, password=RIGHT):
+        sent = {"your_password": password} | (body or {})
+        return shared_client.request(method, path, json=sent, headers=bearer(token(**who)))
+
+    return send
+
+
+@pytest.fixture
+def choose(shared_client, team) -> Callable:
+    """Send Sam's new password with his right one, unless told otherwise."""
+
+    def send(*, who=SAM_TOKEN, current=RIGHT, password=CHOSEN):
+        body = {"current_password": current, "password": password}
+        return shared_client.post("/api/me/password", json=body, headers=bearer(token(**who)))
+
+    return send
+
+
+@pytest.fixture
+def after_the_check(monkeypatch) -> Callable:
+    """Do something once a password has been found right, before that request saves anything."""
+    check = people.confirm_password
+
+    def arrange(happens: Callable[[], object]) -> None:
+        def check_then_wait(*given) -> None:
+            check(*given)
+            happens()
+
+        monkeypatch.setattr(people, "confirm_password", check_then_wait)
+
+    return arrange
+
+
+def person(person_id: int) -> Row:
+    return next(row for row in all_people() if row.id == person_id)
+
+
+def change(person_id: int, **values) -> None:
+    with db.get_engine().begin() as conn:
+        conn.execute(update(tables.people).where(tables.people.c.id == person_id).values(**values))
+
+
+def version() -> int:
+    with db.get_engine().connect() as conn:
+        return conn.execute(select(tables.changes.c.version)).scalar_one()
+
+
+def apart_from_the_count() -> list[dict]:
+    """Every row, without the count of wrong passwords."""
+    return [
+        {name: value for name, value in row._mapping.items() if name != "wrong_passwords"}
+        for row in all_people()
+    ]
+
+
+def is_let_in(client, who: dict, **changed) -> bool:
+    response = client.get("/api/deals", headers=bearer(token(**(who | changed))))
+    assert response.status_code in (200, 401)
+    return response.status_code == 200
+
+
+def assert_refused(response, field_name: str, message: str) -> None:
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Check the fields marked.",
+        "errors": {field_name: message},
+    }

@@ -46,7 +46,8 @@ EMAIL_PATTERN = re.compile(
 )
 
 
-def _lower_case_email(text: str) -> str:
+def lower_case_email(text: str) -> str:
+    """The email in lower case, or an error (a ValueError) if it isn't one."""
     email = text.lower()
     if len(email) > MAX_EMAIL_LENGTH or not EMAIL_PATTERN.fullmatch(email):
         raise PydanticCustomError("email", "Enter an email address.")
@@ -56,7 +57,7 @@ def _lower_case_email(text: str) -> str:
 EmailText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1),
-    AfterValidator(_lower_case_email),
+    AfterValidator(lower_case_email),
 ]
 
 
@@ -70,12 +71,18 @@ def _without_nul(name: str) -> str:
 PersonName = Annotated[RequiredText, AfterValidator(_without_nul)]
 
 MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72  # the most Supabase takes
 
 
-def _long_enough(password: str) -> str:
+def _right_length(password: str) -> str:
     # One of only spaces is refused too: it could never be given later as the current one.
     if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
         message = f"Use at least {MIN_PASSWORD_LENGTH} characters."
+        raise PydanticCustomError("password", message)
+    # Counted in bytes, as Supabase does, so an accented letter is two. JSON can hold half of an
+    # emoji's pair, which has no bytes in UTF-8: `surrogatepass` counts it too.
+    if len(password.encode(errors="surrogatepass")) > MAX_PASSWORD_BYTES:
+        message = f"Use at most {MAX_PASSWORD_BYTES} characters."
         raise PydanticCustomError("password", message)
     return password
 
@@ -304,7 +311,7 @@ class PasswordChoice(Request):
     """Someone's own new password, with the one it replaces. Neither is ever printed."""
 
     current_password: str = Field(repr=False)
-    password: Annotated[str, AfterValidator(_long_enough)] = Field(repr=False)
+    password: Annotated[str, AfterValidator(_right_length)] = Field(repr=False)
 
 
 # Record pages

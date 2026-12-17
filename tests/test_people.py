@@ -1,43 +1,49 @@
-"""Managers changing people, and everyone choosing their own password (R34 to R36)."""
+"""Managers listing, adding, editing, resetting and removing people (R33, R34, R36)."""
 
 import logging
-import math
 import re
 import time
-from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from threading import Barrier
 
 import pytest
-from conftest import REFUSED, add_person, all_people, bearer, token
+from conftest import (
+    MIA,
+    MIA_TOKEN,
+    REFUSED,
+    RIGHT,
+    SAM,
+    SAM_TOKEN,
+    UNREACHABLE,
+    WRONG,
+    add_person,
+    all_people,
+    apart_from_the_count,
+    assert_refused,
+    bearer,
+    change,
+    is_let_in,
+    person,
+    token,
+    version,
+)
 from fastapi import HTTPException
-from sqlalchemy import Row, inspect, select, update
+from sqlalchemy import inspect
 
-from backend import auth, db, people, sign_ins
-from backend.schemas import PasswordChoice, PersonUpdate
+from backend import auth, db, people
+from backend.schemas import PersonUpdate
 from backend.sign_ins import SignInError
-from backend.tables import changes
-from backend.tables import people as people_table
 
-RIGHT = "Made-up-pass-1"
-WRONG = "Made-up-guess-2"
-CHOSEN = "Made-up-choice-3"
+pytestmark = pytest.mark.usefixtures("clock")
+
 PASSWORD_PATTERN = r"\w{4}-\w{4}-\w{4}"
-UNREACHABLE = "Couldn't reach the sign-in service. Try again in a moment."
 EMAIL_IN_USE = (
     "Someone with this email already has a sign-in. If they're not listed here, "
     "they will be once they sign in."
 )
 NOT_YOURSELF = "You can't remove yourself or change your own role. Another manager can."
 LAST_MANAGER = "Accountable needs at least one manager."
-TOO_SHORT = "Use at least 8 characters."
-
-# In the order the fixture adds them.
-MIA, SAM = 1, 2
-MIA_TOKEN = {"sub": "mia", "email": "mia@example.com", "session_id": "mias-browser"}
-SAM_TOKEN = {"sub": "sam", "email": "sam@example.com", "session_id": "sams-browser"}
 
 NEW_PERSON = {"name": "Lee Park", "email": "lee@example.com", "role": "rep"}
 CHANGES = [
@@ -46,162 +52,6 @@ CHANGES = [
     pytest.param("POST", f"/api/people/{SAM}/reset", {}, id="reset"),
     pytest.param("POST", f"/api/people/{SAM}/remove", {}, id="remove"),
 ]
-
-
-@dataclass
-class FakeSignIns:
-    """Records each call, and can fail or do something while it's being called."""
-
-    calls: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
-    failing: set[str] = field(default_factory=set)
-    during: dict[str, Callable[[], object]] = field(default_factory=dict)
-
-    def _called(self, name: str, *given: str) -> None:
-        self.calls.append((name, given))
-        if name in self.during:
-            self.during[name]()
-        if name in self.failing:
-            raise SignInError()
-
-    def named(self, name: str) -> list[tuple[str, ...]]:
-        """What each call of this name was given."""
-        return [given for called, given in self.calls if called == name]
-
-    def create(self, email: str, password: str) -> str:
-        self._called("create", email, password)
-        return f"made-for-{email}"[:36]  # as long as a real one, and Postgres checks
-
-    def set_password(self, auth_id: str, password: str) -> None:
-        self._called("set_password", auth_id, password)
-
-    def delete(self, auth_id: str) -> None:
-        self._called("delete", auth_id)
-
-    def check_password(self, auth_id: str, email: str, password: str) -> bool:
-        self._called("check_password", auth_id, email, password)
-        return password == RIGHT
-
-    def choose_password(self, token: str, current: str, password: str) -> None:
-        self._called("choose_password", token, current, password)
-
-    def sign_out_everywhere(self, token: str) -> None:
-        self._called("sign_out_everywhere", token)
-
-
-@dataclass
-class Clock:
-    """The server's clock, stopped until a test moves it on."""
-
-    moment: datetime
-
-    def utc_now(self) -> datetime:
-        return self.moment
-
-    def move_on(self, seconds: int) -> None:
-        self.moment += timedelta(seconds=seconds)
-
-    def token_time(self) -> int:
-        """Now as a token has it: in whole seconds."""
-        return int(self.moment.replace(tzinfo=UTC).timestamp())
-
-
-@pytest.fixture
-def fake(monkeypatch) -> FakeSignIns:
-    service = FakeSignIns()
-    monkeypatch.setattr(sign_ins, "client", lambda: service)
-    return service
-
-
-# For every test here: with a running clock, a token made just after a sign-out would be newer
-# than it whenever a second ticked over in between.
-@pytest.fixture(autouse=True)
-def clock(monkeypatch) -> Clock:
-    # Half past a second, so a token's time is always rounded down.
-    start = datetime.fromtimestamp(math.floor(time.time()) + 0.5, UTC).replace(tzinfo=None)
-    stopped = Clock(start)
-    monkeypatch.setattr(db, "utc_now", stopped.utc_now)
-    return stopped
-
-
-@pytest.fixture
-def team(shared_client, fake) -> Iterator[None]:
-    """Mia, a manager, and Sam, a rep."""
-    add_person(auth_id="mia", email="mia@example.com", name="Mia Cole", role="manager")
-    add_person(auth_id="sam", email="sam@example.com", name="Sam Ortiz")
-    yield
-
-
-@pytest.fixture
-def ask(shared_client, team) -> Callable:
-    """Send a request as Mia with her right password, unless told otherwise."""
-
-    def send(method: str, path: str, body: dict | None = None, *, who=MIA_TOKEN, password=RIGHT):
-        sent = {"your_password": password} | (body or {})
-        return shared_client.request(method, path, json=sent, headers=bearer(token(**who)))
-
-    return send
-
-
-@pytest.fixture
-def choose(shared_client, team) -> Callable:
-    """Send Sam's new password with his right one, unless told otherwise."""
-
-    def send(*, who=SAM_TOKEN, current=RIGHT, password=CHOSEN):
-        body = {"current_password": current, "password": password}
-        return shared_client.post("/api/me/password", json=body, headers=bearer(token(**who)))
-
-    return send
-
-
-@pytest.fixture
-def after_the_check(monkeypatch) -> Callable:
-    """Do something once a password has been found right, before that request saves anything."""
-    check = people.confirm_password
-
-    def arrange(happens: Callable[[], object]) -> None:
-        def check_then_wait(*given) -> None:
-            check(*given)
-            happens()
-
-        monkeypatch.setattr(people, "confirm_password", check_then_wait)
-
-    return arrange
-
-
-def person(person_id: int) -> Row:
-    return next(row for row in all_people() if row.id == person_id)
-
-
-def change(person_id: int, **values) -> None:
-    with db.get_engine().begin() as conn:
-        conn.execute(update(people_table).where(people_table.c.id == person_id).values(**values))
-
-
-def version() -> int:
-    with db.get_engine().connect() as conn:
-        return conn.execute(select(changes.c.version)).scalar_one()
-
-
-def apart_from_the_count() -> list[dict]:
-    """Every row, without the count of wrong passwords."""
-    return [
-        {name: value for name, value in row._mapping.items() if name != "wrong_passwords"}
-        for row in all_people()
-    ]
-
-
-def is_let_in(client, who: dict, **changed) -> bool:
-    response = client.get("/api/deals", headers=bearer(token(**(who | changed))))
-    assert response.status_code in (200, 401)
-    return response.status_code == 200
-
-
-def assert_refused(response, field_name: str, message: str) -> None:
-    assert response.status_code == 422
-    assert response.json() == {
-        "detail": "Check the fields marked.",
-        "errors": {field_name: message},
-    }
 
 
 # Who may
@@ -704,199 +554,6 @@ def test_me_says_who_is_signed_in(shared_client, team, fake, must_choose) -> Non
     }
     assert fake.calls == []
     assert version() == 0
-
-
-# Choosing a password
-
-
-@pytest.mark.parametrize("must_choose", [True, False])
-def test_choosing_a_password(shared_client, team, fake, clock, must_choose) -> None:
-    change(SAM, must_change_password=must_choose, wrong_passwords=3)
-    this_browser = token(**SAM_TOKEN)
-    body = {"current_password": RIGHT, "password": CHOSEN}
-    response = shared_client.post("/api/me/password", json=body, headers=bearer(this_browser))
-    assert (response.status_code, response.content) == (204, b"")
-    assert fake.calls == [
-        ("check_password", ("sam", "sam@example.com", RIGHT)),
-        ("choose_password", (this_browser, RIGHT, CHOSEN)),
-    ]
-    sam = person(SAM)
-    assert (sam.must_change_password, sam.wrong_passwords) == (False, 0)
-    assert (sam.kept_session, sam.signed_out_at) == ("sams-browser", clock.moment)
-    assert version() == 1
-    assert shared_client.get("/api/deals", headers=bearer(this_browser)).status_code == 200
-    assert not is_let_in(shared_client, SAM_TOKEN, session_id="a-stolen-laptop")
-
-
-def test_a_manager_can_change_their_own_password(choose, shared_client, fake) -> None:
-    assert choose(who=MIA_TOKEN).status_code == 204
-    assert is_let_in(shared_client, MIA_TOKEN)
-    assert person(MIA).kept_session == "mias-browser"
-    assert person(SAM).signed_out_at is None
-
-
-def test_a_sign_in_renewed_during_a_change_of_password_is_refused(
-    choose, shared_client, fake, clock
-) -> None:
-    renewed = []
-
-    def renew() -> None:
-        clock.move_on(2)
-        renewed.append(clock.token_time())
-
-    fake.during["choose_password"] = renew
-    assert choose().status_code == 204
-    assert not is_let_in(shared_client, SAM_TOKEN, session_id="a-stolen-laptop", iat=renewed[0])
-    assert is_let_in(shared_client, SAM_TOKEN, iat=renewed[0])
-
-
-@pytest.mark.parametrize("session_id", [None, ""])
-def test_a_sign_in_with_no_session_keeps_none(choose, shared_client, session_id) -> None:
-    who = SAM_TOKEN | {"session_id": session_id}
-    assert choose(who=who).status_code == 204
-    assert person(SAM).kept_session is None
-    assert not is_let_in(shared_client, who)
-
-
-@pytest.mark.parametrize("current", ["", "   ", None])
-def test_a_blank_current_password_is_not_a_guess(choose, fake, current) -> None:
-    before = all_people()
-    assert_refused(choose(current=current), "current_password", "Required.")
-    assert all_people() == before
-    assert version() == 0
-    assert fake.calls == []
-
-
-def test_missing_passwords_are_not_a_guess(shared_client, team, fake) -> None:
-    before = all_people()
-    headers = bearer(token(**SAM_TOKEN))
-    response = shared_client.post("/api/me/password", json={}, headers=headers)
-    assert response.status_code == 422
-    assert response.json()["errors"] == {"current_password": "Required.", "password": "Required."}
-    assert all_people() == before
-    assert version() == 0
-    assert fake.calls == []
-
-
-def test_a_wrong_current_password_changes_nothing(choose, fake) -> None:
-    change(SAM, must_change_password=True)
-    before = apart_from_the_count()
-    assert_refused(choose(current=WRONG), "current_password", "Wrong password.")
-    assert apart_from_the_count() == before
-    assert person(SAM).wrong_passwords == 1
-    assert version() == 0
-    assert fake.calls == [("check_password", ("sam", "sam@example.com", WRONG))]
-
-
-def test_a_wrong_current_password_counts_towards_the_five(ask, choose, shared_client, fake) -> None:
-    for _ in range(people.MAX_WRONG_PASSWORDS - 1):  # the count is shared with the people routes
-        assert ask("POST", f"/api/people/{SAM}/reset", password=WRONG).status_code == 422
-    last = choose(who=MIA_TOKEN, current=WRONG)
-    assert (last.status_code, last.json()) == (401, {"detail": REFUSED})
-    assert not is_let_in(shared_client, MIA_TOKEN)
-    assert choose(who=MIA_TOKEN).status_code == 401
-    assert fake.named("choose_password") == []
-
-
-@pytest.mark.parametrize("password", ["short-7", " " * 7, " " * 12])
-def test_a_password_too_short_is_refused_before_supabase_is_asked(choose, fake, password) -> None:
-    before = all_people()
-    # With a wrong current one too, so a typing slip can't use up a guess.
-    assert_refused(choose(current=WRONG, password=password), "password", TOO_SHORT)
-    assert all_people() == before
-    assert version() == 0
-    assert fake.calls == []
-
-
-def test_eight_characters_are_enough(choose) -> None:
-    assert choose(password="eight-ch").status_code == 204
-
-
-@pytest.mark.parametrize("code", ["same_password", "weak_password"])
-def test_a_password_supabase_refuses_is_not_saved(choose, fake, code) -> None:
-    field_name, message = sign_ins.KNOWN_ERRORS[code]
-
-    def refuse() -> None:
-        raise SignInError(message, field_name)
-
-    fake.during["choose_password"] = refuse
-    change(SAM, must_change_password=True)
-    before = all_people()
-    assert_refused(choose(), "password", message)
-    assert all_people() == before
-    assert version() == 0
-
-
-def test_no_password_is_chosen_when_supabase_does_not_answer(choose, fake) -> None:
-    fake.failing = {"choose_password"}
-    change(SAM, must_change_password=True)
-    before = all_people()
-    response = choose()
-    assert (response.status_code, response.json()) == (503, {"detail": UNREACHABLE})
-    assert all_people() == before
-    assert version() == 0
-
-
-def test_a_chosen_password_is_never_logged_stored_or_repeated(choose, caplog) -> None:
-    caplog.set_level(logging.DEBUG)
-    answers = [
-        choose(current=WRONG),
-        choose(password="short-7"),
-        choose(password=[CHOSEN]),
-        choose(current={"x": RIGHT}),
-        choose(),
-    ]
-    assert [answer.status_code for answer in answers] == [422, 422, 422, 422, 204]
-    printed = repr(PasswordChoice(current_password=RIGHT, password=CHOSEN))
-    everything = caplog.text + str(all_people()) + printed + "".join(a.text for a in answers)
-    for password in (RIGHT, WRONG, CHOSEN, "short-7"):
-        assert password not in everything
-
-
-def test_the_made_up_user_can_change_their_password_and_stay(client) -> None:
-    body = {"current_password": "anything", "password": CHOSEN}
-    for _ in range(2):
-        assert client.post("/api/me/password", json=body).status_code == 204
-        assert client.get("/api/me").json()["email"] == auth.LOCAL_EMAIL
-    wrong = client.post("/api/me/password", json=body | {"current_password": "wrong"})
-    assert_refused(wrong, "current_password", "Wrong password.")
-
-
-@pytest.mark.parametrize("column", ["signed_out_at", "removed_at"])
-def test_no_password_is_chosen_by_someone_signed_out_meanwhile(
-    choose, fake, after_the_check, column
-) -> None:
-    change(SAM, must_change_password=True)
-    after_the_check(lambda: change(SAM, **{column: db.utc_now()}))
-    response = choose()
-    assert (response.status_code, response.json()) == (401, {"detail": REFUSED})
-    assert person(SAM).must_change_password
-    assert fake.named("choose_password") == []
-    assert version() == 0
-
-
-def test_a_change_of_password_under_way_does_not_undo_a_reset(
-    ask, choose, shared_client, fake, after_the_check
-) -> None:
-    resets = []
-
-    def reset_once() -> None:
-        if not resets:  # the reset checks a password too
-            resets.append(None)
-            resets.append(ask("POST", f"/api/people/{SAM}/reset").status_code)
-
-    after_the_check(reset_once)
-    assert choose().status_code == 401
-    assert resets == [None, 200]
-    assert (person(SAM).must_change_password, person(SAM).kept_session) == (True, None)
-    assert fake.named("choose_password") == []
-    assert not is_let_in(shared_client, SAM_TOKEN)
-
-
-def test_a_new_role_does_not_stop_a_change_of_password(choose, after_the_check) -> None:
-    after_the_check(lambda: change(MIA, role="rep"))
-    assert choose(who=MIA_TOKEN).status_code == 204
-    assert person(MIA).role == "rep"
 
 
 # Every change

@@ -71,6 +71,11 @@ def _cannot_check() -> HTTPException:
     return HTTPException(503, "Couldn't check your sign-in. Try again in a moment.")
 
 
+def _is_number(value: object) -> bool:
+    """Whether a claim is a number. Python counts True and False as numbers."""
+    return isinstance(value, int | float) and not isinstance(value, bool)
+
+
 def read_claims(token: str, supabase_url: str) -> dict[str, Any]:
     """What a token says, once its signature, issuer, audience and expiry are checked."""
     keys = signing_keys(supabase_url)
@@ -79,7 +84,7 @@ def read_claims(token: str, supabase_url: str) -> dict[str, Any]:
     except (jwt.PyJWTError, ValueError):
         raise _cannot_check() from None
     try:
-        return jwt.decode(
+        claims = jwt.decode(
             token,
             keys.get_signing_key_from_jwt(token),
             algorithms=ALGORITHMS,
@@ -92,6 +97,9 @@ def read_claims(token: str, supabase_url: str) -> dict[str, Any]:
         raise _cannot_check() from None
     except jwt.PyJWTError:
         raise refused() from None
+    if "iat" in claims and not _is_number(claims["iat"]):  # PyJWT lets one in quotes through
+        raise refused()
+    return claims
 
 
 def _bearer_token(authorization: str | None) -> str:
@@ -131,8 +139,7 @@ def _sign_in_times(claims: dict[str, Any]) -> list[float]:
     if not isinstance(entries, list):
         return []
     times = [entry.get("timestamp") for entry in entries if isinstance(entry, dict)]
-    # Python counts True and False as numbers.
-    return [time for time in times if isinstance(time, int | float) and not isinstance(time, bool)]
+    return [time for time in times if _is_number(time)]
 
 
 def _was_signed_out(row: Row, claims: dict[str, Any]) -> bool:

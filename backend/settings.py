@@ -11,10 +11,13 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
+from backend.schemas import lower_case_email
+
 ENV_FILE = Path(__file__).parent.parent / ".env"
 LOCAL_VARIABLE = "ACCOUNTABLE_LOCAL"
 PUBLISHABLE_PREFIX = "sb_publishable_"
 SECRET_PREFIX = "sb_secret_"
+HTTPS = "https://"
 SHARED_NAMES = (
     "DATABASE_URL",
     "SUPABASE_URL",
@@ -63,6 +66,24 @@ def shared() -> SharedSettings:
             f"Missing settings: {', '.join(missing)}. Add them to .env on a computer, or to "
             "the service's environment on Render. .env.example lists them."
         )
+    _check_supabase(values)
+    return SharedSettings(
+        database_url=values["DATABASE_URL"],
+        supabase_url=values["SUPABASE_URL"].rstrip("/"),
+        publishable_key=values["SUPABASE_PUBLISHABLE_KEY"],
+        secret_key=values["SUPABASE_SECRET_KEY"],
+        manager_email=_manager_email(values["MANAGER_EMAIL"]),
+    )
+
+
+def _check_supabase(values: dict[str, str]) -> None:
+    """Stop the app if Supabase's address or a key is of the wrong kind."""
+    # The secret key is sent to this address, and without https anyone on the way could read it.
+    if not values["SUPABASE_URL"].startswith(HTTPS):
+        raise SettingsError(
+            f"SUPABASE_URL must start with {HTTPS}, because the secret key is sent there. Copy "
+            "the project's address from Supabase: Project Settings, then Data API."
+        )
     # /config.json sends this key to everyone, and a secret key would open all the data.
     if not values["SUPABASE_PUBLISHABLE_KEY"].startswith(PUBLISHABLE_PREFIX):
         raise SettingsError(
@@ -75,10 +96,13 @@ def shared() -> SharedSettings:
             f"SUPABASE_SECRET_KEY must start with {SECRET_PREFIX}, because it creates and removes "
             "sign-ins. Copy a secret key from Supabase: Project Settings, then API Keys."
         )
-    return SharedSettings(
-        database_url=values["DATABASE_URL"],
-        supabase_url=values["SUPABASE_URL"].rstrip("/"),
-        publishable_key=values["SUPABASE_PUBLISHABLE_KEY"],
-        secret_key=values["SUPABASE_SECRET_KEY"],
-        manager_email=values["MANAGER_EMAIL"].lower(),
-    )
+
+
+def _manager_email(text: str) -> str:
+    """The first manager's email, as the People page would keep it."""
+    try:
+        return lower_case_email(text)
+    except ValueError:  # a slip would start the app and make nobody a manager
+        raise SettingsError(
+            "MANAGER_EMAIL must be an email address: the one the first manager signs in with."
+        ) from None

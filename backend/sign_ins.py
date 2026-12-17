@@ -34,9 +34,10 @@ KNOWN_ERRORS = {
     ),
     "weak_password": ("password", "Choose a longer or less common password."),
     "same_password": ("password", "Choose a different password from the one you have now."),
+    "current_password_invalid": ("current_password", "Wrong password."),
 }
 INVALID_CREDENTIALS = "invalid_credentials"
-NOT_FOUND = 404
+ALREADY_GONE = (404, "user_not_found")
 
 
 class SignInError(Exception):
@@ -115,7 +116,8 @@ class SupabaseSignIns:
         try:
             self._send("DELETE", _user_path(auth_id), self._secret_key)
         except SignInError as error:
-            if error.status != NOT_FOUND:  # already gone is what was asked for
+            # Already gone is what was asked for. Any other 404 may have left the sign-in there.
+            if (error.status, error.code) != ALREADY_GONE:
                 raise
 
     def check_password(self, auth_id: str, email: str, password: str) -> bool:

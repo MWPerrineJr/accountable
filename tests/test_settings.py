@@ -98,6 +98,25 @@ def test_the_managers_email_is_tidied(monkeypatch, shared_settings) -> None:
     assert settings.shared().manager_email == "dana@example.com"
 
 
+@pytest.mark.parametrize("email", ["dana", "dana@example", "Dana Lee <dana@example.com>"])
+def test_the_managers_email_must_be_one(monkeypatch, shared_settings, email) -> None:
+    # A slip here would start the app and make nobody a manager.
+    monkeypatch.setenv("MANAGER_EMAIL", email)
+    with pytest.raises(SettingsError, match="MANAGER_EMAIL must be an email address") as refused:
+        settings.shared()
+    assert email not in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    "address", ["http://env.supabase.co", "env.supabase.co", "ftp://env.supabase.co"]
+)
+def test_supabase_is_only_asked_over_https(monkeypatch, shared_settings, address) -> None:
+    # The secret key is sent there, so anyone on the way could read it.
+    monkeypatch.setenv("SUPABASE_URL", address)
+    with pytest.raises(SettingsError, match="SUPABASE_URL must start with https://"):
+        settings.shared()
+
+
 def test_local_mode_refuses_to_run_on_render(monkeypatch) -> None:
     monkeypatch.setenv("RENDER", "true")
     with pytest.raises(SettingsError, match="Render"):
@@ -145,6 +164,20 @@ def test_shared_mode_without_settings_stops_with_a_message(started, capsys) -> N
         "DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY"
         in capsys.readouterr().err
     )
+    assert started == []
+
+
+@pytest.mark.parametrize(
+    ("name", "value"), [("MANAGER_EMAIL", "dana"), ("SUPABASE_URL", "http://env.supabase.co")]
+)
+def test_a_setting_that_is_wrong_stops_the_start(
+    monkeypatch, started, shared_settings, capsys, name, value
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(SystemExit) as stopped:
+        run.main([])
+    assert stopped.value.code == 1
+    assert capsys.readouterr().err.startswith(f"{name} must ")
     assert started == []
 
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError } from '@/api'
@@ -56,7 +56,9 @@ export function FormDialog({
   children: ReactNode
 }) {
   const isHeldOpen = !!onSavingChange && saving
-  useEffect(() => {
+  // Not useEffect, which can run after the press of Save has finished: Back could get in first,
+  // before the page knew there was a save to wait for.
+  useLayoutEffect(() => {
     if (!isHeldOpen) return
     onSavingChange(true)
     return () => onSavingChange(false)
