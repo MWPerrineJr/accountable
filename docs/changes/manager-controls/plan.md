@@ -202,7 +202,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 
 ### Task 6: Choosing a password
 
-**Files:** modify `backend/people.py`, `backend/schemas.py`, `backend/main.py`, `tests/test_people.py`.
+**Files:** modify `backend/people.py`, `backend/schemas.py`, `backend/main.py`, `backend/auth.py`, `tests/test_people.py`, `tests/test_roles.py`, `docs/spec.md`.
 
 **Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. A dependency calls `confirm_password(person, current_password, "current_password")` before `db.Conn`, as in Task 5. The route then sets `must_change_password` to false and `kept_session` to this session, calls `choose_password`, and sets `signed_out_at` once that has answered.
 
@@ -214,8 +214,10 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - 7 characters gives a 422 "Use at least 8 characters." under `password`;
   - `same_password` gives its message under `password`, and the flag stays on;
   - it works the same for someone who doesn't have to choose.
-- [ ] **Step 2:** Run them, implement, and run them again until they pass.
+- [ ] **Step 2:** Run them, implement, and run them again until they pass. A new password of only spaces gets "Use at least 8 characters." too, because a blank one could never be confirmed later.
 - [ ] **Step 3:** Commit "Have new people choose their own password".
+- [ ] **Step 4: A renewed sign-in is still an old one.** A laptop that renews its sign-in gets a token with a new `iat`. Supabase's tokens may also say when the person signed in: `amr`, a list like `[{"method": "password", "timestamp": 1640991600}]`. In `auth._was_signed_out`, compare the earliest of `iat` and those timestamps with `signed_out_at`. The claim is optional, so without it, or with anything unexpected in it, `iat` alone decides as before. Failing tests first, in `tests/test_roles.py`: a token with `iat` after the sign-out and an `amr` time before it is refused; one with both after is let in; the kept session is let in either way; a missing, empty or malformed `amr` leaves today's answer and never gives a 500. Change the spec's sentences about it to match.
+- [ ] **Step 5:** Commit "Refuse a renewed sign-in from before a reset".
 
 ### Task 7: The "Choose your password" screen
 
@@ -262,7 +264,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 - [ ] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why.
 - [ ] **Step 2: By hand against Supabase,** with `npm start` and the user's go-ahead, because it adds and removes a real sign-in:
   - add a test rep, sign in as them in a private window, and choose a password; using the temporary one again is refused;
-  - reset them with their page open: the page goes to the sign-in screen within 5 seconds. Then check that Supabase won't renew the old sign-in. Accountable counts on that, and Supabase's documents don't say it outright;
+  - reset them with their page open: the page goes to the sign-in screen within 5 seconds. Then check whether Supabase renews the old sign-in, and, if it does, that Accountable refuses the new token because its `amr` time is old. At least one of the two must hold;
   - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
