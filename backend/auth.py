@@ -120,11 +120,22 @@ def _find_or_add(auth_id: str, email: str) -> Row:
             return conn.execute(theirs).one()
 
 
+def _sign_in_times(claims: dict[str, Any]) -> list[float]:
+    """When the person gave their password, from `amr`: the claim is optional and may be odd."""
+    entries = claims.get("amr")
+    if not isinstance(entries, list):
+        return []
+    times = [entry.get("timestamp") for entry in entries if isinstance(entry, dict)]
+    # Python counts True and False as numbers.
+    return [time for time in times if isinstance(time, int | float) and not isinstance(time, bool)]
+
+
 def _was_signed_out(row: Row, claims: dict[str, Any]) -> bool:
     """Whether the token is from before the person was signed out everywhere (R36).
 
-    A token's time is in whole seconds, rounded down, so one from the same second as the
-    sign-out is refused too.
+    A laptop that renews its sign-in gets a token with a new time, so the time of the sign-in
+    it came from counts as well. Times are in whole seconds, rounded down, so one from the same
+    second as the sign-out is refused too.
     """
     if row.signed_out_at is None:
         return False
@@ -132,7 +143,8 @@ def _was_signed_out(row: Row, claims: dict[str, Any]) -> bool:
         return False
     if claims.get("iat") is None:
         return True
-    return datetime.fromtimestamp(claims["iat"], UTC).replace(tzinfo=None) < row.signed_out_at
+    signed_out_at = row.signed_out_at.replace(tzinfo=UTC).timestamp()
+    return any(moment < signed_out_at for moment in [claims["iat"], *_sign_in_times(claims)])
 
 
 def _promote_if_no_manager(row: Row) -> str:

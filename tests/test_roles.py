@@ -123,6 +123,70 @@ def test_the_kept_session_stays_signed_in(shared_client) -> None:
     assert status(shared_client, token(iat=earlier, session_id="another")) == 401
 
 
+def test_a_renewed_sign_in_is_as_old_as_the_password_it_came_from(shared_client) -> None:
+    add_person(signed_out_at=db.utc_now())
+    now = int(time.time())
+    before, after = now - 60, now + 5
+
+    def answer(*signed_in_at: float) -> int:
+        amr = [{"method": "password", "timestamp": moment} for moment in signed_in_at]
+        return status(shared_client, token(iat=after, amr=amr))
+
+    assert answer(before) == 401
+    assert answer(before + 0.5) == 401
+    assert answer(after) == 200
+    assert answer(after, before) == 401  # the earliest counts, wherever it is in the list
+
+
+def test_a_renewed_sign_in_is_let_in_when_never_signed_out(shared_client) -> None:
+    amr = [{"method": "password", "timestamp": int(time.time()) - 60}]
+    assert status(shared_client, token(amr=amr)) == 200
+
+
+@pytest.mark.parametrize("signed_in_ago", [60, -5])
+def test_the_kept_session_stays_however_old_its_sign_in(shared_client, signed_in_ago) -> None:
+    add_person(signed_out_at=db.utc_now(), kept_session="this-browser")
+    now = int(time.time())
+    amr = [{"method": "password", "timestamp": now - signed_in_ago}]
+    assert status(shared_client, token(iat=now + 5, session_id="this-browser", amr=amr)) == 200
+
+
+@pytest.mark.parametrize(
+    "amr",
+    [
+        None,
+        [],
+        {},
+        {"timestamp": 1},
+        "password",
+        1,
+        True,
+        [None, "password", 1, [1], {}],
+        [{"method": "password"}],
+        [{"timestamp": None}],
+        [{"timestamp": "1"}],
+        [{"timestamp": True}],
+        [{"timestamp": False}],
+        [{"timestamp": [1]}],
+        [{"timestamp": float("nan")}],
+        [{"timestamp": float("inf")}],
+        [{"timestamp": 10**400}],
+    ],
+)
+def test_without_a_usable_amr_the_tokens_own_time_decides(shared_client, amr) -> None:
+    add_person(signed_out_at=db.utc_now())
+    now = int(time.time())
+    assert status(shared_client, token(iat=now + 5, amr=amr)) == 200
+    assert status(shared_client, token(iat=now - 60, amr=amr)) == 401
+
+
+def test_a_malformed_entry_does_not_hide_a_good_one(shared_client) -> None:
+    add_person(signed_out_at=db.utc_now())
+    now = int(time.time())
+    amr = ["password", {"timestamp": "soon"}, {"timestamp": float("nan")}, {"timestamp": now - 60}]
+    assert status(shared_client, token(iat=now + 5, amr=amr)) == 401
+
+
 @pytest.mark.parametrize("kept_session", [None, ""])
 @pytest.mark.parametrize("session_id", [None, ""])
 def test_no_session_is_never_the_kept_one(shared_client, kept_session, session_id) -> None:
