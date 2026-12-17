@@ -7,7 +7,7 @@ import json
 import os
 import time
 from collections.abc import Iterator
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import cache
 from itertools import count
 from pathlib import Path
@@ -160,7 +160,8 @@ def token(key=KEY, kid: str = "key-1", algorithm: str = "ES256", **changed) -> s
         "email": "ann@example.com",
         "aud": "authenticated",
         "iss": f"{SUPABASE_URL}/auth/v1",
-        "iat": int(time.time()),
+        # From the clock the app uses, so a test that stops it stops its tokens too.
+        "iat": int(db.utc_now().replace(tzinfo=UTC).timestamp()),
         "exp": int(time.time()) + 3600,
         "is_anonymous": False,
     } | changed

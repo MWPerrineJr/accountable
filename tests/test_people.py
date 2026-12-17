@@ -112,7 +112,9 @@ def fake(monkeypatch) -> FakeSignIns:
     return service
 
 
-@pytest.fixture
+# For every test here: with a running clock, a token made just after a sign-out would be newer
+# than it whenever a second ticked over in between.
+@pytest.fixture(autouse=True)
 def clock(monkeypatch) -> Clock:
     # Half past a second, so a token's time is always rounded down.
     start = datetime.fromtimestamp(math.floor(time.time()) + 0.5, UTC).replace(tzinfo=None)
