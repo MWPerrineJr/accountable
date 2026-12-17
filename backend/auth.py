@@ -61,6 +61,11 @@ def refused() -> HTTPException:
     return HTTPException(401, "Sign in to use Accountable.", headers={"WWW-Authenticate": "Bearer"})
 
 
+def not_a_manager() -> HTTPException:
+    """The 403 for someone who isn't a manager, or has just stopped being one (R33)."""
+    return HTTPException(403, "Only a manager can do this.")
+
+
 def _cannot_check() -> HTTPException:
     """Not a 401, which would sign people out because of a network fault."""
     return HTTPException(503, "Couldn't check your sign-in. Try again in a moment.")
@@ -208,5 +213,5 @@ def current_person(person: Annotated[Person, Depends(signed_in_person)]) -> Pers
 def manager(person: Annotated[Person, Depends(current_person)]) -> Person:
     """FastAPI dependency: the signed-in person, who must be a manager (R33)."""
     if person.role != MANAGER_ROLE:
-        raise HTTPException(403, "Only a manager can do this.")
+        raise not_a_manager()
     return person

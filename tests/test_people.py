@@ -151,6 +151,21 @@ def choose(shared_client, team) -> Callable:
     return send
 
 
+@pytest.fixture
+def after_the_check(monkeypatch) -> Callable:
+    """Do something once a password has been found right, before that request saves anything."""
+    check = people.confirm_password
+
+    def arrange(happens: Callable[[], object]) -> None:
+        def check_then_wait(*given) -> None:
+            check(*given)
+            happens()
+
+        monkeypatch.setattr(people, "confirm_password", check_then_wait)
+
+    return arrange
+
+
 def person(person_id: int) -> Row:
     return next(row for row in all_people() if row.id == person_id)
 
@@ -241,6 +256,16 @@ def test_a_body_that_is_not_json_is_refused(shared_client, team, fake) -> None:
     assert fake.calls == []
 
 
+@pytest.mark.parametrize("action", ["reset", "remove"])
+@pytest.mark.parametrize("opening", [b"[", b'{"your_password":'])
+def test_a_deeply_nested_body_is_refused(shared_client, team, fake, action, opening) -> None:
+    headers = bearer(token(**MIA_TOKEN)) | {"Content-Type": "application/json"}
+    path = f"/api/people/{SAM}/{action}"
+    response = shared_client.post(path, content=opening * 100_000, headers=headers)
+    assert_refused(response, "your_password", "Required.")
+    assert fake.calls == []
+
+
 @pytest.mark.parametrize(("method", "path", "body"), CHANGES)
 def test_a_wrong_password_changes_nothing(ask, fake, method, path, body) -> None:
     before = apart_from_the_count()
@@ -324,13 +349,17 @@ def test_a_check_that_fails_is_not_a_wrong_password(ask, fake) -> None:
     assert all_people() == before
 
 
-def test_a_slow_check_does_not_hold_up_other_saves(ask, fake) -> None:
+@pytest.mark.parametrize("route", ["people", "own password"])
+def test_a_slow_check_does_not_hold_up_other_saves(ask, choose, fake, route) -> None:
     def save() -> None:
         with db.get_engine().begin() as conn:
             db.record_change(conn)
 
     fake.during["check_password"] = save
-    assert ask("PATCH", f"/api/people/{SAM}", {"name": "Samuel"}).status_code == 200
+    if route == "people":
+        assert ask("PATCH", f"/api/people/{SAM}", {"name": "Samuel"}).status_code == 200
+    else:
+        assert choose().status_code == 204
     assert version() == 2
 
 
@@ -499,8 +528,10 @@ def test_a_missing_field_is_refused_without_repeating_the_password(ask, field_na
     assert RIGHT not in response.text
 
 
-def test_a_name_postgres_cannot_store_never_reaches_supabase(ask, fake) -> None:
-    assert ask("POST", "/api/people", NEW_PERSON | {"name": "Lee\u0000"}).status_code == 422
+@pytest.mark.parametrize(("method", "path", "body"), CHANGES[:2])
+def test_a_name_postgres_cannot_store_is_refused(ask, fake, method, path, body) -> None:
+    response = ask(method, path, body | {"name": "Lee\u0000"})
+    assert_refused(response, "name", "Use letters, numbers and symbols only.")
     assert fake.named("create") == []
 
 
@@ -607,11 +638,14 @@ def test_resetting_yourself_is_refused(ask, fake) -> None:
 # Removing
 
 
-def test_removing_someone(ask, shared_client, fake) -> None:
+def test_removing_someone(ask, shared_client, fake, clock) -> None:
+    change(SAM, kept_session=SAM_TOKEN["session_id"])
     assert is_let_in(shared_client, SAM_TOKEN)
     response = ask("POST", f"/api/people/{SAM}/remove")
     assert (response.status_code, response.content) == (204, b"")
-    assert person(SAM).removed_at is not None
+    sam = person(SAM)
+    assert (sam.removed_at, sam.signed_out_at) == (clock.moment, clock.moment)
+    assert sam.kept_session is None
     assert fake.named("delete") == [("sam",)]
     assert [row["id"] for row in ask("GET", "/api/people").json()] == [MIA]
     assert not is_let_in(shared_client, SAM_TOKEN)
@@ -826,7 +860,85 @@ def test_the_made_up_user_can_change_their_password_and_stay(client) -> None:
     assert_refused(wrong, "current_password", "Wrong password.")
 
 
+@pytest.mark.parametrize("column", ["signed_out_at", "removed_at"])
+def test_no_password_is_chosen_by_someone_signed_out_meanwhile(
+    choose, fake, after_the_check, column
+) -> None:
+    change(SAM, must_change_password=True)
+    after_the_check(lambda: change(SAM, **{column: db.utc_now()}))
+    response = choose()
+    assert (response.status_code, response.json()) == (401, {"detail": REFUSED})
+    assert person(SAM).must_change_password
+    assert fake.named("choose_password") == []
+    assert version() == 0
+
+
+def test_a_change_of_password_under_way_does_not_undo_a_reset(
+    ask, choose, shared_client, fake, after_the_check
+) -> None:
+    resets = []
+
+    def reset_once() -> None:
+        if not resets:  # the reset checks a password too
+            resets.append(None)
+            resets.append(ask("POST", f"/api/people/{SAM}/reset").status_code)
+
+    after_the_check(reset_once)
+    assert choose().status_code == 401
+    assert resets == [None, 200]
+    assert (person(SAM).must_change_password, person(SAM).kept_session) == (True, None)
+    assert fake.named("choose_password") == []
+    assert not is_let_in(shared_client, SAM_TOKEN)
+
+
+def test_a_new_role_does_not_stop_a_change_of_password(choose, after_the_check) -> None:
+    after_the_check(lambda: change(MIA, role="rep"))
+    assert choose(who=MIA_TOKEN).status_code == 204
+    assert person(MIA).role == "rep"
+
+
 # Every change
+
+
+@pytest.mark.parametrize(("method", "path", "body"), CHANGES)
+@pytest.mark.parametrize(
+    ("meanwhile", "status", "message"),
+    [
+        ({"removed_at": datetime(2026, 1, 1)}, 401, REFUSED),
+        ({"signed_out_at": datetime(2026, 1, 1)}, 401, REFUSED),
+        ({"role": "rep"}, 403, "Only a manager can do this."),
+    ],
+    ids=["removed", "signed out", "made a rep"],
+)
+def test_a_manager_who_stops_being_one_meanwhile_changes_nothing(
+    ask, fake, after_the_check, method, path, body, meanwhile, status, message
+) -> None:
+    changed = []
+
+    def stop_being_a_manager() -> None:
+        change(MIA, **meanwhile)
+        changed.extend(all_people())
+
+    after_the_check(stop_being_a_manager)
+    response = ask(method, path, body)
+    assert (response.status_code, response.json()) == (status, {"detail": message})
+    assert all_people() == changed
+    assert version() == 0
+    assert [name for name, _ in fake.calls] == ["check_password"]
+
+
+def test_two_managers_cannot_remove_each_other(ask, fake, after_the_check) -> None:
+    change(SAM, role="manager")
+    add_person(auth_id="dana", email="dana@example.com", role="manager")  # so one is always left
+    after_the_check(Barrier(2, timeout=5).wait)
+    with ThreadPoolExecutor(2) as pool:
+        removals = [
+            pool.submit(ask, "POST", f"/api/people/{SAM}/remove", who=MIA_TOKEN),
+            pool.submit(ask, "POST", f"/api/people/{MIA}/remove", who=SAM_TOKEN),
+        ]
+        assert sorted(removal.result().status_code for removal in removals) == [204, 401]
+    assert len([row for row in all_people() if row.removed_at is not None]) == 1
+    assert len(fake.named("delete")) == 1
 
 
 @pytest.mark.parametrize("who", ["missing", "removed"])

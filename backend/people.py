@@ -96,6 +96,22 @@ def confirm_password(person: auth.Person, password: str, field: str) -> None:
         raise FieldErrors({field: "Wrong password."})
 
 
+def check_still_signed_in(conn: Connection, person: auth.Person) -> str:
+    """Refuse someone removed or signed out since their request arrived, and return their role.
+
+    Saves take turns (see `db.record_change`), so nobody can be removed or reset between this
+    and the end of the request.
+    """
+    row = conn.execute(
+        select(people.c.removed_at, people.c.signed_out_at, people.c.role).where(
+            people.c.id == person.id
+        )
+    ).one()
+    if row.removed_at is not None or row.signed_out_at != person.signed_out_at:
+        raise auth.refused()
+    return row.role
+
+
 async def _typed_password(request: Request) -> str:
     """`your_password` from the request's JSON, or nothing if it isn't there as text.
 
@@ -104,37 +120,50 @@ async def _typed_password(request: Request) -> str:
     """
     try:
         body = await request.json()
-    except ValueError:
+    except (ValueError, RecursionError):  # not JSON, or nested too deeply to read
         return ""
     password = body.get(PASSWORD_FIELD) if isinstance(body, dict) else None
     return password if isinstance(password, str) else ""
 
 
-def confirmed_manager(
+# Each of the two below is in two steps, because the password is checked before `db.Conn` makes
+# other people's saves wait, and who's asking is checked again once it's their turn.
+
+
+def _manager_with_password(
     person: Annotated[auth.Person, Depends(auth.manager)],
     password: Annotated[str, Depends(_typed_password)],
 ) -> auth.Person:
-    """FastAPI dependency: the signed-in manager, who has just given their own password.
-
-    List it before `conn` in a route. Dependencies run in that order, and the check must be over
-    before `db.Conn` makes other people's saves wait.
-    """
     confirm_password(person, password, PASSWORD_FIELD)
+    return person
+
+
+def confirmed_manager(
+    person: Annotated[auth.Person, Depends(_manager_with_password)], conn: db.Conn
+) -> auth.Person:
+    """FastAPI dependency: a manager who has just given their own password, and still is one."""
+    if check_still_signed_in(conn, person) != auth.MANAGER_ROLE:
+        raise auth.not_a_manager()
     return person
 
 
 ConfirmedManager = Annotated[auth.Person, Depends(confirmed_manager)]
 
 
-def confirmed_person(
+def _person_with_password(
     person: Annotated[auth.Person, Depends(auth.signed_in_person)], choice: PasswordChoice
 ) -> auth.Person:
-    """FastAPI dependency: the signed-in person, who has just given their current password.
-
-    List it before `conn`, like `confirmed_manager`. The route's `choice` is the same body, and
-    FastAPI checks it before calling this, so a new password that's too short uses up no guess.
-    """
+    # `choice` is the route's own body. FastAPI checks it before calling this, so a new password
+    # that's too short doesn't use up a guess.
     confirm_password(person, choice.current_password, "current_password")
+    return person
+
+
+def confirmed_person(
+    person: Annotated[auth.Person, Depends(_person_with_password)], conn: db.Conn
+) -> auth.Person:
+    """FastAPI dependency: the signed-in person, who has just given their current password."""
+    check_still_signed_in(conn, person)
     return person
 
 
@@ -195,8 +224,8 @@ def check_email_is_free(conn: Connection, email: str) -> None:
 def check_a_manager_is_left(conn: Connection, without: int) -> None:
     """Refuse to take away the last manager.
 
-    Saves take turns (see `db.record_change`), so when two managers remove each other at the
-    same moment, the second one is refused here.
+    `confirmed_manager` and `NOT_YOURSELF` already leave one: whoever is asking. This holds
+    even if one of them changes.
     """
     others = select(people.c.id).where(
         people.c.id != without, people.c.role == auth.MANAGER_ROLE, people.c.removed_at.is_(None)

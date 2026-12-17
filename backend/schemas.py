@@ -58,8 +58,16 @@ EmailText = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1),
     AfterValidator(_lower_case_email),
 ]
-# Postgres can't store a NUL. An add would find that out only after Supabase made the sign-in.
-PersonName = Annotated[RequiredText, StringConstraints(pattern=r"^[^\x00]*$")]
+
+
+def _without_nul(name: str) -> str:
+    # Postgres can't store one. An add would find out only after Supabase made the sign-in.
+    if "\x00" in name:
+        raise PydanticCustomError("name", "Use letters, numbers and symbols only.")
+    return name
+
+
+PersonName = Annotated[RequiredText, AfterValidator(_without_nul)]
 
 MIN_PASSWORD_LENGTH = 8
 
