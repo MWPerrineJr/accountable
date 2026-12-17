@@ -49,7 +49,7 @@ Each concern is a question the requirements alone don't answer, and the way Acco
 15. **Speed on Render.** The free plan stops the app after 15 minutes with no visits, and the next visit waits about a minute while it starts. Every action also crosses the internet. So the targets in R23 and Concern 6 are measured in local mode, and the app on Render has no target.
 16. **Who can sign in.** The publishable key is public, so anyone could use it to create an account if Supabase allowed that. New sign-ups are therefore turned off in Supabase, and managers add people on the People page (R34), where the server creates the sign-in with the secret key. Someone removed there can't sign in again, and the server looks the person up on every request, so a page they already have open is refused at once and doesn't keep working until its token runs out. Supabase's "Require current password when changing password" setting must be on, so a signed-in laptop can't change a password by calling Supabase directly (R36). Someone who already has a sign-in in Supabase, such as one made in its dashboard, keeps it and becomes a sales rep the first time they open Accountable.
 17. **Keeping the shared data safe.** On Supabase's free plan, a project that's hardly used for a week is paused, and Accountable can't start until someone resumes it in Supabase's dashboard, within 90 days. The free plan has no backups to restore from either, so a copy has to be taken by hand with Supabase's command-line tool. Recently deleted brings back a delete from the last 30 days, but not an edit. Supabase's paid plan has daily backups and doesn't pause.
-18. **Room in the top bar.** With Sign out, and for managers People, added, the labels no longer fit at narrower widths: they push the menu off centre. So below 1440 px wide, People, Recently deleted and Sign out show their icons only. Their names are still there for screen readers, and as a tooltip. From 1440 px up, every label shows and the menu stays centred.
+18. **Room in the top bar.** With Sign out, and for managers People, added, the labels no longer fit at narrower widths: they push the menu off centre. So below 1440 px wide, People, Recently deleted and Sign out show their icons only, for everyone. Their names are still there for screen readers, and as a tooltip. From 1440 px up, every label shows and the menu stays centred.
 19. **MANAGER_EMAIL only counts while there's no manager.** While the people table has no manager, whoever signs in with that email, ignoring capitals, becomes a manager, whether or not they were already listed as a sales rep. After that the setting does nothing, and roles change on the People page only. It's also the way back in if the shared data is ever emptied.
 
 ## Requirements
@@ -219,12 +219,12 @@ If a sign-in ends while someone is working, because they signed out in another t
 
 **R33. Roles.** Everyone is a manager or a sales rep, shown as "Manager" and "Sales rep". Only managers can see or change people, and the server refuses anyone else with a 403 and "Only a manager can do this." Everything else is open to both. The server looks the person up on every request under `/api`, so a removal, a reset or a new role counts on their very next request. Someone with a sign-in but no row yet becomes a sales rep when they first open Accountable, apart from the first manager (Concern 19). A rep opening `/people` sees "Only managers can see this page."
 
-**R34. People page.** Managers have a People link in the top bar and a page that lists everyone who hasn't been removed, by name, with their name, email and role. Their own row is marked "(you)".
+**R34. People page.** Managers have a People link in the top bar and a page that lists everyone who hasn't been removed, by name and then email, with their name, email and role. "You" shows beside the name on their own row, and a person who hasn't set a name yet shows their email in its place. A person who still has to choose a password shows "Hasn't signed in yet". A removed or missing person is a 404 "Person not found".
 - **Add person:** name (required), email and role (Sales rep by default). The server makes a temporary password like `Kf7m-Qz3p-Wn8x` and shows it once, with a Copy button, to pass on. Once the dialog is closed it can't be seen again, and no email is sent. Accountable never stores or logs it.
-- **Edit:** changes a person's name or role. On their own row, a manager can change the name only.
+- **Edit:** changes a person's name or role. On their own row, a manager can change the name only: Role can't be changed there.
 - **Reset password:** gives a new temporary password, shown once in the same way, and signs the person out everywhere (R36). They choose their own at their next sign-in (R35).
-- **Remove:** the person loses access at once and their sign-in is deleted. The records they worked on stay. To come back, they're added again, and their email can be used again.
-- **Change password:** only on a manager's own row. They give their current password and a new one. Every other device they're signed in on is signed out, and this browser stays signed in.
+- **Remove:** not offered on a manager's own row. The person loses access at once and their sign-in is deleted. The records they worked on stay. To come back, they're added again, and their email can be used again.
+- **Change password:** only on a manager's own row. They give their current password and the new one twice, and are told "Password changed. Your other devices are signed out." Every other device they're signed in on is signed out, and this browser stays signed in.
 - **Email:** spaces around it are ignored and it's kept in lower case. Someone's email can't be used twice.
 - **Never without a manager:** a manager can't remove themselves, change their own role or reset their own password (they use Change password), and the last manager can't be taken away, even by two managers acting at the same moment.
 - **Messages,** shown under the field they're about where there is one:
@@ -234,11 +234,12 @@ If a sign-in ends while someone is working, because they signed out in another t
   - resetting yourself, 409: "Use Change password for your own.";
   - removing yourself or changing your own role, 409: "You can't remove yourself or change your own role. Another manager can.";
   - taking away the last manager, 409: "Accountable needs at least one manager.";
-  - a new password under 8 characters: "Use at least 8 characters.";
+  - a new password under 8 characters, under the new password: "Use at least 8 characters.";
+  - a new password Supabase finds too weak, under the new password: "Choose a longer or less common password.";
   - a new password the same as the one in use: "Choose a different password from the one you have now.";
   - Supabase not answering, 503, with nothing saved: "Couldn't reach the sign-in service. Try again in a moment."
 
-**R35. Choosing a password.** After being added or reset, a person sees only the "Choose your password" screen until they've chosen one. They give the temporary password and a new one of at least 8 characters, different from it. The server refuses every other `/api` route but `GET /me` and `POST /me/password` with a 403 and "Choose your own password first.", so the screen can't be skipped by calling the API. Once chosen, this browser stays signed in and opens the page that was asked for. A manager's own password, and that of anyone who already had a sign-in, is theirs from the start.
+**R35. Choosing a password.** After being added or reset, a person sees only the "Choose your password" screen until they've chosen one. They give the temporary password and a new one of at least 8 characters, different from it, typed twice. If the two don't match, "The passwords don't match." shows and nothing is sent. The server refuses every other `/api` route but `GET /me` and `POST /me/password` with a 403 and "Choose your own password first.", so the screen can't be skipped by calling the API. Once chosen, this browser stays signed in and opens the page that was asked for. A manager's own password, and that of anyone who already had a sign-in, is theirs from the start.
 
 **R36. A lost or stolen laptop.** Someone holding a laptop that's still signed in must not be able to reset or change anyone's password, or add themselves a way back in. Four rules:
 - **Every change to people asks for the manager's own password,** each time: adding, editing, resetting and removing. Being signed in isn't enough.
@@ -246,7 +247,7 @@ If a sign-in ends while someone is working, because they signed out in another t
 - **Five wrong passwords in a row sign that person out everywhere,** and the fifth answers 401. A blank one isn't counted, and a right one sets the count back to 0.
 - **A reset cuts the laptop off at once.** Its open pages are refused with a 401 and show the sign-in screen, never the Choose your password screen, and only someone who knows the temporary password can sign in.
 
-The server checks the password with Supabase each time, so the checks can't be skipped by calling it directly. A wrong password is a 422 under the password field with "Wrong password."; a missing or blank one is "Required." A typed password is never stored, logged or repeated in an answer. Until a manager resets the password, a laptop that's still signed in can see and edit records, as its owner could, so the sooner it's reported, the better.
+The server checks the password with Supabase each time, so the checks can't be skipped by calling it directly. A wrong password is a 422 with "Wrong password.", and a missing or blank one "Required.", under the field the password was typed in: `your_password` on the people routes and `current_password` on `POST /me/password`. Problems with the new password (too short, too weak, the same as the one in use) are under `password`. A typed password is never stored, logged or repeated in an answer. Until a manager resets the password, a laptop that's still signed in can see and edit records, as its owner could, so the sooner it's reported, the better.
 
 ### Not in Accountable yet
 
@@ -349,8 +350,8 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 | `GET /deletions`, `POST /deletions/{id}/restore` | Recently deleted and restore (also used by Undo) |
 | `GET /dashboard` | Tiles, 12 months of wins, open pipeline by stage, follow-ups, recent activity |
 | `GET /funnel?from=&to=` | Funnel rows for deals created in the range |
-| `GET /me` | Who is signed in: name, email, role, and whether they must choose a password first. It's the one route besides the next that a person who must still choose a password can use |
-| `POST /me/password` | Body `{current_password, password}`; chooses or changes the person's own password, and answers 204 |
+| `GET /me` | Who is signed in: name, email, role, and whether they must choose a password first. Open to a person who must still choose a password, like the next row |
+| `POST /me/password` | Body `{current_password, password}`; chooses or changes the person's own password, and answers 204. Open to a person who must still choose a password, like the row above |
 | `GET /people`, `POST /people` | Managers only. List, and add a person with `{name, email, role}`. Adding answers with the person and their `temporary_password` |
 | `PATCH /people/{id}` | Managers only. Change a person's name or role |
 | `POST /people/{id}/reset` | Managers only. New temporary password: answers with the person and their `temporary_password` |
@@ -358,7 +359,7 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 
 - **Lists:** the list endpoints return every record in one response. With 1,000 contacts that's about 200 KB, and it makes search and sort instant in the browser.
 - **Errors:** validation errors return 422 with a message for each field, which the form shows under that field. A missing or refused token returns 401, and the browser goes back to the sign-in screen. So does a token from a removed person, or one issued before the person was signed out everywhere (R36).
-- **People routes:** every change takes the person's own `your_password` (R36). A rep gets 403 (R33), and someone who must still choose a password gets 403 (R35). Other refusals are 409 and 503, with the messages in R34.
+- **People routes:** every change takes the person's own `your_password` (R36). A rep gets 403 (R33), and someone who must still choose a password gets 403 (R35). An id that's missing or removed is a 404 "Person not found". Other refusals are 409 and 503, with the messages in R34.
 - **Refused saves:** organizations, contacts, deals and activities are sent with their `updated_at`. An Edit form sends it back as `seen_updated_at`, and a save whose value is out of date returns 409 (Concern 12).
 - **`GET /config.json`** sits outside `/api` and needs no sign-in, because the sign-in screen needs it. It says whether this is local mode and, in shared mode, gives Supabase's address and the publishable key, and nothing else.
 - **Business rules:** R3's stage rules, the furthest stage, deletes and restores all live in the backend, in plain functions in each feature's module, never in the frontend.
@@ -512,13 +513,13 @@ Late and overdue use Raspberry:
 
 **Choose your password**
 - **Layout:** the same as Sign in: one panel, 400 px wide, in the middle of the window on the Page background, with the wordmark above it and no top bar.
-- **In the panel, from the top:** the title "Choose your password" in Ink; a line saying it's their first time or their password was reset, so they need one of their own; Current password (the temporary one) and New password, with the same labels and boxes as the app's other forms; a Primary button across the panel's width that says "Choose password", or "Choosing…" while it works; and a Sign out button under it, so someone can leave without choosing. Messages (R34, R36) show under their fields.
+- **In the panel, from the top:** the title "Choose your password" in Ink; three fields with the same labels and boxes as the app's other forms: "Temporary password", then the new password twice; the line "At least 8 characters."; a Primary button across the panel's width that says "Save password"; and a Sign out link under it, so someone can leave without choosing. If the two new passwords differ, "The passwords don't match." shows and nothing is sent. Messages from the server (R34, R36) show under their fields, and what was typed stays.
 
 **People** (managers only)
-- **Header:** the title "People", with the number of people in Instrument Serif under it, and the Add person button on the right.
-- **Table:** one panel with rows divided by Lines. The columns are Name, Email and Role ("Manager" or "Sales rep"), and each row ends with its actions as text buttons: Edit, then Change password on a manager's own row (marked "(you)") or Reset password and Remove on everyone else's.
-- **Dialogs:** each change opens a dialog like the app's other forms. Add person has Name, Email and Role. Edit has Name and Role. Reset password and Remove name the person and ask only for the password, with a Remove button styled as the other delete buttons. Change password has Current password and New password. Every one but Change password also has "Your password" (R36), cleared each time it opens, and Cancel.
-- **A temporary password** replaces the form after Add person or Reset password: the name, the password in JetBrains Mono, a Copy button that says "Copied" afterwards, a line saying it won't be shown again, and Done.
+- **Header:** the title "People", with the Add person button on the right.
+- **Table:** one panel with rows divided by Lines. The columns are Name, Email and Role ("Manager" or "Sales rep"), and each row ends with its actions as text buttons: Edit, then Change password on a manager's own row (marked "You") or Reset password and Remove on everyone else's.
+- **Dialogs:** each change opens a dialog like the app's other forms. Add person has Name, Email and Role. Edit has Name and Role, and Role can't be changed on your own row. Reset password and Remove ask first and name the person: Remove says "Sam Ortiz won't be able to sign in. The records they worked on stay.", with a Remove button styled as the other delete buttons. Change password has Current password and the new password twice, as on the Choose your password screen. Every one but Change password also has "Your password" with "To make sure it's you." under it (R36). It's empty every time a dialog opens, "Wrong password." shows under it, and the other fields keep what was typed.
+- **A temporary password** replaces the form after Add person or Reset password: the password in JetBrains Mono, "Pass this on to Sam Ortiz. It won't be shown again." (with the person's name), a Copy button, and Done. Escape and a click outside don't close it: only Done does. If the browser refuses the clipboard, the password is selected and the message says "Press Ctrl or Cmd and C to copy."
 - **A rep** who opens `/people` sees "Only managers can see this page." in place of the table.
 
 **Recently deleted**
