@@ -4,6 +4,7 @@ import json
 import re
 import socket
 import threading
+import traceback
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -201,11 +202,45 @@ def test_check_password_is_false_for_another_persons_id_and_ends_that_session(su
     assert supabase.seen[1].path == "/auth/v1/logout?scope=local"
 
 
-def test_check_password_raises_for_a_fault_that_is_not_a_wrong_guess(supabase) -> None:
-    supabase.answer_with(500, {"error_code": "unexpected_failure"})
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (500, "unexpected_failure"),
+        (429, "over_request_rate_limit"),
+        (400, "validation_failed"),
+    ],
+)
+def test_check_password_raises_for_a_fault_that_is_not_a_wrong_guess(
+    supabase, status, code
+) -> None:
+    supabase.answer_with(status, {"error_code": code})
 
     with pytest.raises(SignInError, match="Couldn't reach"):
         supabase.client().check_password("abc-123", "ann@example.com", PASSWORD)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [None, {}, {"msg": "maintenance"}, {"user": None}, {"user": {"id": ""}}, {"user": {"id": 5}}],
+)
+def test_check_password_raises_for_a_faulty_200_and_never_calls_it_wrong(supabase, answer) -> None:
+    supabase.answer_with(200, answer)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().check_password("abc-123", "ann@example.com", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_check_password_ends_the_extra_session_even_when_the_user_is_missing(supabase) -> None:
+    supabase.answer_with(200, {"access_token": "new-token", "user": None})
+    supabase.answer_with(204)
+
+    with pytest.raises(SignInError):
+        supabase.client().check_password("abc-123", "ann@example.com", PASSWORD)
+
+    assert supabase.seen[1].path == "/auth/v1/logout?scope=local"
+    assert supabase.seen[1].headers["authorization"] == "Bearer new-token"
 
 
 def test_choose_password_uses_the_persons_own_token(supabase) -> None:
@@ -338,20 +373,52 @@ def test_a_connection_closed_without_an_answer_gives_no_field(supabase) -> None:
     assert str(caught.value) == UNREACHABLE
 
 
-def test_a_redirect_is_not_followed_so_the_key_goes_nowhere_else(supabase, elsewhere) -> None:
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_a_redirect_is_not_followed_so_the_key_goes_nowhere_else(
+    supabase, elsewhere, status
+) -> None:
     def redirect(handler: BaseHTTPRequestHandler) -> None:
-        handler.send_response(307)
+        handler.send_response(status)
         handler.send_header("Location", f"{elsewhere.url}/stolen")
         handler.send_header("Content-Length", "0")
         handler.end_headers()
 
     supabase.answer_with_function(redirect)
+    elsewhere.answer_with(200, {"id": "stolen"})
 
     with pytest.raises(SignInError) as caught:
         supabase.client().create("ann@example.com", PASSWORD)
 
     assert str(caught.value) == UNREACHABLE
     assert elsewhere.seen == []
+
+
+BAD_KEY = "sb_secret_made-up\nX-Evil: 1"
+BAD_CHARACTER_KEY = "sb_secret_made-up\u201d"
+BAD_TOKEN = "made-up-token\r\nX-Evil: 1"
+
+
+@pytest.mark.parametrize(
+    ("key", "token"),
+    [(BAD_KEY, TOKEN), (BAD_CHARACTER_KEY, TOKEN), (SECRET_KEY, BAD_TOKEN)],
+)
+def test_a_malformed_key_or_token_is_a_sign_in_error_that_shows_nothing(
+    supabase, key, token
+) -> None:
+    client = SupabaseSignIns(supabase.url, PUBLISHABLE_KEY, key)
+
+    with pytest.raises(SignInError) as caught:
+        if token == BAD_TOKEN:
+            client.sign_out_everywhere(token)
+        else:
+            client.create("ann@example.com", PASSWORD)
+
+    shown = "".join(traceback.format_exception(caught.value)) + repr(caught.value)
+    assert str(caught.value) == UNREACHABLE
+    assert "made-up" not in shown
+    assert "X-Evil" not in shown
+    assert "\u201d" not in shown
+    assert supabase.seen == []
 
 
 @pytest.mark.parametrize("fault", ["status", "cut_off", "refused", "not_json"])
@@ -400,7 +467,12 @@ def test_a_temporary_password_looks_like_the_example() -> None:
         assert not set(password) & set("0O1lI")
 
 
-def test_local_mode_makes_no_request_and_the_stand_in_does_nothing() -> None:
+def test_local_mode_makes_no_request_and_the_stand_in_does_nothing(monkeypatch) -> None:
+    def no_connection(*args: object, **kwargs: object) -> None:
+        raise AssertionError("local mode tried to connect")
+
+    monkeypatch.setattr(socket, "create_connection", no_connection)
+    monkeypatch.setattr(socket.socket, "connect", no_connection)
     signed_in = sign_ins.client()
 
     assert isinstance(signed_in, sign_ins.LocalSignIns)

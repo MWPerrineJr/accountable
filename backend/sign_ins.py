@@ -128,7 +128,10 @@ class SupabaseSignIns:
             raise  # a fault is never a wrong guess
         self._end_extra_session(answer.get("access_token"))
         user = answer.get("user")
-        return isinstance(user, dict) and user.get("id") == auth_id
+        user_id = user.get("id") if isinstance(user, dict) else None
+        if not isinstance(user_id, str) or not user_id:
+            raise SignInError()  # a fault must not count as a wrong guess
+        return user_id == auth_id
 
     def choose_password(self, token: str, current: str, password: str) -> None:
         body = {"current_password": current, "password": password}
@@ -167,6 +170,8 @@ class SupabaseSignIns:
         except urllib.error.HTTPError as error:
             raise _error_from(error) from None
         except (OSError, http.client.HTTPException):  # refused, timed out or cut off midway
+            raise SignInError() from None
+        except ValueError:  # a key or token that can't go in a header, such as with a line break
             raise SignInError() from None
 
 
