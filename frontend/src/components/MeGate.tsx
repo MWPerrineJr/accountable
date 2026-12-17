@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { api, ApiError } from '@/api'
+import { api, ApiError, type Person } from '@/api'
 import { Button } from '@/components/ui/button'
 import { mayRecover, POLL_MS } from '@/lib/live'
 import { ME_KEY, MeContext } from '@/lib/me'
@@ -37,6 +37,11 @@ function MeProblem({ error, onRetry }: { error: Error; onRetry: () => Promise<un
   )
 }
 
+/** Whether the app is still shut, so nothing but MeGate is asking the server anything. */
+function isWaiting(me: Person | undefined): boolean {
+  return !me || me.must_change_password
+}
+
 /**
  * Finds out who is signed in before any page opens, and has them choose a password first if
  * they must (R35). It sits outside the router, as AuthGate does, so the address stays as it was.
@@ -48,7 +53,10 @@ export function MeGate({ children }: { children: ReactNode }) {
     // By default TanStack Query waits for a connection, which would leave the page blank.
     networkMode: 'always',
     // Until the app is open nothing else notices that the server is back (R30).
-    refetchInterval: ({ state }) => (!state.data && mayRecover(state.error) ? POLL_MS : false),
+    refetchInterval: ({ state }) =>
+      isWaiting(state.data) && mayRecover(state.error) ? POLL_MS : false,
+    // They may have chosen a password in another tab.
+    refetchOnWindowFocus: ({ state }) => (isWaiting(state.data) ? 'always' : false),
   })
   // Kept here because asking again clears the query's own error, and the message would flicker.
   const [problem, setProblem] = useState<Error>()

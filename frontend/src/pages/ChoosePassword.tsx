@@ -31,6 +31,8 @@ export default function ChoosePassword() {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       setMessage(showFieldErrors(error, form.setError, PASSWORD_FIELDS))
+      // They may have chosen already: the answer was lost, or they did it in another tab.
+      void queryClient.invalidateQueries({ queryKey: ME_KEY })
       return
     }
     // Opens the app even if asking who they are fails next. The id is checked because someone

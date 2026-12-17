@@ -23,15 +23,25 @@ afterEach(() => vi.unstubAllGlobals())
 async function openScreen({
   onSave = () => new Response(null, { status: 204 }),
   signOut = async () => {},
-}: { onSave?: (body: unknown) => unknown; signOut?: () => Promise<void> } = {}) {
+  hasChosenAlready = () => false,
+}: {
+  onSave?: (body: unknown) => unknown
+  signOut?: () => Promise<void>
+  // Chosen without this screen hearing of it, such as in another tab.
+  hasChosenAlready?: () => boolean
+} = {}) {
   let hasChosen = false
   const saved = vi.fn(async (body: unknown) => {
     const answer = await onSave(body)
     if (answer instanceof Response && answer.ok) hasChosen = true
     return answer
   })
+  const me = vi.fn(() => ({
+    ...NEWCOMER,
+    must_change_password: !(hasChosen || hasChosenAlready()),
+  }))
   const fetchMock = mockApi({
-    'GET /me': () => ({ ...NEWCOMER, must_change_password: !hasChosen }),
+    'GET /me': me,
     'POST /me/password': saved,
   })
   const result = renderWithProviders(
@@ -41,7 +51,7 @@ async function openScreen({
     { auth: fakeAuth({ signOut }) },
   )
   await screen.findByRole('heading', { level: 1, name: 'Choose your password' })
-  return { ...result, saved, fetchMock }
+  return { ...result, me, saved, fetchMock }
 }
 
 async function fill(password = CHOSEN, repeated = password) {
@@ -168,6 +178,49 @@ test('a message about no one field is read out above the button, and goes on the
   expect(chosen()).toHaveValue(CHOSEN)
   await save()
   expect(await screen.findByText('The page they asked for')).toBeInTheDocument()
+})
+
+test('if the answer is lost after the password was saved, the app opens', async () => {
+  let isSaved = false
+  const { saved } = await openScreen({
+    hasChosenAlready: () => isSaved,
+    onSave: () => {
+      isSaved = true
+      throw new TypeError('Failed to fetch')
+    },
+  })
+  await fill()
+  await save()
+  expect(await screen.findByText('The page they asked for')).toBeInTheDocument()
+  expect(saved).toHaveBeenCalledOnce()
+})
+
+test('a refusal because they chose in another tab opens the app', async () => {
+  let isElsewhere = false
+  await openScreen({
+    hasChosenAlready: () => isElsewhere,
+    onSave: () =>
+      refusal(422, { detail: 'Check.', errors: { current_password: 'Wrong password.' } }),
+  })
+  isElsewhere = true
+  await fill()
+  await save()
+  expect(await screen.findByText('The page they asked for')).toBeInTheDocument()
+})
+
+test('after an ordinary refusal it asks who they are, and the screen stays as it was', async () => {
+  const { me, queryClient } = await openScreen({
+    onSave: () =>
+      refusal(422, { detail: 'Check.', errors: { current_password: 'Wrong password.' } }),
+  })
+  await fill()
+  await save()
+  await waitFor(() => expect(me).toHaveBeenCalledTimes(2))
+  await arrive(queryClient, ['deals'], []) // long enough for the answer to reach the page
+  expect(screen.getByText('Wrong password.')).toBeInTheDocument()
+  expect(temporary()).toHaveValue(TEMPORARY)
+  expect(chosen()).toHaveValue(CHOSEN)
+  expect(again()).toHaveValue(CHOSEN)
 })
 
 test('it cannot be saved twice', async () => {

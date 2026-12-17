@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { setAuth } from '@/api'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [auth, setClient] = useState<AuthClient>()
   const [signedIn, setSignedIn] = useState<boolean>()
+  // Goes up at every sign-in and sign-out. React can show the two as one change, and the last
+  // person's page would then stay open for the next.
+  const [visit, setVisit] = useState(0)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
@@ -29,6 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       queryClient.clear()
       toast.dismiss() // an Undo left on the screen would belong to the last person
       setSignedIn(next)
+      setVisit((count) => count + 1)
     }
 
     loadAuth().then(
@@ -64,5 +68,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
     )
   // Only the page's background until it's known, so neither screen flashes past.
   if (!auth || signedIn === undefined) return null
-  return <AuthContext value={auth}>{signedIn ? children : <SignIn />}</AuthContext>
+  return (
+    <AuthContext value={auth}>
+      <Fragment key={visit}>{signedIn ? children : <SignIn />}</Fragment>
+    </AuthContext>
+  )
 }

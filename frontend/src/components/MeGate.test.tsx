@@ -156,6 +156,20 @@ test('once it has been read, a new role arrives and a failure changes nothing', 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('someone who may have chosen already is let in once the server is back', async () => {
+  const me = vi.fn<() => unknown>(() => ({ ...REP, must_change_password: true }))
+  mockApi({ 'GET /me': me, 'GET /deals': [] })
+  const { queryClient } = renderWithProviders(gate)
+  await screen.findByRole('heading', { name: 'Choose your password' })
+
+  me.mockImplementation(noConnection)
+  await act(() => queryClient.invalidateQueries())
+  expect(screen.getByRole('heading', { name: 'Choose your password' })).toBeInTheDocument()
+  me.mockImplementation(() => REP)
+  await act(() => vi.advanceTimersByTimeAsync(POLL_MS))
+  expect(await screen.findByText('The app for Sam Ortiz, rep')).toBeInTheDocument()
+})
+
 test("the next person to sign in never sees who was here before, even if that answer's late", async () => {
   let change: (signedIn: boolean) => void = () => {}
   const auth: AuthClient = fakeAuth({

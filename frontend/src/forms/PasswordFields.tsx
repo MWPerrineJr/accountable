@@ -24,14 +24,22 @@ const HINT_ID = 'password-hint'
 export function PasswordFields({
   form,
   currentLabel,
+  required,
 }: {
   form: UseFormReturn<PasswordValues>
   currentLabel: string
+  /** Marks the fields with *, as FormDialog explains to screen readers. */
+  required?: boolean
 }) {
   const { errors } = form.formState
   return (
     <>
-      <Field id="current-password" label={currentLabel} error={errors.current_password?.message}>
+      <Field
+        id="current-password"
+        label={currentLabel}
+        required={required}
+        error={errors.current_password?.message}
+      >
         <Input
           id="current-password"
           type="password"
@@ -43,7 +51,12 @@ export function PasswordFields({
           })}
         />
       </Field>
-      <Field id="new-password" label="New password" error={errors.password?.message}>
+      <Field
+        id="new-password"
+        label="New password"
+        required={required}
+        error={errors.password?.message}
+      >
         <Input
           id="new-password"
           type="password"
@@ -59,6 +72,7 @@ export function PasswordFields({
       <Field
         id="new-password-again"
         label="New password again"
+        required={required}
         error={errors.password_again?.message}
       >
         <Input

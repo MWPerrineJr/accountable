@@ -15,7 +15,12 @@ vi.mock('@/lib/auth', async (original) => ({
 
 function Page() {
   const { signOut } = useAuth()
-  return <button onClick={() => void signOut()}>The app</button>
+  return (
+    <>
+      <button onClick={() => void signOut()}>The app</button>
+      <input aria-label="Name" />
+    </>
+  )
 }
 
 /** Sign-in that the test switches on and off, as another tab or Supabase would. */
@@ -29,7 +34,7 @@ function switchable(signedIn: boolean) {
     },
   })
   vi.mocked(loadAuth).mockResolvedValue(auth)
-  return (next: boolean) => act(() => listener(next))
+  return (...changes: boolean[]) => act(() => changes.forEach((next) => listener(next)))
 }
 
 function renderGate() {
@@ -92,13 +97,24 @@ test('data that arrives late from before a sign-out is gone by the next sign-in'
   expect(queryClient.getQueryData(['deals'])).toBeUndefined()
 })
 
-test('hearing again that someone is signed in leaves their data alone', async () => {
+test('a change of person too quick to see still starts the app again', async () => {
+  const change = switchable(true)
+  renderGate()
+  await userEvent.type(await screen.findByLabelText('Name'), 'Northwind')
+  change(false, true)
+  expect(screen.getByText('The app')).toBeInTheDocument()
+  expect(screen.getByLabelText('Name')).toHaveValue('')
+})
+
+test('hearing again that someone is signed in leaves their data and their typing alone', async () => {
   const change = switchable(true)
   const { queryClient } = renderGate()
   await screen.findByText('The app')
   queryClient.setQueryData(['deals'], [{ id: 1 }])
+  await userEvent.type(screen.getByLabelText('Name'), 'Northwind')
   change(true)
   expect(queryClient.getQueryData(['deals'])).toEqual([{ id: 1 }])
+  expect(screen.getByLabelText('Name')).toHaveValue('Northwind')
 })
 
 test('when Accountable does not answer it says so, and can try again', async () => {

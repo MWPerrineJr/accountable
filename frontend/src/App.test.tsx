@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
@@ -79,5 +79,29 @@ describe('App', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/deals')
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/deals', expect.anything()))
+  })
+
+  // Here and not beside the screen, because it's App that turns asking again on focus off.
+  test('coming back to the tab opens the app for someone who chose in another one', async () => {
+    let hasChosen = false
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const answer =
+        input === '/api/me' ? { ...MANAGER, must_change_password: !hasChosen } : ANSWERS[`${input}`]
+      return answer ? new Response(JSON.stringify(answer)) : new Promise(() => {})
+    })
+    const comeBack = () =>
+      act(() => void document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+    render(<App />)
+    await userEvent.type(await screen.findByLabelText('New password'), 'a better one')
+    expect(fetch).toHaveBeenCalledTimes(1)
+
+    comeBack()
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(screen.getByLabelText('New password')).toHaveValue('a better one')
+
+    hasChosen = true
+    comeBack()
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 })
