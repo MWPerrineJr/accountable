@@ -1,0 +1,428 @@
+"""Talking to Supabase's Auth API, against a small server on this computer."""
+
+import json
+import re
+import socket
+import threading
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from backend import settings, sign_ins
+from backend.sign_ins import SignInError, SupabaseSignIns
+
+SECRET_KEY = "sb_secret_made-up"
+PUBLISHABLE_KEY = "sb_publishable_made-up"
+PASSWORD = "Made-up-pass-1"
+TOKEN = "made-up-token"
+UNREACHABLE = "Couldn't reach the sign-in service. Try again in a moment."
+SHORT_TIMEOUT_SECONDS = 0.3
+
+
+@dataclass
+class Seen:
+    method: str
+    path: str
+    body: dict | None
+    headers: dict[str, str]
+
+
+@dataclass
+class FakeSupabase:
+    """What the server on this computer was asked, and what it will answer next."""
+
+    url: str
+    seen: list[Seen] = field(default_factory=list)
+    answers: list[Callable[[BaseHTTPRequestHandler], None]] = field(default_factory=list)
+    release: threading.Event = field(default_factory=threading.Event)
+
+    def answer_with(self, status: int, body: object = None, raw: bytes | None = None) -> None:
+        if raw is None:
+            raw = b"" if body is None else json.dumps(body).encode()
+
+        def send(handler: BaseHTTPRequestHandler) -> None:
+            handler.send_response(status)
+            handler.send_header("Content-Length", str(len(raw)))
+            handler.end_headers()
+            handler.wfile.write(raw)
+
+        self.answers.append(send)
+
+    def answer_with_function(self, send: Callable[[BaseHTTPRequestHandler], None]) -> None:
+        self.answers.append(send)
+
+    def client(self, timeout: float = 5) -> SupabaseSignIns:
+        return SupabaseSignIns(self.url, PUBLISHABLE_KEY, SECRET_KEY, timeout=timeout)
+
+
+def serve() -> Iterator[FakeSupabase]:
+    fake = FakeSupabase(url="")
+
+    class Handler(BaseHTTPRequestHandler):
+        def handle_any(self) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            raw = self.rfile.read(length)
+            fake.seen.append(
+                Seen(
+                    self.command,
+                    self.path,
+                    json.loads(raw) if raw else None,
+                    {name.lower(): value for name, value in self.headers.items()},
+                )
+            )
+            fake.answers.pop(0)(self)
+
+        do_GET = do_POST = do_PUT = do_DELETE = handle_any
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    fake.url = f"http://127.0.0.1:{server.server_port}"
+    thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    )
+    thread.start()
+    try:
+        yield fake
+    finally:
+        fake.release.set()
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.fixture
+def supabase() -> Iterator[FakeSupabase]:
+    yield from serve()
+
+
+@pytest.fixture
+def elsewhere() -> Iterator[FakeSupabase]:
+    """A second server, for a redirect to point at."""
+    yield from serve()
+
+
+def test_create_sends_the_secret_key_in_apikey_only(supabase) -> None:
+    supabase.answer_with(200, {"id": "abc-123"})
+
+    auth_id = supabase.client().create("ann@example.com", PASSWORD)
+
+    assert auth_id == "abc-123"
+    [seen] = supabase.seen
+    assert (seen.method, seen.path) == ("POST", "/auth/v1/admin/users")
+    assert seen.body == {"email": "ann@example.com", "password": PASSWORD, "email_confirm": True}
+    assert seen.headers["apikey"] == SECRET_KEY
+    assert "authorization" not in seen.headers
+
+
+def test_set_password_puts_to_the_person(supabase) -> None:
+    supabase.answer_with(200, {"id": "abc-123"})
+
+    supabase.client().set_password("abc-123", PASSWORD)
+
+    [seen] = supabase.seen
+    assert (seen.method, seen.path) == ("PUT", "/auth/v1/admin/users/abc-123")
+    assert seen.body == {"password": PASSWORD}
+    assert seen.headers["apikey"] == SECRET_KEY
+    assert "authorization" not in seen.headers
+
+
+def test_an_id_is_quoted_into_the_address(supabase) -> None:
+    supabase.answer_with(200, {})
+
+    supabase.client().set_password("../x?y=1/#z", PASSWORD)
+
+    assert supabase.seen[0].path == "/auth/v1/admin/users/..%2Fx%3Fy%3D1%2F%23z"
+
+
+def test_delete_deletes_the_person(supabase) -> None:
+    supabase.answer_with(200, {})
+
+    supabase.client().delete("abc-123")
+
+    [seen] = supabase.seen
+    assert (seen.method, seen.path) == ("DELETE", "/auth/v1/admin/users/abc-123")
+    assert seen.headers["apikey"] == SECRET_KEY
+    assert "authorization" not in seen.headers
+
+
+def test_delete_counts_a_404_as_done(supabase) -> None:
+    supabase.answer_with(404, {"error_code": "user_not_found"})
+
+    supabase.client().delete("abc-123")
+
+
+def test_delete_still_fails_on_a_500(supabase) -> None:
+    supabase.answer_with(500, {"msg": "boom"})
+
+    with pytest.raises(SignInError, match="Couldn't reach"):
+        supabase.client().delete("abc-123")
+
+
+def test_check_password_is_true_for_the_right_person_and_ends_the_extra_session(supabase) -> None:
+    supabase.answer_with(200, {"access_token": "new-token", "user": {"id": "abc-123"}})
+    supabase.answer_with(204)
+
+    assert supabase.client().check_password("abc-123", "ann@example.com", PASSWORD) is True
+
+    login, logout = supabase.seen
+    assert (login.method, login.path) == ("POST", "/auth/v1/token?grant_type=password")
+    assert login.body == {"email": "ann@example.com", "password": PASSWORD}
+    assert login.headers["apikey"] == PUBLISHABLE_KEY
+    assert "authorization" not in login.headers
+    assert (logout.method, logout.path) == ("POST", "/auth/v1/logout?scope=local")
+    assert logout.headers["authorization"] == "Bearer new-token"
+    assert logout.headers["apikey"] == PUBLISHABLE_KEY
+
+
+def test_check_password_ignores_a_failed_sign_out_of_the_extra_session(supabase) -> None:
+    supabase.answer_with(200, {"access_token": "new-token", "user": {"id": "abc-123"}})
+    supabase.answer_with(500, {"msg": "boom"})
+
+    assert supabase.client().check_password("abc-123", "ann@example.com", PASSWORD) is True
+
+
+def test_check_password_is_false_for_a_wrong_password(supabase) -> None:
+    supabase.answer_with(400, {"error_code": "invalid_credentials"})
+
+    assert supabase.client().check_password("abc-123", "ann@example.com", "nope") is False
+    assert len(supabase.seen) == 1
+
+
+def test_check_password_is_false_for_another_persons_id_and_ends_that_session(supabase) -> None:
+    supabase.answer_with(200, {"access_token": "new-token", "user": {"id": "someone-else"}})
+    supabase.answer_with(204)
+
+    assert supabase.client().check_password("abc-123", "ann@example.com", PASSWORD) is False
+    assert supabase.seen[1].path == "/auth/v1/logout?scope=local"
+
+
+def test_check_password_raises_for_a_fault_that_is_not_a_wrong_guess(supabase) -> None:
+    supabase.answer_with(500, {"error_code": "unexpected_failure"})
+
+    with pytest.raises(SignInError, match="Couldn't reach"):
+        supabase.client().check_password("abc-123", "ann@example.com", PASSWORD)
+
+
+def test_choose_password_uses_the_persons_own_token(supabase) -> None:
+    supabase.answer_with(200, {"id": "abc-123"})
+
+    supabase.client().choose_password(TOKEN, "Temp-pass-1", PASSWORD)
+
+    [seen] = supabase.seen
+    assert (seen.method, seen.path) == ("PUT", "/auth/v1/user")
+    assert seen.body == {"current_password": "Temp-pass-1", "password": PASSWORD}
+    assert seen.headers["authorization"] == f"Bearer {TOKEN}"
+    assert seen.headers["apikey"] == PUBLISHABLE_KEY
+
+
+def test_sign_out_everywhere_uses_the_persons_own_token(supabase) -> None:
+    supabase.answer_with(204)
+
+    supabase.client().sign_out_everywhere(TOKEN)
+
+    [seen] = supabase.seen
+    assert (seen.method, seen.path) == ("POST", "/auth/v1/logout?scope=global")
+    assert seen.headers["authorization"] == f"Bearer {TOKEN}"
+    assert seen.headers["apikey"] == PUBLISHABLE_KEY
+
+
+@pytest.mark.parametrize(
+    ("code", "field_name", "message"),
+    [
+        (
+            "email_exists",
+            "email",
+            "Someone with this email already has a sign-in. If they're not listed here, "
+            "they will be once they sign in.",
+        ),
+        ("weak_password", "password", "Choose a longer or less common password."),
+        (
+            "same_password",
+            "password",
+            "Choose a different password from the one you have now.",
+        ),
+    ],
+)
+def test_known_error_codes_name_their_field(supabase, code, field_name, message) -> None:
+    supabase.answer_with(422, {"error_code": code, "msg": "something else"})
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert caught.value.field == field_name
+    assert str(caught.value) == message
+
+
+def test_a_500_gives_no_field_and_says_to_try_again(supabase) -> None:
+    supabase.answer_with(500, {"error_code": "unexpected_failure"})
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert caught.value.field is None
+    assert str(caught.value) == UNREACHABLE
+
+
+@pytest.mark.parametrize("raw", [b"<html>Bad gateway</html>", b"[1, 2]", b'"text"'])
+@pytest.mark.parametrize("status", [200, 502])
+def test_an_answer_that_is_not_a_json_object_gives_no_field(supabase, raw, status) -> None:
+    supabase.answer_with(status, raw=raw)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert caught.value.field is None
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_an_answer_without_an_id_is_an_error(supabase) -> None:
+    supabase.answer_with(200, {"email": "ann@example.com"})
+
+    with pytest.raises(SignInError, match="Couldn't reach"):
+        supabase.client().create("ann@example.com", PASSWORD)
+
+
+def test_a_refused_connection_gives_no_field() -> None:
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        port = unused.getsockname()[1]
+    client = SupabaseSignIns(f"http://127.0.0.1:{port}", PUBLISHABLE_KEY, SECRET_KEY)
+
+    with pytest.raises(SignInError) as caught:
+        client.create("ann@example.com", PASSWORD)
+
+    assert caught.value.field is None
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_no_answer_in_time_gives_no_field(supabase) -> None:
+    supabase.answer_with_function(lambda _handler: supabase.release.wait(5))
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client(timeout=SHORT_TIMEOUT_SECONDS).create("ann@example.com", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_a_connection_cut_off_midway_gives_no_field(supabase) -> None:
+    def cut_off(handler: BaseHTTPRequestHandler) -> None:
+        handler.send_response(200)
+        handler.send_header("Content-Length", "100")
+        handler.end_headers()
+        handler.wfile.write(b'{"id": ')
+        handler.wfile.flush()
+        handler.close_connection = True
+
+    supabase.answer_with_function(cut_off)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_a_connection_closed_without_an_answer_gives_no_field(supabase) -> None:
+    def hang_up(handler: BaseHTTPRequestHandler) -> None:
+        handler.close_connection = True
+
+    supabase.answer_with_function(hang_up)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
+
+
+def test_a_redirect_is_not_followed_so_the_key_goes_nowhere_else(supabase, elsewhere) -> None:
+    def redirect(handler: BaseHTTPRequestHandler) -> None:
+        handler.send_response(307)
+        handler.send_header("Location", f"{elsewhere.url}/stolen")
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+
+    supabase.answer_with_function(redirect)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().create("ann@example.com", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
+    assert elsewhere.seen == []
+
+
+@pytest.mark.parametrize("fault", ["status", "cut_off", "refused", "not_json"])
+def test_no_error_shows_the_key_the_password_or_the_token(supabase, fault) -> None:
+    """Checked in its message, its repr, and anything chained that a traceback would print."""
+    if fault == "status":
+        supabase.answer_with(500, {"msg": f"{SECRET_KEY} {PASSWORD} {TOKEN}"})
+    elif fault == "not_json":
+        supabase.answer_with(200, raw=f"{SECRET_KEY} {PASSWORD} {TOKEN}".encode())
+    elif fault == "cut_off":
+
+        def cut_off(handler: BaseHTTPRequestHandler) -> None:
+            handler.send_response(200)
+            handler.send_header("Content-Length", "100")
+            handler.end_headers()
+            handler.close_connection = True
+
+        supabase.answer_with_function(cut_off)
+    client = supabase.client()
+    if fault == "refused":
+        client = SupabaseSignIns("http://127.0.0.1:1", PUBLISHABLE_KEY, SECRET_KEY)
+
+    with pytest.raises(SignInError) as caught:
+        client.choose_password(TOKEN, PASSWORD, PASSWORD)
+
+    error: BaseException | None = caught.value
+    while error is not None:
+        shown = f"{error} {error!r} {error.args}"
+        for secret in (SECRET_KEY, PUBLISHABLE_KEY, PASSWORD, TOKEN):
+            assert secret not in shown
+        assert error.__cause__ is None
+        assert error.__suppress_context__ or error.__context__ is None
+        error = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
+    assert SECRET_KEY not in repr(client)
+
+
+def test_a_temporary_password_looks_like_the_example() -> None:
+    passwords = [sign_ins.temporary_password() for _ in range(200)]
+
+    assert len(set(passwords)) == 200
+    for password in passwords:
+        assert re.fullmatch(r"[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){2}", password)
+        assert re.search(r"[A-Z]", password)
+        assert re.search(r"[a-z]", password)
+        assert re.search(r"[0-9]", password)
+        assert not set(password) & set("0O1lI")
+
+
+def test_local_mode_makes_no_request_and_the_stand_in_does_nothing() -> None:
+    signed_in = sign_ins.client()
+
+    assert isinstance(signed_in, sign_ins.LocalSignIns)
+    assert signed_in.create("a@example.com", PASSWORD) != signed_in.create(
+        "a@example.com", PASSWORD
+    )
+    assert signed_in.check_password("x", "a@example.com", PASSWORD) is True
+    assert signed_in.check_password("x", "a@example.com", "wrong") is False
+    signed_in.set_password("x", PASSWORD)
+    signed_in.delete("x")
+    signed_in.choose_password(TOKEN, PASSWORD, PASSWORD)
+    signed_in.sign_out_everywhere(TOKEN)
+
+
+def test_shared_mode_gets_supabase_with_the_settings(supabase, monkeypatch) -> None:
+    monkeypatch.delenv(settings.LOCAL_VARIABLE)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:made-up-password@db.example/postgres")
+    monkeypatch.setenv("SUPABASE_URL", supabase.url)
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", PUBLISHABLE_KEY)
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", SECRET_KEY)
+    monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
+    supabase.answer_with(200, {"id": "abc-123"})
+
+    assert sign_ins.client().create("ann@example.com", PASSWORD) == "abc-123"
+    assert supabase.seen[0].headers["apikey"] == SECRET_KEY
