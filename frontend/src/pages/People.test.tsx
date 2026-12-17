@@ -34,6 +34,41 @@ const refusal = (status: number, body: unknown) => new Response(JSON.stringify(b
 const nothing = () => new Response(null, { status: 204 })
 const button = (name: string) => screen.getByRole('button', { name })
 const yourPassword = () => screen.getByLabelText('Your password *')
+const UNREACHABLE = "Couldn't reach the sign-in service. Try again in a moment."
+
+/** Whether closing the tab, reloading or leaving the app would be asked about first. */
+function asksBeforeLeaving(): boolean {
+  const leaving = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leaving)
+  return leaving.defaultPrevented
+}
+
+/** An answer that comes when the test says so. */
+function slowAnswer() {
+  let finish: (answer: unknown) => void = () => {}
+  const reply = vi.fn(() => new Promise((resolve) => (finish = resolve)))
+  return { reply, finish: (answer: unknown) => finish(answer) }
+}
+
+async function fillInNewPassword() {
+  await userEvent.click(button('Change password for Mia Chen'))
+  await userEvent.type(screen.getByLabelText('Current password *'), MY_PASSWORD)
+  await userEvent.type(screen.getByLabelText('New password *'), 'a much better one')
+  await userEvent.type(screen.getByLabelText('New password again *'), 'a much better one')
+}
+
+async function fillInNewPerson() {
+  await userEvent.click(button('Add person'))
+  await userEvent.type(screen.getByLabelText('Name *'), 'Sam Ortiz')
+  await userEvent.type(screen.getByLabelText('Email *'), 'sam@example.com')
+  await userEvent.type(yourPassword(), MY_PASSWORD)
+}
+
+/** Opens a form that asks only for your own password, or needs nothing else changed. */
+async function confirmWith(opener: string) {
+  await userEvent.click(button(opener))
+  await userEvent.type(yourPassword(), MY_PASSWORD)
+}
 
 async function showPeople(replies: Record<string, unknown> = {}, me = MANAGER) {
   const fetchMock = mockApi({ 'GET /people': [NAMELESS, MANAGER, SAM], ...replies })
@@ -170,10 +205,7 @@ describe('the table', () => {
 
 describe('adding someone', () => {
   async function add() {
-    await userEvent.click(button('Add person'))
-    await userEvent.type(screen.getByLabelText('Name *'), 'Sam Ortiz')
-    await userEvent.type(screen.getByLabelText('Email *'), 'sam@example.com')
-    await userEvent.type(yourPassword(), MY_PASSWORD)
+    await fillInNewPerson()
     await userEvent.click(button('Save'))
   }
 
@@ -350,18 +382,129 @@ describe('changing someone', () => {
   })
 })
 
+describe('leaving the page', () => {
+  const GIVES_PASSWORD: [string, () => Promise<void>, string, string][] = [
+    ['adding', fillInNewPerson, 'Save', 'POST /people'],
+    [
+      'resetting',
+      () => confirmWith('Reset password for Sam Ortiz'),
+      'Reset password',
+      'POST /people/2/reset',
+    ],
+  ]
+  const GIVES_NONE: [string, () => Promise<void>, string, string][] = [
+    ['editing', () => confirmWith('Edit Sam Ortiz'), 'Save', 'PATCH /people/2'],
+    ['removing', () => confirmWith('Remove Sam Ortiz'), 'Remove', 'POST /people/2/remove'],
+    ['changing your own password', fillInNewPassword, 'Save', 'POST /me/password'],
+  ]
+
+  test.each(GIVES_PASSWORD)(
+    'while %s, Back never loses the password, however often it is pressed',
+    async (_doing, fillIn, submit, route) => {
+      const { reply, finish } = slowAnswer()
+      const { router } = await showPeople({ [route]: reply })
+      const address = () => router.state.location.pathname
+      await fillIn()
+      expect(asksBeforeLeaving()).toBe(false)
+      await userEvent.click(button(submit))
+      await waitFor(() => expect(reply).toHaveBeenCalledOnce())
+      await act(() => router.navigate('/deals'))
+      expect(address()).toBe('/people')
+      expect(asksBeforeLeaving()).toBe(true)
+
+      // Pressed all through the change from the form to the password.
+      finish(HANDED_OVER)
+      let pressesAfter = 0
+      while (pressesAfter < 10) {
+        if (screen.queryByText(TEMPORARY)) pressesAfter += 1
+        await router.navigate('/deals')
+        expect(address()).toBe('/people')
+        expect(asksBeforeLeaving()).toBe(true)
+        await new Promise((resolve) => setTimeout(resolve))
+      }
+      expect(screen.getByText(TEMPORARY)).toBeInTheDocument()
+
+      await userEvent.click(button('Done'))
+      expect(asksBeforeLeaving()).toBe(false)
+      await act(() => router.navigate('/deals'))
+      expect(address()).toBe('/deals')
+    },
+  )
+
+  test.each(GIVES_NONE)(
+    'while %s, Back waits for the answer, and closing the tab is not asked about',
+    async (_doing, fillIn, submit, route) => {
+      const { reply, finish } = slowAnswer()
+      const { router } = await showPeople({ [route]: reply })
+      await fillIn()
+      await userEvent.click(button(submit))
+      await waitFor(() => expect(reply).toHaveBeenCalledOnce())
+      await act(() => router.navigate('/deals'))
+      expect(router.state.location.pathname).toBe('/people')
+      expect(asksBeforeLeaving()).toBe(false)
+
+      finish(nothing())
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await act(() => router.navigate('/deals'))
+      expect(router.state.location.pathname).toBe('/deals')
+    },
+  )
+
+  test('once a save has been refused, the page can be left again', async () => {
+    const { router } = await showPeople({
+      'POST /people/2/reset': refusal(503, { detail: UNREACHABLE }),
+    })
+    await confirmWith('Reset password for Sam Ortiz')
+    await userEvent.click(button('Reset password'))
+    await within(screen.getByRole('dialog')).findByRole('alert')
+    expect(asksBeforeLeaving()).toBe(false)
+    await act(() => router.navigate('/deals'))
+    expect(router.state.location.pathname).toBe('/deals')
+  })
+})
+
+test('an error that a second try put right is gone, and other messages stay', async () => {
+  const answers = [refusal(503, { detail: UNREACHABLE }), HANDED_OVER]
+  await showPeople({ 'POST /people/2/reset': () => answers.shift() })
+  toast('Something else', { duration: Infinity })
+  await confirmWith('Reset password for Sam Ortiz')
+  await userEvent.click(button('Reset password'))
+  await within(screen.getByRole('dialog')).findByRole('alert')
+  expect(await screen.findAllByText(UNREACHABLE)).toHaveLength(2) // in the dialog, and the toast
+  await userEvent.click(button('Reset password'))
+  expect(await screen.findByText(TEMPORARY)).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText(UNREACHABLE)).not.toBeInTheDocument())
+  expect(screen.getByText('Something else')).toBeInTheDocument()
+})
+
 describe('your own password', () => {
-  async function fillIn() {
+  test('the browser is asked not to fill in a saved one', async () => {
+    await showPeople()
     await userEvent.click(button('Change password for Mia Chen'))
-    await userEvent.type(screen.getByLabelText('Current password *'), MY_PASSWORD)
-    await userEvent.type(screen.getByLabelText('New password *'), 'a much better one')
-    await userEvent.type(screen.getByLabelText('New password again *'), 'a much better one')
-  }
+    for (const label of ['Current password *', 'New password *', 'New password again *'])
+      expect(screen.getByLabelText(label)).toHaveAttribute('autocomplete', 'new-password')
+  })
+
+  test('cannot be sent twice, or closed while it is being saved', async () => {
+    const { reply, finish } = slowAnswer()
+    await showPeople({ 'POST /me/password': reply })
+    await fillInNewPassword()
+    await userEvent.dblClick(button('Save'))
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(button('Cancel')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('New password again *'), '{Enter}{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Change password' })).toBeInTheDocument()
+    expect(reply).toHaveBeenCalledOnce()
+    finish(nothing())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(reply).toHaveBeenCalledOnce()
+  })
 
   test('changes with the current one and the new one twice, and says what it did', async () => {
     const changed = vi.fn(nothing)
     const { queryClient } = await showPeople({ 'POST /me/password': changed })
-    await fillIn()
+    await fillInNewPassword()
     expect(screen.queryByLabelText('Your password *')).not.toBeInTheDocument()
     await userEvent.click(button('Save'))
     expect(
@@ -384,7 +527,7 @@ describe('your own password', () => {
         errors: { current_password: 'Wrong password.' },
       }),
     })
-    await fillIn()
+    await fillInNewPassword()
     await userEvent.click(button('Save'))
     expect(await screen.findByText('Wrong password.')).toBeInTheDocument()
     expect(screen.getByLabelText('New password *')).toHaveValue('a much better one')

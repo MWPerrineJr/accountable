@@ -1,11 +1,13 @@
 // The People page in local mode, where nothing is asked of Supabase and any password is right
-// except "wrong". Each test leaves the list as it found it, as the suite shares one database.
+// except "wrong". The suite shares one database, so whoever is left is removed after each test.
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { getJson, row, unique } from './helpers'
 
 const YOUR_PASSWORD = 'anything'
 const TEMPORARY = /^\w{4}-\w{4}-\w{4}$/
+/** Only these tests add people here, so the clean-up knows whom to remove. */
+const EMAIL_DOMAIN = '@people-test.example.com'
 
 const dialog = (page: Page) => page.getByRole('dialog')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -18,6 +20,23 @@ async function addPerson(page: Page, name: string, email: string): Promise<void>
   await page.getByLabel('Your password').fill(YOUR_PASSWORD)
   await button(page, 'Save').click()
 }
+
+/** Someone no other test has, as their email can't be used twice. */
+function newPerson(): { name: string; email: string } {
+  const name = unique('Sam')
+  return { name, email: `${name.replace(' ', '.').toLowerCase()}${EMAIL_DOMAIN}` }
+}
+
+// Whether the test passed or not.
+test.afterEach(async ({ request }) => {
+  const people = await getJson<{ id: number; email: string }[]>(request, '/people')
+  for (const { id } of people.filter(({ email }) => email.endsWith(EMAIL_DOMAIN))) {
+    const response = await request.post(`/api/people/${id}/remove`, {
+      data: { your_password: YOUR_PASSWORD },
+    })
+    expect(response.ok()).toBeTruthy()
+  }
+})
 
 async function removePerson(page: Page, name: string): Promise<void> {
   await button(page, `Remove ${name}`).click()
@@ -32,8 +51,7 @@ test.describe('someone new', () => {
   test.use({ allowedErrors: [/status of 422/], permissions: ['clipboard-read', 'clipboard-write'] })
 
   test('is added, edited, not reset with the wrong password, and removed', async ({ page }) => {
-    const name = unique('Sam')
-    const email = `${name.replace(' ', '.')}@example.com`.toLowerCase()
+    const { name, email } = newPerson()
     await page.goto('/')
     await page.getByRole('link', { name: 'People' }).click()
     await addPerson(page, name, email)
@@ -80,6 +98,38 @@ test.describe('someone new', () => {
     const people = await getJson<{ email: string }[]>(page.request, '/people')
     expect(people.map((person) => person.email)).not.toContain(email)
   })
+})
+
+test('a temporary password on its way is not lost to Back, nor to closing the tab', async ({
+  page,
+}) => {
+  const { name, email } = newPerson()
+  await page.goto('/contacts')
+  await page.getByRole('link', { name: 'People' }).click()
+  let letThrough: () => void = () => {}
+  const pressedBack = new Promise<void>((resolve) => (letThrough = resolve))
+  await page.route('**/api/people', async (route) => {
+    if (route.request().method() === 'POST') await pressedBack
+    await route.continue()
+  })
+  await addPerson(page, name, email)
+  await expect(button(page, 'Saving…')).toBeDisabled()
+  await page.goBack()
+  await expect(button(page, 'Saving…')).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/people')
+  letThrough()
+  await expect(temporaryPassword(page)).toBeVisible()
+
+  const asked = page.waitForEvent('dialog')
+  await page.close({ runBeforeUnload: true })
+  const prompt = await asked
+  expect(prompt.type()).toBe('beforeunload')
+  await prompt.dismiss()
+  await expect(temporaryPassword(page)).toBeVisible()
+
+  await button(page, 'Done').click()
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: 'Contacts' })).toBeVisible()
 })
 
 test('the made-up user changes their own password, and has no Remove', async ({ page }) => {

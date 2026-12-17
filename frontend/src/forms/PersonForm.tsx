@@ -23,7 +23,9 @@ const FIELDS = ['name', 'email', 'role', 'your_password']
  * Only what was changed, so saving a new name doesn't put back a role that another manager has
  * changed meanwhile.
  */
-function changesTo(person: Person, { name, role }: PersonValues) {
+function changesTo(person: Person, values: PersonValues) {
+  const name = values.name.trim()
+  const { role } = values
   return {
     ...(name !== person.name && { name }),
     ...(role !== person.role && { role }),
@@ -37,10 +39,12 @@ function changesTo(person: Person, { name, role }: PersonValues) {
 export function PersonForm({
   person,
   onClose,
+  onSavingChange,
   onAdded,
 }: {
   person?: Person
   onClose: () => void
+  onSavingChange: (isSaving: boolean) => void
   /**
    * Given someone new and their temporary password, which can't be asked for again. So it's
    * called as soon as the server answers, before the list has been read again.
@@ -81,10 +85,16 @@ export function PersonForm({
       title={person ? 'Edit person' : 'Add person'}
       onSubmit={submit}
       saving={form.formState.isSubmitting}
-      staysOpenWhileSaving
+      onSavingChange={onSavingChange}
       formError={formError}
     >
-      <PersonFields form={form} isNew={!person} isYou={person?.id === me.id} />
+      <PersonFields
+        form={form}
+        isNew={!person}
+        isYou={person?.id === me.id}
+        // Someone who hasn't set a name yet can still be given another role.
+        needsName={!person || person.name !== ''}
+      />
     </FormDialog>
   )
 }
@@ -93,22 +103,26 @@ function PersonFields({
   form,
   isNew,
   isYou,
+  needsName,
 }: {
   form: UseFormReturn<PersonValues>
   isNew: boolean
   isYou: boolean
+  needsName: boolean
 }) {
   const { errors } = form.formState
   // "off" below, so the browser doesn't fill in the manager's own name and email.
   return (
     <>
-      <Field id="person-name" label="Name" required error={errors.name?.message}>
+      <Field id="person-name" label="Name" required={needsName} error={errors.name?.message}>
         <Input
           id="person-name"
           autoComplete="off"
           aria-invalid={!!errors.name}
           aria-describedby={errors.name && 'person-name-error'}
-          {...form.register('name', { validate: (v) => v.trim() !== '' || 'Required.' })}
+          {...form.register('name', {
+            validate: (v) => !needsName || v.trim() !== '' || 'Required.',
+          })}
         />
       </Field>
       {isNew && (

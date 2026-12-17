@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useBlocker } from 'react-router'
 import { api, type Person, type PersonWithPassword } from '@/api'
 import { EmptyState, Loading } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { ChangePasswordForm } from '@/forms/ChangePasswordForm'
 import { RemovePersonForm, ResetPersonForm } from '@/forms/ConfirmPersonForm'
 import { PersonForm } from '@/forms/PersonForm'
+import { useAskBeforeLeaving } from '@/lib/leaving'
 import { useMe } from '@/lib/me'
 import { displayName, ROLE_LABELS } from '@/lib/people'
 
@@ -17,15 +19,25 @@ type PersonAction = 'edit' | 'changePassword' | 'reset' | 'remove'
 /** The form that's open, with the person as they were then, whatever changes behind it. */
 type OpenForm = { action: 'add' } | { action: PersonAction; person: Person }
 
+/** The forms whose answer has a temporary password in it. */
+const GIVES_PASSWORD: (OpenForm['action'] | undefined)[] = ['add', 'reset']
+
 export default function People() {
   const me = useMe()
   // Held here and nowhere else, until Done. It's outside the managers' part of the page, so it
   // isn't lost if another manager makes this one a sales rep meanwhile.
   const [given, setGiven] = useState<PersonWithPassword>()
+  const [saving, setSaving] = useState<OpenForm['action']>()
+
+  // Back, or a swipe, would lose a password that's showing or on its way. Both are watched for
+  // here, in one place, so there's no moment between the form and the password without it.
+  useBlocker(!!saving || !!given)
+  useAskBeforeLeaving(!!given || GIVES_PASSWORD.includes(saving))
+
   return (
     <>
       {me.role === 'manager' ? (
-        <ManagePeople isCovered={!!given} onPasswordGiven={setGiven} />
+        <ManagePeople isCovered={!!given} onSaving={setSaving} onPasswordGiven={setGiven} />
       ) : (
         <>
           <PageHeader title="People" />
@@ -42,10 +54,13 @@ export default function People() {
 /** Everyone who can sign in, and the forms that change them. */
 function ManagePeople({
   isCovered,
+  onSaving,
   onPasswordGiven,
 }: {
   /** Whether a temporary password is showing over the page. */
   isCovered: boolean
+  /** Told which form is being saved, and told nothing is once it's over. */
+  onSaving: (action: OpenForm['action'] | undefined) => void
   onPasswordGiven: (given: PersonWithPassword) => void
 }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
@@ -72,6 +87,12 @@ function ManagePeople({
     setForm((current) => (current === form ? undefined : current))
   }
 
+  const action = form?.action
+  const reportSaving = useCallback(
+    (isSaving: boolean) => onSaving(isSaving ? action : undefined),
+    [action, onSaving],
+  )
+
   function handOver(given: PersonWithPassword) {
     setForm(undefined)
     onPasswordGiven(given)
@@ -92,31 +113,39 @@ function ManagePeople({
       ) : (
         <Loading error={people.error} />
       )}
-      {form && <PeopleForm form={form} onClose={close} onPasswordGiven={handOver} />}
+      {form && (
+        <PeopleForm
+          form={form}
+          onClose={close}
+          onSavingChange={reportSaving}
+          onPasswordGiven={handOver}
+        />
+      )}
     </>
   )
 }
 
 function PeopleForm({
   form,
-  onClose,
   onPasswordGiven,
+  ...shared
 }: {
   form: OpenForm
   onClose: () => void
+  onSavingChange: (isSaving: boolean) => void
   onPasswordGiven: (given: PersonWithPassword) => void
 }) {
   switch (form.action) {
     case 'add':
-      return <PersonForm onClose={onClose} onAdded={onPasswordGiven} />
+      return <PersonForm onAdded={onPasswordGiven} {...shared} />
     case 'edit':
-      return <PersonForm person={form.person} onClose={onClose} onAdded={onPasswordGiven} />
+      return <PersonForm person={form.person} onAdded={onPasswordGiven} {...shared} />
     case 'changePassword':
-      return <ChangePasswordForm onClose={onClose} />
+      return <ChangePasswordForm {...shared} />
     case 'reset':
-      return <ResetPersonForm person={form.person} onClose={onClose} onReset={onPasswordGiven} />
+      return <ResetPersonForm person={form.person} onReset={onPasswordGiven} {...shared} />
     case 'remove':
-      return <RemovePersonForm person={form.person} onClose={onClose} />
+      return <RemovePersonForm person={form.person} {...shared} />
   }
 }
 

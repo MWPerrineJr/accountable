@@ -24,10 +24,17 @@ const HINT_ID = 'password-hint'
 export function PasswordFields({
   form,
   currentLabel,
+  currentAutoComplete,
   required,
 }: {
   form: UseFormReturn<PasswordValues>
   currentLabel: string
+  /**
+   * Whether a browser may fill in the password someone has now. On a page that's already signed
+   * in it's `new-password`, which asks it not to: whoever is at a stolen laptop would otherwise
+   * be given the owner's.
+   */
+  currentAutoComplete: 'current-password' | 'new-password'
   /** Marks the fields with *, as FormDialog explains to screen readers. */
   required?: boolean
 }) {
@@ -43,7 +50,7 @@ export function PasswordFields({
         <Input
           id="current-password"
           type="password"
-          autoComplete="current-password"
+          autoComplete={currentAutoComplete}
           aria-invalid={!!errors.current_password}
           aria-describedby={errors.current_password && 'current-password-error'}
           {...form.register('current_password', {

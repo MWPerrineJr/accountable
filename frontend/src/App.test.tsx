@@ -104,4 +104,22 @@ describe('App', () => {
     comeBack()
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
+
+  // The page holds on to a save that's under way. A refused sign-in still has to end it.
+  test('a fifth wrong password on the People page leads to the sign-in screen', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (input === '/api/people') return new Response(JSON.stringify([MANAGER]))
+      if (input === '/api/me/password') return new Response('{}', { status: 401 })
+      const answer = ANSWERS[`${input}`]
+      return answer ? new Response(JSON.stringify(answer)) : new Promise(() => {})
+    })
+    render(<App />)
+    await userEvent.click(await screen.findByRole('link', { name: 'People' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Change password/ }))
+    await userEvent.type(screen.getByLabelText('Current password *'), 'a wrong one')
+    await userEvent.type(screen.getByLabelText('New password *'), 'a better one')
+    await userEvent.type(screen.getByLabelText('New password again *'), 'a better one{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

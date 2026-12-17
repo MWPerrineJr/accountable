@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { ComponentProps, ReactNode } from 'react'
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form'
 import { toast } from 'sonner'
 import { ApiError } from '@/api'
@@ -35,7 +35,7 @@ export function FormDialog({
   onSubmit,
   submitButton = SAVE,
   saving,
-  staysOpenWhileSaving = false,
+  onSavingChange,
   formError,
   children,
 }: {
@@ -47,12 +47,21 @@ export function FormDialog({
   onSubmit: () => void
   submitButton?: SubmitButton
   saving: boolean
-  /** For a save whose answer has to be seen, or that mustn't be started again meanwhile. */
-  staysOpenWhileSaving?: boolean
+  /**
+   * For a save whose answer has to be seen, or that mustn't be started again meanwhile. The
+   * dialog then stays open while it's saving, and tells the page, which has to stay too.
+   */
+  onSavingChange?: (isSaving: boolean) => void
   formError?: string
   children: ReactNode
 }) {
-  const isHeldOpen = staysOpenWhileSaving && saving
+  const isHeldOpen = !!onSavingChange && saving
+  useEffect(() => {
+    if (!isHeldOpen) return
+    onSavingChange(true)
+    return () => onSavingChange(false)
+  }, [isHeldOpen, onSavingChange])
+
   return (
     <Dialog open={open} onOpenChange={(next) => !isHeldOpen && onOpenChange(next)}>
       {/* Radix focuses the first field when the dialog opens, so no field needs autoFocus. */}
@@ -148,21 +157,25 @@ export function showFieldErrors<T extends FieldValues>(
  * Saves a form: refreshes every query afterwards, and on a 422 puts each message under its
  * field. A save refused because the record changed or went also refreshes, so the page behind
  * the form shows how it is now. Returns the message to show above the buttons when it isn't about one field.
+ * Once a save succeeds, the messages from this form's earlier tries go.
  */
 export function useSaveHandler<T extends FieldValues>(
   setError: UseFormSetError<T>,
   fields: string[],
 ) {
   const queryClient = useQueryClient()
+  const errorToasts = useRef<(string | number)[]>([])
   return async (save: () => Promise<unknown>): Promise<{ ok: boolean; message?: string }> => {
     try {
       await save()
+      errorToasts.current.forEach((id) => toast.dismiss(id))
       await queryClient.invalidateQueries()
       return { ok: true }
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (OUT_OF_DATE.includes(error.status)) void queryClient.invalidateQueries()
-      if (Object.keys(error.fieldErrors).length === 0) toast.error(error.message)
+      if (Object.keys(error.fieldErrors).length === 0)
+        errorToasts.current.push(toast.error(error.message))
       return { ok: false, message: showFieldErrors(error, setError, fields) }
     }
   }

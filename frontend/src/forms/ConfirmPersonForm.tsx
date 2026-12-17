@@ -15,7 +15,10 @@ function ConfirmPersonForm({
 }: {
   save: (values: ConfirmValues) => Promise<void>
   onClose: () => void
-} & Pick<ComponentProps<typeof FormDialog>, 'title' | 'description' | 'submitButton'>) {
+} & Pick<
+  ComponentProps<typeof FormDialog>,
+  'title' | 'description' | 'submitButton' | 'onSavingChange'
+>) {
   const form = useForm<ConfirmValues>({ defaultValues: { your_password: '' } })
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, ['your_password'])
@@ -32,7 +35,6 @@ function ConfirmPersonForm({
       onOpenChange={onClose}
       onSubmit={submit}
       saving={form.formState.isSubmitting}
-      staysOpenWhileSaving
       formError={formError}
       {...asking}
     >
@@ -48,10 +50,12 @@ function ConfirmPersonForm({
 export function ResetPersonForm({
   person,
   onClose,
+  onSavingChange,
   onReset,
 }: {
   person: Person
   onClose: () => void
+  onSavingChange: (isSaving: boolean) => void
   /** Given their temporary password as soon as the server answers, as when adding someone. */
   onReset: (reset: PersonWithPassword) => void
 }) {
@@ -62,12 +66,21 @@ export function ResetPersonForm({
       submitButton={{ label: 'Reset password', savingLabel: 'Resetting…' }}
       save={async (values) => onReset(await api.resetPerson(person.id, values))}
       onClose={onClose}
+      onSavingChange={onSavingChange}
     />
   )
 }
 
 /** Asks before taking away someone's access. */
-export function RemovePersonForm({ person, onClose }: { person: Person; onClose: () => void }) {
+export function RemovePersonForm({
+  person,
+  onClose,
+  onSavingChange,
+}: {
+  person: Person
+  onClose: () => void
+  onSavingChange: (isSaving: boolean) => void
+}) {
   return (
     <ConfirmPersonForm
       title={`Remove ${displayName(person)}?`}
@@ -75,6 +88,7 @@ export function RemovePersonForm({ person, onClose }: { person: Person; onClose:
       submitButton={{ label: 'Remove', savingLabel: 'Removing…', variant: 'destructive' }}
       save={(values) => api.removePerson(person.id, values)}
       onClose={onClose}
+      onSavingChange={onSavingChange}
     />
   )
 }

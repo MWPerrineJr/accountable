@@ -11,7 +11,13 @@ import {
 } from './PasswordFields'
 
 /** Changes the signed-in person's own password (R34). Like PersonForm, only there while open. */
-export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
+export function ChangePasswordForm({
+  onClose,
+  onSavingChange,
+}: {
+  onClose: () => void
+  onSavingChange: (isSaving: boolean) => void
+}) {
   const form = useForm<PasswordValues>({ defaultValues: NO_PASSWORDS })
   const [formError, setFormError] = useState<string>()
   const handleSave = useSaveHandler(form.setError, PASSWORD_FIELDS)
@@ -31,10 +37,15 @@ export function ChangePasswordForm({ onClose }: { onClose: () => void }) {
       title="Change password"
       onSubmit={submit}
       saving={form.formState.isSubmitting}
-      staysOpenWhileSaving
+      onSavingChange={onSavingChange}
       formError={formError}
     >
-      <PasswordFields form={form} currentLabel="Current password" required />
+      <PasswordFields
+        form={form}
+        currentLabel="Current password"
+        currentAutoComplete="new-password"
+        required
+      />
     </FormDialog>
   )
 }

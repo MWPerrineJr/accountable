@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { useBlocker } from 'react-router'
 import type { PersonWithPassword } from '@/api'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,7 +13,7 @@ import { displayName } from '@/lib/people'
 
 /**
  * The temporary password of someone just added or reset, to pass on. It's shown this once and
- * kept nowhere else, so nothing but Done closes it (R34).
+ * kept nowhere else, so nothing but Done closes it (R34). The page it's on sees to Back.
  */
 export function TemporaryPassword({
   given,
@@ -25,7 +24,6 @@ export function TemporaryPassword({
 }) {
   const password = useRef<HTMLElement>(null)
   const [copyMessage, setCopyMessage] = useState('')
-  useBlocker(true) // the browser's Back button, or a swipe, would lose it
 
   async function copy() {
     try {

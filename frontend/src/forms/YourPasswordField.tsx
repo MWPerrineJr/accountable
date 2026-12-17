@@ -23,7 +23,8 @@ export function YourPasswordField({
       <Input
         id="your-password"
         type="password"
-        autoComplete="current-password"
+        // Not current-password: the browser would fill in a saved one, for whoever is at it.
+        autoComplete="new-password"
         aria-invalid={!!error}
         aria-describedby={error ? 'your-password-hint your-password-error' : 'your-password-hint'}
         {...registration}

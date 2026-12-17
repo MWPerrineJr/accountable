@@ -25,7 +25,12 @@ const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }))
 function Host({ person, onAdded = () => {} }: { person?: Person; onAdded?: () => void }) {
   const [open, setOpen] = useState(true)
   return open ? (
-    <PersonForm person={person} onClose={() => setOpen(false)} onAdded={onAdded} />
+    <PersonForm
+      person={person}
+      onClose={() => setOpen(false)}
+      onSavingChange={() => {}}
+      onAdded={onAdded}
+    />
   ) : (
     <p>Closed</p>
   )
@@ -56,6 +61,8 @@ describe('adding someone', () => {
     expect(yourPassword()).toHaveValue('')
     expect(yourPassword()).toHaveAttribute('type', 'password')
     expect(yourPassword()).toHaveAccessibleDescription("To make sure it's you.")
+    // Not current-password: a browser would fill in the one it has saved.
+    expect(yourPassword()).toHaveAttribute('autocomplete', 'new-password')
   })
 
   test('sends what was typed, hands over the answer and closes', async () => {
@@ -174,6 +181,31 @@ describe('editing someone', () => {
     expect(await screen.findByText('Closed')).toBeInTheDocument()
     expect(updated).toHaveBeenCalledExactlyOnceWith({ role: 'manager', your_password: MY_PASSWORD })
     expect(onAdded).not.toHaveBeenCalled()
+  })
+
+  test('someone with no name yet can have only their role changed', async () => {
+    const updated = vi.fn(() => SAM)
+    mockApi({ 'PATCH /people/2': updated })
+    renderWithProviders(<Host person={{ ...SAM, name: '' }} />)
+    expect(screen.getByLabelText('Name')).toHaveValue('') // and no * beside it
+    await userEvent.type(screen.getByLabelText('Name'), '  ')
+    await chooseRole('Manager')
+    await userEvent.type(yourPassword(), MY_PASSWORD)
+    await save()
+    expect(await screen.findByText('Closed')).toBeInTheDocument()
+    expect(updated).toHaveBeenCalledExactlyOnceWith({ role: 'manager', your_password: MY_PASSWORD })
+  })
+
+  test('a name that is there cannot be cleared', async () => {
+    const fetchMock = mockApi({})
+    renderWithProviders(<Host person={SAM} />)
+    await userEvent.clear(screen.getByLabelText('Name *'))
+    await userEvent.type(yourPassword(), MY_PASSWORD)
+    await save()
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name *')).toHaveAccessibleDescription('Required.'),
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   test('your own role cannot be changed, but your name can', async () => {

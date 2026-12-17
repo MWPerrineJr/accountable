@@ -49,7 +49,11 @@ export default function ChoosePassword() {
         Choose your password
       </h1>
       <form onSubmit={submit} noValidate className="mt-5 grid gap-4">
-        <PasswordFields form={form} currentLabel="Temporary password" />
+        <PasswordFields
+          form={form}
+          currentLabel="Temporary password"
+          currentAutoComplete="current-password"
+        />
         {message && <SignInMessage>{message}</SignInMessage>}
         <Button type="submit" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Saving…' : 'Save password'}

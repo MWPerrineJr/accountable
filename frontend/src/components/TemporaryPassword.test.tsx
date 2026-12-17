@@ -67,19 +67,6 @@ describe('TemporaryPassword', () => {
     expect(screen.queryByText(TEMPORARY)).not.toBeInTheDocument()
   })
 
-  test("the browser's Back button doesn't lose it", async () => {
-    const { router } = renderWithProviders(<Host given={GIVEN} />, {
-      path: '/people',
-      route: '/people',
-    })
-    await router.navigate('/deals')
-    expect(router.state.location.pathname).toBe('/people')
-    expect(screen.getByText(TEMPORARY)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
-    await router.navigate('/deals')
-    expect(router.state.location.pathname).toBe('/deals')
-  })
-
   test('Copy puts it on the clipboard and says so', async () => {
     const user = showPassword()
     await user.click(screen.getByRole('button', { name: 'Copy' }))
