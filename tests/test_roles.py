@@ -8,7 +8,16 @@ from datetime import UTC, datetime
 from threading import Barrier
 
 import pytest
-from conftest import MANAGER_EMAIL, REFUSED, add_person, all_people, api_routes, bearer, token
+from conftest import (
+    MANAGER_EMAIL,
+    REFUSED,
+    add_person,
+    all_people,
+    api_routes,
+    bearer,
+    change,
+    token,
+)
 from fastapi import HTTPException
 from sqlalchemy import event
 
@@ -77,6 +86,22 @@ def test_a_removed_manager_does_not_count(shared_client) -> None:
     add_person(auth_id="user-2", email="mia@example.com", role="manager", removed_at=db.utc_now())
     assert status(shared_client, token(email=MANAGER_EMAIL)) == 200
     assert [person.role for person in all_people()] == ["manager", "manager"]
+
+
+def test_a_lone_manager_whose_sign_in_was_made_again_gets_back_in(shared_client) -> None:
+    """The way back in docs/STATUS.md, for the only manager who forgot their password."""
+    add_person(auth_id="old-sign-in", email=MANAGER_EMAIL, name="Dana Reed", role="manager")
+    made_again = token(sub="new-sign-in", email=MANAGER_EMAIL)
+    people_page = "/api/people"
+    assert shared_client.get(people_page, headers=bearer(made_again)).status_code == 403
+    assert [person.role for person in all_people()] == ["manager", "rep"]
+
+    (old, _) = all_people()
+    change(old.id, removed_at=db.utc_now())  # by hand, in Supabase's Table Editor
+    listed = shared_client.get(people_page, headers=bearer(made_again))
+    assert listed.status_code == 200
+    assert [(row["email"], row["role"]) for row in listed.json()] == [(MANAGER_EMAIL, "manager")]
+    assert status(shared_client, token(sub="old-sign-in", email=MANAGER_EMAIL)) == 401
 
 
 def test_a_removed_person_is_refused(shared_client) -> None:

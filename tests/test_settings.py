@@ -79,6 +79,7 @@ def test_only_a_publishable_key_is_accepted(monkeypatch, shared_settings, key) -
     with pytest.raises(SettingsError, match="sb_publishable_") as refused:
         settings.shared()
     assert key not in str(refused.value)
+    assert "Supabase: Settings, then API Keys." in str(refused.value)
 
 
 def test_the_secret_key_must_be_one(monkeypatch, shared_settings) -> None:
@@ -86,6 +87,7 @@ def test_the_secret_key_must_be_one(monkeypatch, shared_settings) -> None:
     monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_publishable_x")
     with pytest.raises(SettingsError, match="sb_secret_") as refused:
         settings.shared()
+    assert "Supabase: Settings, then API Keys." in str(refused.value)
     assert "sb_publishable_x" not in str(refused.value)
 
 
@@ -113,8 +115,9 @@ def test_the_managers_email_must_be_one(monkeypatch, shared_settings, email) -> 
 def test_supabase_is_only_asked_over_https(monkeypatch, shared_settings, address) -> None:
     # The secret key is sent there, so anyone on the way could read it.
     monkeypatch.setenv("SUPABASE_URL", address)
-    with pytest.raises(SettingsError, match="SUPABASE_URL must start with https://"):
+    with pytest.raises(SettingsError, match="SUPABASE_URL must start with https://") as refused:
         settings.shared()
+    assert "Supabase: choose Connect." in str(refused.value)
 
 
 def test_local_mode_refuses_to_run_on_render(monkeypatch) -> None:

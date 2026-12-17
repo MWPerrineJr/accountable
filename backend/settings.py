@@ -82,19 +82,19 @@ def _check_supabase(values: dict[str, str]) -> None:
     if not values["SUPABASE_URL"].startswith(HTTPS):
         raise SettingsError(
             f"SUPABASE_URL must start with {HTTPS}, because the secret key is sent there. Copy "
-            "the project's address from Supabase: Project Settings, then Data API."
+            "the project's address from Supabase: choose Connect."
         )
     # /config.json sends this key to everyone, and a secret key would open all the data.
     if not values["SUPABASE_PUBLISHABLE_KEY"].startswith(PUBLISHABLE_PREFIX):
         raise SettingsError(
             f"SUPABASE_PUBLISHABLE_KEY must start with {PUBLISHABLE_PREFIX}, because browsers are "
-            "sent it. Copy the publishable key from Supabase: Project Settings, then API Keys."
+            "sent it. Copy the publishable key from Supabase: Settings, then API Keys."
         )
     # Only the server holds this key, and it's what creates and removes sign-ins.
     if not values["SUPABASE_SECRET_KEY"].startswith(SECRET_PREFIX):
         raise SettingsError(
             f"SUPABASE_SECRET_KEY must start with {SECRET_PREFIX}, because it creates and removes "
-            "sign-ins. Copy a secret key from Supabase: Project Settings, then API Keys."
+            "sign-ins. Copy a secret key from Supabase: Settings, then API Keys."
         )
 
 

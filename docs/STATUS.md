@@ -32,49 +32,69 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 
 `npm start` and Render use Supabase for sign-in and the database. Nothing else here does.
 
+**Already set up, from before managers could add people?** Skip this list, apart from its step 4. Then follow "Put this version on Render" below. Read its "There's no going back" before you run `npm start`, which also needs `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` in your `.env`.
+
 **Set it up, once:**
 
 1. In Supabase, create a project in US East, which is closest to Render's `virginia` region in `render.yaml`.
 2. Under JWT signing keys, check the current key is ES256 or RS256, not the legacy shared secret. Accountable refuses tokens signed with that.
 3. Under Authentication, turn off new user sign-ups and anonymous sign-ins. The publishable key is public, so otherwise anyone could make an account.
-4. Under Authentication, in the Email sign-in settings, turn on both of these:
-   - **"Require current password when changing password".** Without it, someone at a laptop that's still signed in could set a new password by asking Supabase directly, and never go through Accountable.
-   - **"Secure email change".** Without it, they could move the sign-in to an email address of their own, with nobody asked at the old one.
+4. Under Authentication, set these four. Their names and places may differ a little.
+
+   In the Email sign-in settings:
+   - **Turn on "Require current password when changing password".** Without it, someone at a laptop that's still signed in could set a new password by asking Supabase directly, and never go through Accountable.
+   - **Turn on "Secure email change".** Without it, they could move the sign-in to an email address of their own, with nobody asked at the old one.
+   - **Leave "Require reauthentication when changing password" off.** It's beside the first one and looks like it. It asks for a code that Accountable can't send, so changing a password more than 24 hours after signing in would fail.
+
+   In the multi-factor settings:
+   - **Turn off the authenticator app (TOTP).** Every project starts with it on. With it on, someone at a laptop that's still signed in could add an authenticator app of their own to your sign-in. Supabase would then refuse to change your password, so you couldn't cut the laptop off that way.
 5. Under Authentication, Users, choose Add user. Add the first manager, with a password and their email already confirmed. This is the only person you add in Supabase.
 6. Copy `.env.example` to `.env` and fill in the five settings. It says where each one is. Take care with these:
    - `SUPABASE_PUBLISHABLE_KEY` starts with `sb_publishable_`. Every browser is sent it.
    - `SUPABASE_SECRET_KEY` starts with `sb_secret_`. Only the server may have it.
-   - `MANAGER_EMAIL` is the email from step 5.
+   - `MANAGER_EMAIL` is the email from step 5. Don't leave the example one there: the app would start, but nobody would be a manager.
 7. Run `uv run course/check_supabase.py`. It checks the first three settings and changes nothing. The app looks at all five each time it starts. If one is missing or plainly wrong, it stops and says which.
 8. Run `npm start`. The first start sets up the tables and fills them with the sample data. Later starts leave the data alone.
-9. Sign in as the first manager. You should see People at the top right.
+9. Open `http://localhost:8000` and sign in as the first manager. You should see People at the top right. If you don't see People, check `MANAGER_EMAIL` and start again: stop `npm start` with Ctrl and C, put the email from step 5 in `.env`, and run `npm start` once more.
+10. Add a second manager: open People, choose Add person, and choose the role Manager. Each of you can then reset the other's password. With only one manager, a forgotten password has to be put right by hand in Supabase ("If the only manager is locked out", below).
 
 `npm start` won't start without all five settings. `npm run dev` needs none of them.
 
-**If you set it up before managers could add people,** do step 4, and add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` to your `.env`. Read "There's no going back" below before you run `npm start`.
+**Who is a manager.** `MANAGER_EMAIL` only names the first one. Once there's a manager it does nothing, and roles change on the People page only. Anyone else who already has a sign-in in Supabase becomes a sales rep the first time they open Accountable.
 
-**Who is a manager.** `MANAGER_EMAIL` only names the first one. Once there's a manager it does nothing, and roles change on the People page only. Anyone else who already has a sign-in in Supabase becomes a sales rep the first time they open Accountable. Make a second manager soon, so that each can reset the other's password.
+**Add a person:** a manager opens People and chooses Add person, gives a name, an email and a role, and types their own password. Accountable then shows a temporary password, once. Pass it on yourself, because no email is sent. The new person signs in with it and chooses their own. **Remove one** there too: they're cut off at once, and the records they worked on stay. Don't add or remove people in Supabase any more, unless "If something goes wrong" or "If the only manager is locked out" says to: someone deleted there is still listed in Accountable.
 
-**Add a person:** a manager opens People and chooses Add person, gives a name, an email and a role, and types their own password. Accountable then shows a temporary password, once. Pass it on yourself, because no email is sent. The new person signs in with it and chooses their own. **Remove one** there too: they're cut off at once, and the records they worked on stay. Don't add or remove people in Supabase any more: someone deleted there is still listed in Accountable.
+### Put this version on Render
 
-**Put this version on Render.** The service is already there and follows the `multi-user` branch. Do these in order, in one sitting:
+The service is already there and follows the `multi-user` branch.
 
-1. **Add the two new settings first.** In Render, open the service, then Environment, and add both by hand:
-   - `SUPABASE_SECRET_KEY`. In Supabase it's under Project Settings, API Keys, Secret keys. Check that it starts with `sb_secret_`. The publishable key is a different one, which starts with `sb_publishable_` and stays in `SUPABASE_PUBLISHABLE_KEY`. The two have been mixed up before.
+**There's no going back to the older version.** The first time the new version starts, it adds a table to the shared data. After that the older version won't start: it stops with "Can't locate revision identified by '0005'". Deploying this version clears that. So:
+
+- take a copy of the data first ("Keep the data safe", below);
+- do the steps in order, in one sitting;
+- `npm start` on this computer counts too. Once you've run this branch against the shared data, the app on Render won't start again after its next sleep until you've done these steps.
+
+The steps:
+
+1. **Add the two new settings.** In Render, open the service, then Environment, and choose Add variable for each:
+   - `SUPABASE_SECRET_KEY`. In Supabase it's under Settings, API Keys, Secret keys. Check that it starts with `sb_secret_`. The publishable key is a different one, which starts with `sb_publishable_` and stays in `SUPABASE_PUBLISHABLE_KEY`. The two have been mixed up before.
    - `MANAGER_EMAIL`, the first manager's email. That person needs a sign-in in Supabase already.
 
-   Render asks for settings only when a service is first made, so it won't ask for these, and the new version won't start without them. The version running now ignores them, so it's safe to add them early.
-2. In Supabase, check that both settings in step 4 above are on.
+   Then open the save menu and choose **"Save only"**, which saves them without deploying. The other choices would deploy the older version again. Render won't ask for these two, because it asks for settings only when a service is first made, and the new version won't start without them.
+2. In Supabase, check the four settings in step 4 of "Set it up": the first two on, the other two off.
 3. Merge `manager-controls` into `main`, push `main` to your fork, and wait for GitHub Actions to pass.
-4. In Render, open the service's Settings and change its branch from `multi-user` to `main`.
-5. Deploy. If Render hasn't started by itself, choose Manual Deploy, then the latest commit.
-6. Open the app, sign in as the first manager, and check that you see People.
+4. In Render, change the branch from `multi-user` to `main`. There may be two places:
+   - the service's Settings;
+   - the Blueprint's Settings, if the service was made from a Blueprint, which has a branch of its own. If it names `multi-user`, change it there too, or its next sync could undo your change to the service. Render's guide doesn't say exactly where this is.
 
-If it doesn't start, open Logs in Render: the message says which setting to fix.
+   Then check that the service still says `main`.
+5. Deploy. If Render hasn't started by itself, choose Manual Deploy, then "Deploy latest commit".
+6. Open the app, sign in as the first manager, and check that you see People. If you don't, correct `MANAGER_EMAIL` under Environment and choose "Save and deploy".
+7. If there's only one manager, add a second (step 10 of "Set it up").
 
-**There's no going back to the older version.** The first time the new version starts, it adds a table to the shared data, and the older version won't start once that's there. This includes `npm start` on this computer: after you run this branch against the shared data, the app on Render won't start again after its next sleep until you deploy this version there.
+If it doesn't start, open Logs in Render: the message says which setting to fix. If it's "Can't locate revision identified by '0005'", Render is still running the older version, so go back to step 4.
 
-**To make a new service on Render** instead: push to your fork, check GitHub Actions is turned on there, then in Render choose New, Blueprint and pick the repo. Render reads `render.yaml` and asks for the five settings.
+**To make a new service on Render** instead: do "Set it up" first. Then push `main` to your fork, check GitHub Actions is turned on there, and in Render choose New, Blueprint and pick the repo and `main`. Render reads `render.yaml` and asks for the five settings.
 
 Either way, Render then deploys each push to the branch once CI passes. On the free plan the app stops after 15 minutes with no visits, and the next visit waits about a minute.
 
@@ -83,24 +103,47 @@ Either way, Render then deploys each push to the branch once CI passes. On the f
 Do these at once, from another device:
 
 1. **A sales rep's laptop:** a manager opens People and chooses Reset password for that person. The laptop's open pages stop working within seconds. Give them the temporary password in person or by phone, not by email: the laptop may have their mailbox open.
-2. **A manager's own laptop:** sign in on another device, open People and choose Change password. That signs out every other device. Or ask another manager to reset you.
-3. **Sign out of the mailbox and the Supabase dashboard** on every device, and out of Render's dashboard, which holds the secret key. A recovery email from Supabase, or the dashboard itself, is a way round Accountable.
-4. **If this project was on the laptop,** its `.env` holds the secret key and the database password. In Supabase, make a new secret key, delete the old one, and reset the database password. Then put the new ones in Render and in your own `.env`.
+2. **A manager's own laptop:** sign in on another device, open People and choose Change password. That signs out every other device. Or ask another manager to reset you. If Change password says an authenticator app was added, the laptop is still signed in: go straight to "An authenticator app was added" under "If something goes wrong", below.
+3. **Sign out of these on every device.** Each is a way round Accountable:
+   - the mailbox and the Supabase dashboard, because a recovery email from Supabase, or the dashboard itself, can change a password;
+   - Render's dashboard, because it holds the secret key;
+   - GitHub, because Render deploys every push to its branch, so a laptop signed in to GitHub can publish code that reads the secret key. In GitHub's settings, revoke its access tokens and SSH keys too, because they work without signing in.
 
-Until the reset, whoever has the laptop can see and edit records. They can't change people or passwords, because each change asks for the password again, and five wrong ones sign the laptop out.
+   Then turn on two-step verification for GitHub and Render, if it isn't on already.
+4. **If this project was on the laptop, or the laptop was signed in to Supabase, Render or GitHub,** someone may have the secret key and the database password. Your `.env` holds both. In Supabase, make a new secret key, delete the old one, and reset the database password. Then put the new ones in your own `.env` and in Render, where you choose "Save and deploy".
+
+Until the reset or the change of password, whoever has the laptop can see and edit records. They can't change people or passwords, because each change asks for the password again, and five wrong ones sign the laptop out.
 
 To be ready for it:
 
-- Turn on two-step verification for the mailbox and for Supabase.
+- Keep the four settings in step 4 of "Set it up" as they are there.
+- Turn on two-step verification for the mailbox, Supabase, GitHub and Render.
 - Don't save your Accountable password in a laptop's browser. Accountable asks the browser not to fill it in, but the browser may still offer.
 - Before you add an email service (SMTP) to Supabase, look at recovery links again. One sets a new password without asking for the current one. Today Supabase emails them only to members of the project's Supabase organization, so the owner can be sent one and a sales rep can't. With an email service, anyone could be.
 
 ### If something goes wrong
 
+- **You forgot your password.** A manager opens People and chooses Reset password for you. If you're the only manager, see "If the only manager is locked out", below.
 - **You changed your password and got no answer.** The new one may already work, so try it first. Where Accountable asks for the current or temporary password, give the new one there too. Five wrong ones in a row sign you out.
 - **A reset or a removal says "Couldn't reach the sign-in service."** Do it again until it works. Until then the person isn't cut off, even if their password has already stopped working.
+- **A reset says "This person's sign-in is gone."** Someone deleted it in Supabase, so trying again won't help. On the People page, choose Remove for that person. Then add them again with the same email.
 - **An add failed, and trying again says the email already has a sign-in.** If the person isn't listed on the People page, the first try left half of it behind. In Supabase, under Authentication, Users, delete that email. Then add them again.
 - **You missed a temporary password.** Choose Reset password for that person. It gives a new one.
+- **An authenticator app was added.** The message says "An authenticator app was added to this sign-in, so the password can't be changed." Supabase refuses every change of password on that sign-in from now on, so it needs replacing. If its owner didn't add the app, someone with a laptop that's still signed in may have. Do these in order:
+  1. **A manager who sees this in Change password:** cut the laptop off first. Type a wrong current password, with any new password twice, and choose Save. Do it five times in a row. That signs you out everywhere, the laptop included. Your password stays the same, so you can sign in again. **Someone who sees this in Choose your password** can skip this: their reset already cut the laptop off.
+  2. In Supabase, check that the authenticator app is turned off (step 4 of "Set it up"), so that it can't happen again. That doesn't take away the one already there.
+  3. A manager opens People, chooses Remove for that person, then adds them again with the same email. The new sign-in has no authenticator app. You can't remove yourself, so if it's your own, ask another manager. If you're the only manager, do "If the only manager is locked out" instead.
+
+### If the only manager is locked out
+
+This is for the only manager, if you forgot your password or an authenticator app was added. Nobody else can reset you, so you make your sign-in again in Supabase. The organizations, deals and other records stay. Do these in order, in one sitting:
+
+1. Check that `MANAGER_EMAIL` is the email you sign in with. On Render it's under Environment. If it isn't, correct it and choose "Save and deploy". If you use `npm start`, check it in `.env` too.
+2. In Supabase, under Authentication, Users, delete your own sign-in.
+3. In the same place, choose Add user. Give the same email and a new password, with the email already confirmed.
+4. In Supabase, open the Table Editor, then the `people` table. Find the one row with your email, the role `manager` and an empty `removed_at`. Set its `removed_at` to the current time, written like `2026-12-17 09:30:00`, and save. Don't change or delete anything else. That row is your old sign-in. Until it's marked as removed, Accountable still counts it as a manager, so you'd come back as a sales rep. The exact time doesn't matter, only that there is one. This also cuts off any laptop that's still signed in as you.
+5. Open Accountable and sign in with the new password. You should see People. If you'd already signed in, reload the page.
+6. Add a second manager, so that you don't need this again.
 
 ### Looking after the data
 
@@ -245,10 +288,15 @@ From `docs/changes/manager-controls/`.
   - a sign-in whose time isn't a number is refused, rather than failing;
   - the app won't start if `MANAGER_EMAIL` isn't an email address or `SUPABASE_URL` isn't `https://`;
   - Back is blocked from the moment Save is pressed.
+- **Final review's findings, fixed** (plan Task 9, step 3):
+  - an authenticator app added to a sign-in blocks every change of password, so the setup turns that setting off, and the app says what happened and what to do;
+  - the only manager has a way back in if they forget their password ("If the only manager is locked out", above), with a test of the whole path;
+  - resetting someone whose sign-in was deleted in Supabase says to remove them and add them again;
+  - the guide above can be followed in order: what can't be undone comes first, GitHub is in "If a laptop is lost", and the names match Supabase's and Render's pages as they are today.
 - **Checked on this computer:**
-  - `npm run check` passes: 542 backend tests (97% coverage), 514 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17;
+  - `npm run check` passes: 553 backend tests (97% coverage), 514 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17;
   - the People page, its dialogs and the Choose your password screen were looked at in light and dark mode;
-  - Supabase's own Auth server (v2.197.0) was tried in throwaway containers, not against your project. A renewed sign-in keeps the time of the first one, which is how Accountable tells it's old. A reset ends every sign-in the person has. With "Require current password when changing password" on, a change without the current password is refused, and so is one with a wrong one. A recovery link isn't asked for it.
+  - Supabase's own Auth server (v2.197.0) was tried in throwaway containers, not against your project. A renewed sign-in keeps the time of the first one, which is how Accountable tells it's old. A reset ends every sign-in the person has. With "Require current password when changing password" on, a change without the current password is refused, and so is one with a wrong one. A recovery link isn't asked for it. A browser that's signed in can add an authenticator app with no password, and can't once that setting is off.
 - **Known and left:**
   - if Supabase's clock is ahead of the server's, a sign-in from the last moments before a reset can keep working until it runs out, up to an hour;
   - if someone has Choose your password open in two windows side by side and chooses in one, saving in the other costs one wrong guess, and then the app opens;
@@ -260,7 +308,7 @@ From `docs/changes/manager-controls/`.
   - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
 - **To do:**
   - the check by hand against Supabase (plan Task 9, step 2). It runs this version against the shared data, so deploy soon after: the version on Render can't start again once that's done ("There's no going back", above);
-  - the final review and the harness improvements (step 3);
+  - the harness improvements (step 3);
   - the deploy, when the user says so (step 4).
 
 ## Seen once
