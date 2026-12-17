@@ -264,14 +264,33 @@ It saves in a transaction of its own, because the request's is undone when it's 
 
 ### Task 9: Documents, the real Supabase, and deploying
 
-- [ ] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why.
+Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway containers, so these are known:
+- a renewed token keeps the first sign-in's time in `amr`, while its `iat` moves on;
+- an admin password reset ends every session the person has, and so does `logout?scope=global`;
+- with "Require current password" on, `PUT /user` without it is refused (`current_password_required`), and so is a wrong one (`current_password_invalid`);
+- a password over 72 bytes is refused with `validation_failed`;
+- deleting someone already gone is a 404 with `user_not_found`;
+- **a recovery link sets a new password without the current one.** Supabase's built-in email goes only to members of the project's Supabase organization, so a sales rep can't be sent one, but the owner can. Accountable can't prevent it.
+
+- [ ] **Step 0: Leftovers from the reviews,** each with a failing test first, in a commit of their own, "Close the reviews' leftovers":
+  - a chosen password over 72 bytes in UTF-8 gets "Use at most 72 characters." under `password`, before Supabase is asked, and the spec says so;
+  - `choose_password` turns `current_password_invalid` into field `current_password`, "Wrong password.";
+  - `delete` counts a 404 as done only with `user_not_found`;
+  - an `iat` that isn't a number is a 401, not a 500, and the `amr` test also covers the old time coming first in the list;
+  - a `MANAGER_EMAIL` that isn't an email address stops the app at the start, like the other settings, and the message doesn't repeat it;
+  - a `SUPABASE_URL` that doesn't start with `https://` does too, because the secret key is sent there;
+  - the header of `.env.example` says the secret key is as sensitive as the database password;
+  - the tests for choosing your own password move out of `tests/test_people.py` into `tests/test_own_password.py`, with the shared fixtures in `conftest.py`.
+
+- [ ] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why. The lost-laptop section also says: sign out of the mailbox and the Supabase dashboard from another device, because a recovery email or the dashboard is a way round Accountable; turn on two-step verification for both; don't save the Accountable password in a laptop's browser; and look at recovery links again before adding an email service (SMTP) to Supabase. Add a short "If something goes wrong" list: the answer to a change of password was lost (the new one may already work); an add that failed halfway leaves a sign-in to delete in Supabase's dashboard; a temporary password that was missed (reset again). In R36, say what a recovery link can do.
 - [ ] **Step 2: By hand against Supabase,** with `npm start` and the user's go-ahead, because it adds and removes a real sign-in:
   - add a test rep, sign in as them in a private window, and choose a password; using the temporary one again is refused;
-  - reset them with their page open: the page goes to the sign-in screen within 5 seconds. Then check whether Supabase renews the old sign-in, and, if it does, that Accountable refuses the new token because its `amr` time is old. At least one of the two must hold;
+  - reset them with their page open: the page goes to the sign-in screen within 5 seconds, and the old sign-in can't be renewed;
+  - check that a real token carries `amr`, and that a recovery email for the test rep is refused;
   - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
-- [ ] **Step 3:** Run the backend tests on Postgres. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`.
+- [ ] **Step 3:** Run the backend tests on Postgres again. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`.
 - [ ] **Step 4: Deploy, only when the user says so.** **Before** merging, add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` by hand in Render, under Environment. Render asks for `sync: false` settings only when a service is first made, so it won't ask for these. Without them the new version won't start.
 
 ## Success criteria and where they're met
