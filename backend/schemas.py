@@ -61,6 +61,16 @@ EmailText = Annotated[
 # Postgres can't store a NUL. An add would find that out only after Supabase made the sign-in.
 PersonName = Annotated[RequiredText, StringConstraints(pattern=r"^[^\x00]*$")]
 
+MIN_PASSWORD_LENGTH = 8
+
+
+def _long_enough(password: str) -> str:
+    # One of only spaces is refused too: it could never be given later as the current one.
+    if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
+        message = f"Use at least {MIN_PASSWORD_LENGTH} characters."
+        raise PydanticCustomError("password", message)
+    return password
+
 
 class FieldErrors(Exception):
     """A rule broken by a request, answered with 422 and a message for each field."""
@@ -280,6 +290,13 @@ class PersonWithPassword(BaseModel):
 
     person: PersonRow
     temporary_password: str = Field(repr=False)
+
+
+class PasswordChoice(Request):
+    """Someone's own new password, with the one it replaces. Neither is ever printed."""
+
+    current_password: str = Field(repr=False)
+    password: Annotated[str, AfterValidator(_long_enough)] = Field(repr=False)
 
 
 # Record pages

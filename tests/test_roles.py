@@ -15,6 +15,7 @@ from sqlalchemy import event
 from backend import auth, db
 
 CHOOSE_FIRST = "Choose your own password first."
+OPEN_WHILE_CHOOSING = {("GET", "/api/me"), ("POST", "/api/me/password")}
 
 
 def status(client, value: str) -> int:
@@ -90,7 +91,7 @@ def test_a_token_from_before_a_reset_is_refused(shared_client) -> None:
     # They must choose a password too, and a stolen laptop must never be asked to (R36).
     add_person(signed_out_at=db.utc_now(), must_change_password=True)
     old = bearer(token(iat=int(time.time()) - 60))
-    for method, path in [*api_routes(), ("GET", "/api/me"), ("POST", "/api/me/password")]:
+    for method, path in api_routes():
         response = shared_client.request(method, path, headers=old)
         assert response.status_code == 401, (method, path)
         assert response.json() == {"detail": REFUSED}
@@ -186,7 +187,10 @@ def test_what_is_known_about_the_signed_in_person(shared_client) -> None:
 
 def test_someone_who_must_choose_a_password_can_do_nothing_else(shared_client) -> None:
     add_person(role="manager", must_change_password=True)
-    for method, path in [*api_routes(), ("GET", "/api/nope")]:
+    routes = api_routes()
+    assert set(routes) > OPEN_WHILE_CHOOSING
+    closed = [route for route in routes if route not in OPEN_WHILE_CHOOSING]
+    for method, path in [*closed, ("GET", "/api/nope")]:
         response = shared_client.request(method, path, headers=bearer(token()))
         assert response.status_code == 403, (method, path)
         assert response.json() == {"detail": CHOOSE_FIRST}

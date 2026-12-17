@@ -101,7 +101,7 @@ async def sign_in_error(request: Request, exc: SignInError) -> JSONResponse:
 # Everything under /api goes in this router, so no route can be left open by mistake.
 api = APIRouter(prefix="/api", dependencies=[Depends(auth.signed_in_person)])
 
-# And everything in it but choosing a password waits until the person has chosen theirs (R35).
+# And everything in it but `people.own_router` waits until the person has chosen theirs (R35).
 PASSWORD_CHOSEN = [Depends(auth.current_person)]
 
 
@@ -113,6 +113,7 @@ def health() -> dict[str, str]:
 
 for feature in (organizations, contacts, deals, activities, deletions, reports, changes, people):
     api.include_router(feature.router, dependencies=PASSWORD_CHOSEN)
+api.include_router(people.own_router)
 
 
 # Last, so it only gets what no other route takes. Without it an unknown address would be

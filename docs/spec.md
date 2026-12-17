@@ -234,7 +234,7 @@ If a sign-in ends while someone is working, because they signed out in another t
   - resetting yourself, 409: "Use Change password for your own.";
   - removing yourself or changing your own role, 409: "You can't remove yourself or change your own role. Another manager can.";
   - taking away the last manager, 409: "Accountable needs at least one manager.";
-  - a new password under 8 characters, under the new password: "Use at least 8 characters.";
+  - a new password under 8 characters, or of only spaces, under the new password: "Use at least 8 characters.";
   - a new password Supabase finds too weak, under the new password: "Choose a longer or less common password.";
   - a new password the same as the one in use: "Choose a different password from the one you have now.";
   - Supabase not answering, 503, with nothing saved: "Couldn't reach the sign-in service. Try again in a moment."
@@ -247,7 +247,7 @@ If a sign-in ends while someone is working, because they signed out in another t
 - **Five wrong passwords in a row sign that person out everywhere,** and the fifth answers 401. A blank one isn't counted, and a right one sets the count back to 0.
 - **A reset cuts the laptop off at once.** Its open pages are refused with a 401 and show the sign-in screen, never the Choose your password screen, and only someone who knows the temporary password can sign in.
 
-The server checks the password with Supabase each time, so the checks can't be skipped by calling it directly. A wrong password is a 422 with "Wrong password.", and a missing or blank one "Required.", under the field the password was typed in: `your_password` on the people routes and `current_password` on `POST /me/password`. Problems with the new password (too short, too weak, the same as the one in use) are under `password`. A typed password is never stored, logged or repeated in an answer. Until a manager resets the password, a laptop that's still signed in can see and edit records, as its owner could, so the sooner it's reported, the better.
+The server checks the password with Supabase each time, so the checks can't be skipped by calling it directly. A wrong password is a 422 with "Wrong password.", and a missing or blank one "Required.", under the field the password was typed in: `your_password` on the people routes and `current_password` on `POST /me/password`. Problems with the new password (too short, too weak, the same as the one in use) are under `password`. One that's too short is refused before the current password is checked, so it doesn't count as a wrong one. A typed password is never stored, logged or repeated in an answer. Until a manager resets the password, a laptop that's still signed in can see and edit records, as its owner could, so the sooner it's reported, the better.
 
 ### Not in Accountable yet
 
@@ -350,7 +350,7 @@ The API is JSON under `/api`. Money is whole dollars, dates are `YYYY-MM-DD` and
 | `GET /deletions`, `POST /deletions/{id}/restore` | Recently deleted and restore (also used by Undo) |
 | `GET /dashboard` | Tiles, 12 months of wins, open pipeline by stage, follow-ups, recent activity |
 | `GET /funnel?from=&to=` | Funnel rows for deals created in the range |
-| `GET /me` | Who is signed in: name, email, role, and whether they must choose a password first. Open to a person who must still choose a password, like the next row |
+| `GET /me` | Who is signed in: id, name, email, role, and whether they must choose a password first. Open to a person who must still choose a password, like the next row |
 | `POST /me/password` | Body `{current_password, password}`; chooses or changes the person's own password, and answers 204. Open to a person who must still choose a password, like the row above |
 | `GET /people`, `POST /people` | Managers only. List, and add a person with `{name, email, role}`. Adding answers with the person and their `temporary_password` |
 | `PATCH /people/{id}` | Managers only. Change a person's name or role |

@@ -1,7 +1,7 @@
-"""People: managers list, add, edit, reset and remove them (R34, R36).
+"""People: managers list and change them, and everyone chooses their own password (R34 to R36).
 
-Being signed in is never enough to change anyone: whoever sends a change must also give the
-right password for their own sign-in, which Supabase checks each time.
+Being signed in is never enough to change anyone, or a password: whoever sends a change must
+also give the right password for their own sign-in, which Supabase checks each time.
 """
 
 import contextlib
@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection
 from backend import auth, db, sign_ins
 from backend.schemas import (
     FieldErrors,
+    PasswordChoice,
     PersonCreate,
     PersonRow,
     PersonUpdate,
@@ -26,13 +27,15 @@ PASSWORD_FIELD = "your_password"
 NOT_YOURSELF = "You can't remove yourself or change your own role. Another manager can."
 
 router = APIRouter()
+# Apart from the others, because someone who must still choose a password can use these (R35).
+own_router = APIRouter()
 
 
 # The person's own password
 
 
-def sign_out(conn: Connection, person_id: int) -> None:
-    """Refuse every sign-in the person has so far.
+def sign_out(conn: Connection, person_id: int, kept_session: str | None = None) -> None:
+    """Refuse every sign-in the person has so far, apart from a session to keep.
 
     Call it once Supabase has answered: a laptop can renew its sign-in while Supabase is being
     asked, and the renewed one must be refused too.
@@ -40,7 +43,7 @@ def sign_out(conn: Connection, person_id: int) -> None:
     conn.execute(
         update(people)
         .where(people.c.id == person_id)
-        .values(signed_out_at=db.utc_now(), kept_session=None, wrong_passwords=0)
+        .values(signed_out_at=db.utc_now(), kept_session=kept_session, wrong_passwords=0)
     )
 
 
@@ -121,6 +124,33 @@ def confirmed_manager(
 
 
 ConfirmedManager = Annotated[auth.Person, Depends(confirmed_manager)]
+
+
+def confirmed_person(
+    person: Annotated[auth.Person, Depends(auth.signed_in_person)], choice: PasswordChoice
+) -> auth.Person:
+    """FastAPI dependency: the signed-in person, who has just given their current password.
+
+    List it before `conn`, like `confirmed_manager`. The route's `choice` is the same body, and
+    FastAPI checks it before calling this, so a new password that's too short uses up no guess.
+    """
+    confirm_password(person, choice.current_password, "current_password")
+    return person
+
+
+ConfirmedPerson = Annotated[auth.Person, Depends(confirmed_person)]
+
+
+def choose_password(conn: Connection, person: auth.Person, choice: PasswordChoice) -> None:
+    """Give someone the password they chose, and sign them out everywhere but here."""
+    conn.execute(
+        update(people)
+        .where(people.c.id == person.id)
+        .values(must_change_password=False, updated_at=db.utc_now())
+    )
+    sign_ins.client().choose_password(person.token, choice.current_password, choice.password)
+    # A sign-in with no session is signed out too: there's nothing to know it by afterwards.
+    sign_out(conn, person.id, kept_session=person.session_id or None)
 
 
 # Reading and changing people
@@ -252,6 +282,16 @@ def remove_person(conn: Connection, manager: auth.Person, person_id: int) -> Non
 def _never_keep(response: Response) -> None:
     """Tell browsers not to store an answer that has a password in it."""
     response.headers["Cache-Control"] = "no-store"
+
+
+@own_router.get("/me", response_model=PersonRow)
+def me_route(person: Annotated[auth.Person, Depends(auth.signed_in_person)]) -> auth.Person:
+    return person
+
+
+@own_router.post("/me/password", status_code=204)
+def choose_password_route(person: ConfirmedPerson, choice: PasswordChoice, conn: db.Conn) -> None:
+    choose_password(conn, person, choice)
 
 
 @router.get("/people", response_model=list[PersonRow], dependencies=[Depends(auth.manager)])
