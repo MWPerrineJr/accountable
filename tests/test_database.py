@@ -20,6 +20,8 @@ def shared_mode(monkeypatch) -> None:
     monkeypatch.setenv("DATABASE_URL", f"postgresql://u:{PASSWORD}@db.example:5432/postgres")
     monkeypatch.setenv("SUPABASE_URL", "https://made-up.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_made-up")
+    monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
 
 
 @pytest.mark.parametrize("scheme", ["postgres", "postgresql"])

@@ -11,6 +11,8 @@ SHARED = {
     "DATABASE_URL": "postgresql://postgres:made-up@db.example/postgres",
     "SUPABASE_URL": "https://env.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_made-up",
+    "SUPABASE_SECRET_KEY": "sb_secret_made-up",
+    "MANAGER_EMAIL": "dana@example.com",
 }
 
 
@@ -36,7 +38,10 @@ def started(monkeypatch) -> list[dict]:
 
 def test_shared_mode_names_every_missing_setting(monkeypatch) -> None:
     monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
-    with pytest.raises(SettingsError, match="DATABASE_URL, SUPABASE_PUBLISHABLE_KEY"):
+    with pytest.raises(
+        SettingsError,
+        match="DATABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, MANAGER_EMAIL",
+    ):
         settings.shared()
 
 
@@ -74,6 +79,23 @@ def test_only_a_publishable_key_is_accepted(monkeypatch, shared_settings, key) -
     with pytest.raises(SettingsError, match="sb_publishable_") as refused:
         settings.shared()
     assert key not in str(refused.value)
+
+
+def test_the_secret_key_must_be_one(monkeypatch, shared_settings) -> None:
+    # A publishable key can't create or remove sign-ins, so it would only fail later.
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_publishable_x")
+    with pytest.raises(SettingsError, match="sb_secret_") as refused:
+        settings.shared()
+    assert "sb_publishable_x" not in str(refused.value)
+
+
+def test_settings_never_show_the_secret_key(shared_settings) -> None:
+    assert "sb_secret_made-up" not in repr(settings.shared())
+
+
+def test_the_managers_email_is_tidied(monkeypatch, shared_settings) -> None:
+    monkeypatch.setenv("MANAGER_EMAIL", " Dana@Example.com ")
+    assert settings.shared().manager_email == "dana@example.com"
 
 
 def test_local_mode_refuses_to_run_on_render(monkeypatch) -> None:
@@ -119,7 +141,10 @@ def test_shared_mode_without_settings_stops_with_a_message(started, capsys) -> N
     with pytest.raises(SystemExit) as stopped:
         run.main([])
     assert stopped.value.code == 1
-    assert "DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY" in capsys.readouterr().err
+    assert (
+        "DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY"
+        in capsys.readouterr().err
+    )
     assert started == []
 
 

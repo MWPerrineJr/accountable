@@ -14,7 +14,14 @@ from dotenv import dotenv_values
 ENV_FILE = Path(__file__).parent.parent / ".env"
 LOCAL_VARIABLE = "ACCOUNTABLE_LOCAL"
 PUBLISHABLE_PREFIX = "sb_publishable_"
-SHARED_NAMES = ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY")
+SECRET_PREFIX = "sb_secret_"
+SHARED_NAMES = (
+    "DATABASE_URL",
+    "SUPABASE_URL",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "MANAGER_EMAIL",
+)
 
 
 class SettingsError(RuntimeError):
@@ -28,6 +35,8 @@ class SharedSettings:
     database_url: str = field(repr=False)  # it holds the database password
     supabase_url: str
     publishable_key: str
+    secret_key: str = field(repr=False)  # it can create and remove sign-ins
+    manager_email: str
 
 
 def on_render() -> bool:
@@ -60,8 +69,16 @@ def shared() -> SharedSettings:
             f"SUPABASE_PUBLISHABLE_KEY must start with {PUBLISHABLE_PREFIX}, because browsers are "
             "sent it. Copy the publishable key from Supabase: Project Settings, then API Keys."
         )
+    # Only the server holds this key, and it's what creates and removes sign-ins.
+    if not values["SUPABASE_SECRET_KEY"].startswith(SECRET_PREFIX):
+        raise SettingsError(
+            f"SUPABASE_SECRET_KEY must start with {SECRET_PREFIX}, because it creates and removes "
+            "sign-ins. Copy a secret key from Supabase: Project Settings, then API Keys."
+        )
     return SharedSettings(
         database_url=values["DATABASE_URL"],
         supabase_url=values["SUPABASE_URL"].rstrip("/"),
         publishable_key=values["SUPABASE_PUBLISHABLE_KEY"],
+        secret_key=values["SUPABASE_SECRET_KEY"],
+        manager_email=values["MANAGER_EMAIL"].lower(),
     )

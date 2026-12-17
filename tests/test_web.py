@@ -31,6 +31,8 @@ def shared_client(dist, monkeypatch) -> TestClient:
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:made-up@db.example/postgres")
     monkeypatch.setenv("SUPABASE_URL", "https://made-up.supabase.co")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_made-up")
+    monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
     return TestClient(app)
 
 

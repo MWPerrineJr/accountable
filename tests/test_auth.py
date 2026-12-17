@@ -58,6 +58,8 @@ def shared_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient
     monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
     monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_made-up")
+    monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
     # npm start leaves a real build behind, which would answer every page's address.
     monkeypatch.setattr(web, "DIST", tmp_path / "not-built")
     use_keys(monkeypatch, PUBLISHED)
