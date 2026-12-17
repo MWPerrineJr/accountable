@@ -2,96 +2,15 @@
 
 import json
 import time
-from pathlib import Path
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from fastapi.testclient import TestClient
-from jwt.algorithms import ECAlgorithm, RSAAlgorithm
+from conftest import REFUSED, RSA_KEY, SUPABASE_URL, api_routes, bearer, token, use_keys
+from cryptography.hazmat.primitives.asymmetric import ec
 
-from backend import auth, db, settings, web
-from backend.main import app
+from backend import auth
 
-SUPABASE_URL = "https://made-up.supabase.co"
-DATABASE_URL = "postgresql://u:made-up-password@db.example/postgres"
-REFUSED = "Sign in to use Accountable."
-
-KEY = ec.generate_private_key(ec.SECP256R1())
-RSA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = ec.generate_private_key(ec.SECP256R1())
-
-
-def public_jwk(algorithm, key, kid: str) -> dict:
-    return json.loads(algorithm.to_jwk(key.public_key())) | {"kid": kid, "use": "sig"}
-
-
-PUBLISHED = {
-    "keys": [public_jwk(ECAlgorithm, KEY, "key-1"), public_jwk(RSAAlgorithm, RSA_KEY, "rsa-1")]
-}
-
-
-class KeysOnThisComputer(jwt.PyJWKClient):
-    """PyJWT's own client, without the trip to Supabase."""
-
-    def __init__(self, answer: object) -> None:
-        super().__init__(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
-        self.answer = answer
-
-    def fetch_data(self) -> object:
-        if isinstance(self.answer, Exception):
-            raise self.answer
-        return self.answer
-
-
-def use_keys(monkeypatch, answer: object) -> None:
-    keys = KeysOnThisComputer(answer)
-    monkeypatch.setattr(auth, "signing_keys", lambda _url: keys)
-
-
-@pytest.fixture
-def shared_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    """The app in shared mode, with a made-up Supabase and the test's own database."""
-    engine = db.get_engine()
-    monkeypatch.setattr(db, "get_engine", lambda: engine)
-    monkeypatch.delenv(settings.LOCAL_VARIABLE)
-    monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
-    monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
-    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
-    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_made-up")
-    monkeypatch.setenv("MANAGER_EMAIL", "dana@example.com")
-    # npm start leaves a real build behind, which would answer every page's address.
-    monkeypatch.setattr(web, "DIST", tmp_path / "not-built")
-    use_keys(monkeypatch, PUBLISHED)
-    return TestClient(app)
-
-
-def token(key=KEY, kid: str = "key-1", algorithm: str = "ES256", **changed) -> str:
-    claims = {
-        "sub": "user-1",
-        "email": "ann@example.com",
-        "aud": "authenticated",
-        "iss": f"{SUPABASE_URL}/auth/v1",
-        "iat": int(time.time()),
-        "exp": int(time.time()) + 3600,
-        "is_anonymous": False,
-    } | changed
-    claims = {name: value for name, value in claims.items() if value is not None}
-    return jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
-
-
-def bearer(value: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {value}"}
-
-
-def api_routes() -> list[tuple[str, str]]:
-    """Every route under /api, with 1 for each id."""
-    return [
-        (method.upper(), path.replace("{record_type}", "deal").replace("{", "").replace("}", ""))
-        for path, operations in app.openapi()["paths"].items()
-        if path.startswith("/api")
-        for method in operations
-    ]
 
 
 def test_every_api_route_refuses_without_a_token(shared_client) -> None:
@@ -202,7 +121,8 @@ def test_the_keys_come_from_supabase_and_are_kept() -> None:
 def test_local_mode_has_a_made_up_user(client) -> None:
     assert client.get("/api/health").status_code == 200
     assert client.get("/api/health", headers=bearer("anything")).status_code == 200
-    assert auth.current_user(None) == auth.LOCAL_USER
+    person = auth.signed_in_person(None)
+    assert (person.auth_id, person.email) == (auth.LOCAL_AUTH_ID, auth.LOCAL_EMAIL)
 
 
 def test_the_apis_own_documentation_is_not_served(shared_client, client) -> None:

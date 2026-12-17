@@ -3,19 +3,24 @@
 The database is a SQLite file, unless TEST_POSTGRES_URL names a throwaway Postgres.
 """
 
+import json
 import os
+import time
 from collections.abc import Iterator
 from datetime import date, datetime
 from functools import cache
 from itertools import count
 from pathlib import Path
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
+from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 from sqlalchemy import Engine, MetaData, create_engine, make_url
 from sqlalchemy.engine import Connection
 
-from backend import activities, contacts, db, deals, organizations, settings, tables
+from backend import activities, auth, contacts, db, deals, organizations, settings, tables, web
 from backend.clock import Clock
 from backend.main import app
 from backend.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
@@ -23,6 +28,13 @@ from backend.schemas import ActivityCreate, ContactCreate, DealCreate, Organizat
 TODAY = date(2026, 12, 9)
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 _names = count(1)
+
+SUPABASE_URL = "https://made-up.supabase.co"
+DATABASE_URL = "postgresql://u:made-up-password@db.example/postgres"
+MANAGER_EMAIL = "dana@example.com"
+REFUSED = "Sign in to use Accountable."
+KEY = ec.generate_private_key(ec.SECP256R1())
+RSA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 sqlite_only = pytest.mark.skipif(bool(POSTGRES_URL), reason="About SQLite files")
 postgres_only = pytest.mark.skipif(not POSTGRES_URL, reason="Needs TEST_POSTGRES_URL")
@@ -96,6 +108,78 @@ def conn() -> Iterator[Connection]:
 def client() -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+def public_jwk(algorithm, key, kid: str) -> dict:
+    return json.loads(algorithm.to_jwk(key.public_key())) | {"kid": kid, "use": "sig"}
+
+
+PUBLISHED = {
+    "keys": [public_jwk(ECAlgorithm, KEY, "key-1"), public_jwk(RSAAlgorithm, RSA_KEY, "rsa-1")]
+}
+
+
+class KeysOnThisComputer(jwt.PyJWKClient):
+    """PyJWT's own client, without the trip to Supabase."""
+
+    def __init__(self, answer: object) -> None:
+        super().__init__(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json")
+        self.answer = answer
+
+    def fetch_data(self) -> object:
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+def use_keys(monkeypatch, answer: object) -> None:
+    keys = KeysOnThisComputer(answer)
+    monkeypatch.setattr(auth, "signing_keys", lambda _url: keys)
+
+
+@pytest.fixture
+def shared_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """The app in shared mode, with a made-up Supabase and the test's own database."""
+    engine = db.get_engine()
+    monkeypatch.setattr(db, "get_engine", lambda: engine)
+    monkeypatch.delenv(settings.LOCAL_VARIABLE)
+    monkeypatch.setenv("DATABASE_URL", DATABASE_URL)
+    monkeypatch.setenv("SUPABASE_URL", SUPABASE_URL)
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_made-up")
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "sb_secret_made-up")
+    monkeypatch.setenv("MANAGER_EMAIL", MANAGER_EMAIL)
+    # npm start leaves a real build behind, which would answer every page's address.
+    monkeypatch.setattr(web, "DIST", tmp_path / "not-built")
+    use_keys(monkeypatch, PUBLISHED)
+    return TestClient(app)
+
+
+def token(key=KEY, kid: str = "key-1", algorithm: str = "ES256", **changed) -> str:
+    claims = {
+        "sub": "user-1",
+        "email": "ann@example.com",
+        "aud": "authenticated",
+        "iss": f"{SUPABASE_URL}/auth/v1",
+        "iat": int(time.time()),
+        "exp": int(time.time()) + 3600,
+        "is_anonymous": False,
+    } | changed
+    claims = {name: value for name, value in claims.items() if value is not None}
+    return jwt.encode(claims, key, algorithm=algorithm, headers={"kid": kid})
+
+
+def bearer(value: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {value}"}
+
+
+def api_routes() -> list[tuple[str, str]]:
+    """Every route under /api, with 1 for each id."""
+    return [
+        (method.upper(), path.replace("{record_type}", "deal").replace("{", "").replace("}", ""))
+        for path, operations in app.openapi()["paths"].items()
+        if path.startswith("/api")
+        for method in operations
+    ]
 
 
 def make_org(conn: Connection, **fields) -> int:

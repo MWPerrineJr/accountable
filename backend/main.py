@@ -89,23 +89,29 @@ async def field_errors(_request: Request, exc: FieldErrors) -> JSONResponse:
 
 
 # Everything under /api goes in this router, so no route can be left open by mistake.
-api = APIRouter(prefix="/api", dependencies=[Depends(auth.current_user)])
+api = APIRouter(prefix="/api", dependencies=[Depends(auth.signed_in_person)])
+
+# And everything in it but choosing a password waits until the person has chosen theirs (R35).
+PASSWORD_CHOSEN = [Depends(auth.current_person)]
 
 
-@api.get("/health")
+@api.get("/health", dependencies=PASSWORD_CHOSEN)
 def health() -> dict[str, str]:
     """Say the API is up."""
     return {"status": "ok"}
 
 
 for feature in (organizations, contacts, deals, activities, deletions, reports, changes):
-    api.include_router(feature.router)
+    api.include_router(feature.router, dependencies=PASSWORD_CHOSEN)
 
 
 # Last, so it only gets what no other route takes. Without it an unknown address would be
 # answered outside the router, with no sign-in asked for.
 @api.api_route(
-    "/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False
+    "/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    include_in_schema=False,
+    dependencies=PASSWORD_CHOSEN,
 )
 def not_found(path: str) -> None:
     raise HTTPException(404, "Not found")

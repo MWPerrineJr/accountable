@@ -105,3 +105,22 @@ changes = Table(
     Column("id", Integer, primary_key=True),
     Column("version", Integer, nullable=False),
 )
+
+# Everyone who has signed in or been added. A removed person keeps their row, so a token they
+# still hold finds it and is refused.
+people = Table(
+    "people",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("auth_id", String(64), nullable=False, unique=True),  # Supabase's id for the sign-in
+    Column("name", String(200), nullable=False, default=""),
+    Column("email", String(200), nullable=False),
+    Column("role", String(20), nullable=False),
+    Column("must_change_password", Boolean, nullable=False),
+    Column("wrong_passwords", Integer, nullable=False, default=0),  # in a row
+    Column("signed_out_at", DateTime),  # a token from before this is refused
+    Column("kept_session", String(64)),  # but not one from this session
+    Column("removed_at", DateTime),
+    Column("created_at", DateTime, nullable=False),
+    Column("updated_at", DateTime, nullable=False),
+)
