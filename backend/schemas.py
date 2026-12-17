@@ -1,9 +1,11 @@
 """Pydantic models for every request and response, and the field-error exception."""
 
+import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -11,11 +13,13 @@ from pydantic import (
     StringConstraints,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 Stage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
 ContactStatus = Literal["lead", "qualified", "customer"]
 ActivityType = Literal["note", "call", "email"]
 RecordType = Literal["organization", "contact", "deal", "activity"]
+Role = Literal["manager", "rep"]
 
 RequiredText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -33,6 +37,29 @@ TermMonths = Annotated[int, Field(ge=1, le=120)]
 Percentage = Annotated[int, Field(ge=0, le=100)]
 # A stored UTC time, sent with its Z so the browser shows it in its own time zone.
 UtcMoment = Annotated[datetime, PlainSerializer(lambda moment: moment.replace(tzinfo=UTC))]
+
+MAX_EMAIL_LENGTH = 320
+# The rule browsers use for an email box, in lower case and with a dot needed after the @.
+EMAIL_LABEL = r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+EMAIL_PATTERN = re.compile(
+    rf"[a-z0-9.!#$%&'*+/=?^_`{{|}}~-]+@{EMAIL_LABEL}(?:\.{EMAIL_LABEL})+",
+)
+
+
+def _lower_case_email(text: str) -> str:
+    email = text.lower()
+    if len(email) > MAX_EMAIL_LENGTH or not EMAIL_PATTERN.fullmatch(email):
+        raise PydanticCustomError("email", "Enter an email address.")
+    return email
+
+
+EmailText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1),
+    AfterValidator(_lower_case_email),
+]
+# Postgres can't store a NUL. An add would find that out only after Supabase made the sign-in.
+PersonName = Annotated[RequiredText, StringConstraints(pattern=r"^[^\x00]*$")]
 
 
 class FieldErrors(Exception):
@@ -214,6 +241,45 @@ class ActivityRow(BaseModel):
     organization_name: str | None
     from_stage: Stage | None
     to_stage: Stage | None
+
+
+# People
+
+
+class PersonChange(Request):
+    """Base for changes to people, which all carry the password of the person making them.
+
+    `people.confirmed_manager` has checked it by the time a route has one of these, so it's
+    only here to be allowed in the body, and it's left out of every copy and printout.
+    """
+
+    your_password: Annotated[str, Field(exclude=True, repr=False)]
+
+
+class PersonCreate(PersonChange):
+    name: PersonName
+    email: EmailText
+    role: Role
+
+
+class PersonUpdate(PersonChange):
+    name: PersonName | None = None
+    role: Role | None = None
+
+
+class PersonRow(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: Role
+    must_change_password: bool
+
+
+class PersonWithPassword(BaseModel):
+    """Someone just added or reset. This is the only time their temporary password is seen."""
+
+    person: PersonRow
+    temporary_password: str = Field(repr=False)
 
 
 # Record pages

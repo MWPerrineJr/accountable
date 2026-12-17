@@ -42,6 +42,7 @@ class Person:
     role: str
     must_change_password: bool
     session_id: str
+    signed_out_at: datetime | None  # as it was when the request arrived
     token: str = field(repr=False)  # whoever holds it is signed in
 
 
@@ -55,7 +56,8 @@ def signing_keys(supabase_url: str) -> jwt.PyJWKClient:
     )
 
 
-def _refused() -> HTTPException:
+def refused() -> HTTPException:
+    """The 401 that brings back the sign-in screen, whatever the reason."""
     return HTTPException(401, "Sign in to use Accountable.", headers={"WWW-Authenticate": "Bearer"})
 
 
@@ -84,13 +86,13 @@ def read_claims(token: str, supabase_url: str) -> dict[str, Any]:
     except jwt.PyJWKClientConnectionError:
         raise _cannot_check() from None
     except jwt.PyJWTError:
-        raise _refused() from None
+        raise refused() from None
 
 
 def _bearer_token(authorization: str | None) -> str:
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise _refused()
+        raise refused()
     return token
 
 
@@ -161,13 +163,13 @@ def signed_in_person(authorization: Annotated[str | None, Header()] = None) -> P
         claims = read_claims(token, settings.shared().supabase_url)
         manager_email = settings.shared().manager_email
     if claims.get("is_anonymous"):
-        raise _refused()
+        raise refused()
 
     email = claims.get("email") or ""
     row = _find_or_add(claims["sub"], email)
     # Local mode has no token to be out of date.
     if row.removed_at is not None or (not is_local and _was_signed_out(row, claims)):
-        raise _refused()
+        raise refused()
     role = row.role
     if role != MANAGER_ROLE and email.strip().lower() == manager_email:
         role = _promote_if_no_manager(row)
@@ -179,6 +181,7 @@ def signed_in_person(authorization: Annotated[str | None, Header()] = None) -> P
         role=role,
         must_change_password=row.must_change_password,
         session_id=claims.get("session_id") or "",
+        signed_out_at=row.signed_out_at,
         token=token,
     )
 

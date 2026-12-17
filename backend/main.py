@@ -17,11 +17,13 @@ from backend import (
     deals,
     deletions,
     organizations,
+    people,
     reports,
     seed,
     web,
 )
 from backend.schemas import MAX_VALUE_USD, FieldErrors
+from backend.sign_ins import SignInError
 from backend.tables import organizations as organizations_table
 
 # Friendlier words for the range rules, by field and which end of the range it's past.
@@ -88,6 +90,14 @@ async def field_errors(_request: Request, exc: FieldErrors) -> JSONResponse:
     )
 
 
+@app.exception_handler(SignInError)
+async def sign_in_error(request: Request, exc: SignInError) -> JSONResponse:
+    """Supabase refused something typed, or couldn't be asked."""
+    if exc.field is not None:
+        return await field_errors(request, FieldErrors({exc.field: str(exc)}))
+    return JSONResponse({"detail": str(exc)}, status_code=503)
+
+
 # Everything under /api goes in this router, so no route can be left open by mistake.
 api = APIRouter(prefix="/api", dependencies=[Depends(auth.signed_in_person)])
 
@@ -101,7 +111,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-for feature in (organizations, contacts, deals, activities, deletions, reports, changes):
+for feature in (organizations, contacts, deals, activities, deletions, reports, changes, people):
     api.include_router(feature.router, dependencies=PASSWORD_CHOSEN)
 
 

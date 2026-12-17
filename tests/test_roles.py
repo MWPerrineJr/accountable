@@ -8,34 +8,13 @@ from datetime import UTC, datetime
 from threading import Barrier
 
 import pytest
-from conftest import MANAGER_EMAIL, REFUSED, api_routes, bearer, token
+from conftest import MANAGER_EMAIL, REFUSED, add_person, all_people, api_routes, bearer, token
 from fastapi import HTTPException
-from sqlalchemy import Row, event, select
+from sqlalchemy import event
 
 from backend import auth, db
-from backend.tables import people
 
 CHOOSE_FIRST = "Choose your own password first."
-
-
-def add_person(**fields) -> None:
-    """Add a row for the person in token(), unless the fields say otherwise."""
-    now = db.utc_now()
-    person = {
-        "auth_id": "user-1",
-        "email": "ann@example.com",
-        "role": "rep",
-        "must_change_password": False,
-        "created_at": now,
-        "updated_at": now,
-    }
-    with db.get_engine().begin() as conn:
-        conn.execute(people.insert().values(person | fields))
-
-
-def all_people() -> list[Row]:
-    with db.get_engine().connect() as conn:
-        return list(conn.execute(select(people).order_by(people.c.id)))
 
 
 def status(client, value: str) -> int:
@@ -180,7 +159,14 @@ def test_the_made_up_user_has_no_token_to_run_out(client) -> None:
 
 
 def test_what_is_known_about_the_signed_in_person(shared_client) -> None:
-    add_person(name="Ann Lee", email="old@example.com", must_change_password=True)
+    signed_out_at = db.utc_now()
+    add_person(
+        name="Ann Lee",
+        email="old@example.com",
+        must_change_password=True,
+        signed_out_at=signed_out_at,
+        kept_session="this-browser",
+    )
     (row,) = all_people()
     value = token(session_id="this-browser")
     person = auth.signed_in_person(f"Bearer {value}")
@@ -192,6 +178,7 @@ def test_what_is_known_about_the_signed_in_person(shared_client) -> None:
         role="rep",
         must_change_password=True,
         session_id="this-browser",
+        signed_out_at=signed_out_at,
         token=value,
     )
     assert value not in repr(person)

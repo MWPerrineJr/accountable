@@ -114,7 +114,7 @@ people = Table(
     Column("id", Integer, primary_key=True),
     Column("auth_id", String(64), nullable=False, unique=True),  # Supabase's id for the sign-in
     Column("name", String(200), nullable=False, default=""),
-    Column("email", String(200), nullable=False),
+    Column("email", String(320), nullable=False),  # the longest an email can be
     Column("role", String(20), nullable=False),
     Column("must_change_password", Boolean, nullable=False),
     Column("wrong_passwords", Integer, nullable=False, default=0),  # in a row

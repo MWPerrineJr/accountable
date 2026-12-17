@@ -17,7 +17,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
-from sqlalchemy import Engine, MetaData, create_engine, make_url
+from sqlalchemy import Engine, MetaData, Row, create_engine, make_url, select
 from sqlalchemy.engine import Connection
 
 from backend import activities, auth, contacts, db, deals, organizations, settings, tables, web
@@ -180,6 +180,26 @@ def api_routes() -> list[tuple[str, str]]:
         if path.startswith("/api")
         for method in operations
     ]
+
+
+def add_person(**fields) -> None:
+    """Add a row for the person in token(), unless the fields say otherwise."""
+    now = db.utc_now()
+    person = {
+        "auth_id": "user-1",
+        "email": "ann@example.com",
+        "role": "rep",
+        "must_change_password": False,
+        "created_at": now,
+        "updated_at": now,
+    }
+    with db.get_engine().begin() as conn:
+        conn.execute(tables.people.insert().values(person | fields))
+
+
+def all_people() -> list[Row]:
+    with db.get_engine().connect() as conn:
+        return list(conn.execute(select(tables.people).order_by(tables.people.c.id)))
 
 
 def make_org(conn: Connection, **fields) -> int:
