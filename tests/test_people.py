@@ -31,7 +31,7 @@ from conftest import (
 from fastapi import HTTPException
 from sqlalchemy import inspect
 
-from backend import auth, db, people
+from backend import auth, db, people, sign_ins
 from backend.schemas import PersonUpdate
 from backend.sign_ins import SignInError
 
@@ -476,6 +476,22 @@ def test_a_sign_in_renewed_during_a_reset_is_refused(ask, shared_client, fake, c
     # One from the next second is let in, though only as far as choosing a password.
     new_sign_in = bearer(token(**SAM_TOKEN, iat=renewed[0] + 1))
     assert shared_client.get("/api/deals", headers=new_sign_in).status_code == 403
+
+
+def test_resetting_someone_whose_sign_in_is_gone_says_what_to_do(ask, fake) -> None:
+    def refuse() -> None:
+        raise SignInError(sign_ins.SIGN_IN_GONE)
+
+    fake.during["set_password"] = refuse
+    before = all_people()
+    response = ask("POST", f"/api/people/{SAM}/reset")
+    assert (response.status_code, response.json()) == (503, {"detail": sign_ins.SIGN_IN_GONE})
+    assert all_people() == before
+    assert version() == 0
+    # And what it says to do works.
+    assert ask("POST", f"/api/people/{SAM}/remove").status_code == 204
+    again = ask("POST", "/api/people", NEW_PERSON | {"email": "sam@example.com"})
+    assert again.status_code == 201
 
 
 def test_resetting_yourself_is_refused(ask, fake) -> None:

@@ -213,6 +213,40 @@ def test_no_password_is_chosen_when_supabase_does_not_answer(choose, fake) -> No
     assert version() == 0
 
 
+@pytest.mark.parametrize("who", [SAM_TOKEN, MIA_TOKEN], ids=["rep", "manager"])
+def test_an_authenticator_app_in_the_way_is_not_a_guess(choose, fake, who) -> None:
+    """A thief can add one at Supabase, and it then refuses every change of password."""
+
+    def refuse() -> None:
+        raise SignInError(sign_ins.AUTHENTICATOR_ADDED)
+
+    fake.during["choose_password"] = refuse
+    before = all_people()
+    response = choose(who=who)
+    # Not a 401, which would show the sign-in screen instead of the message.
+    assert (response.status_code, response.json()) == (
+        503,
+        {"detail": sign_ins.AUTHENTICATOR_ADDED},
+    )
+    assert all_people() == before
+    assert version() == 0
+
+
+def test_five_wrong_ones_cut_off_a_laptop_that_added_an_authenticator_app(
+    choose, shared_client, fake
+) -> None:
+    def refuse() -> None:
+        raise SignInError(sign_ins.AUTHENTICATOR_ADDED)
+
+    fake.during["choose_password"] = refuse
+    assert choose(who=MIA_TOKEN).status_code == 503
+    laptop = MIA_TOKEN | {"session_id": "a-stolen-laptop"}
+    assert is_let_in(shared_client, laptop)
+    for _ in range(people.MAX_WRONG_PASSWORDS):
+        choose(who=MIA_TOKEN, current=WRONG)
+    assert not is_let_in(shared_client, laptop)
+
+
 def test_a_chosen_password_is_never_logged_stored_or_repeated(choose, caplog) -> None:
     caplog.set_level(logging.DEBUG)
     answers = [

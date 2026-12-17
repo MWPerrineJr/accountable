@@ -271,7 +271,8 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
 - an admin password reset ends every session the person has, and so does `logout?scope=global`;
 - with "Require current password" on, `PUT /user` without it is refused (`current_password_required`), and so is a wrong one (`current_password_invalid`);
 - a password over 72 bytes is refused with `validation_failed`;
-- deleting someone already gone is a 404 with `user_not_found`;
+- deleting or resetting someone already gone is a 404 with `user_not_found`;
+- **a browser's token alone can add an authenticator app** (`POST /factors`, then challenge and verify), which signs out the person's other sessions. From then on `PUT /user` from an ordinary sign-in is refused with `insufficient_aal`. With the setting off, adding one is refused (`mfa_totp_enroll_not_enabled`), but one already there keeps blocking;
 - **a recovery link sets a new password without the current one.** Supabase's built-in email goes only to members of the project's Supabase organization, so a sales rep can't be sent one, but the owner can. Accountable can't prevent it.
 
 - [x] **Step 0: Leftovers from the reviews,** each with a failing test first, in a commit of their own, "Close the reviews' leftovers":
@@ -291,7 +292,7 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
   - add a test rep, sign in as them in a private window, and choose a password; using the temporary one again is refused;
   - reset them with their page open: the page goes to the sign-in screen within 5 seconds, and the old sign-in can't be renewed;
   - check that a real token carries `amr`, and that a recovery email for the test rep is refused;
-  - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
+  - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. With the same token, call `POST /auth/v1/factors` to add an authenticator app (`{"factor_type": "totp"}`). It must be refused too, with `mfa_totp_enroll_not_enabled`. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
 - [ ] **Step 3:** Run the backend tests on Postgres again. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`.

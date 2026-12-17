@@ -36,7 +36,15 @@ KNOWN_ERRORS = {
     "same_password": ("password", "Choose a different password from the one you have now."),
     "current_password_invalid": ("current_password", "Wrong password."),
 }
+# These two aren't in KNOWN_ERRORS, because each is only true of one of the calls below.
+SIGN_IN_GONE = "This person's sign-in is gone. Remove them, then add them again."
+AUTHENTICATOR_ADDED = (
+    "An authenticator app was added to this sign-in, so the password can't be changed. "
+    "Ask a manager to remove you and add you again. "
+    "If you're the only manager, see docs/STATUS.md."
+)
 INVALID_CREDENTIALS = "invalid_credentials"
+NEEDS_AUTHENTICATOR = "insufficient_aal"
 ALREADY_GONE = (404, "user_not_found")
 
 
@@ -110,7 +118,12 @@ class SupabaseSignIns:
         return auth_id
 
     def set_password(self, auth_id: str, password: str) -> None:
-        self._send("PUT", _user_path(auth_id), self._secret_key, {"password": password})
+        try:
+            self._send("PUT", _user_path(auth_id), self._secret_key, {"password": password})
+        except SignInError as error:
+            if (error.status, error.code) == ALREADY_GONE:  # trying again would never work
+                raise SignInError(SIGN_IN_GONE) from None
+            raise
 
     def delete(self, auth_id: str) -> None:
         try:
@@ -137,7 +150,13 @@ class SupabaseSignIns:
 
     def choose_password(self, token: str, current: str, password: str) -> None:
         body = {"current_password": current, "password": password}
-        self._send("PUT", "/user", self._publishable_key, body, token)
+        try:
+            self._send("PUT", "/user", self._publishable_key, body, token)
+        except SignInError as error:
+            # Anyone at a laptop that's signed in can add an authenticator app at Supabase (R36).
+            if error.code == NEEDS_AUTHENTICATOR:
+                raise SignInError(AUTHENTICATOR_ADDED) from None
+            raise
 
     def sign_out_everywhere(self, token: str) -> None:
         self._send("POST", "/logout?scope=global", self._publishable_key, token=token)

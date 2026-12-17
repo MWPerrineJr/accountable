@@ -19,6 +19,12 @@ PUBLISHABLE_KEY = "sb_publishable_made-up"
 PASSWORD = "Made-up-pass-1"
 TOKEN = "made-up-token"
 UNREACHABLE = "Couldn't reach the sign-in service. Try again in a moment."
+SIGN_IN_GONE = "This person's sign-in is gone. Remove them, then add them again."
+AUTHENTICATOR_ADDED = (
+    "An authenticator app was added to this sign-in, so the password can't be changed. "
+    "Ask a manager to remove you and add you again. "
+    "If you're the only manager, see docs/STATUS.md."
+)
 SHORT_TIMEOUT_SECONDS = 0.3
 
 
@@ -130,6 +136,33 @@ def test_set_password_puts_to_the_person(supabase) -> None:
     assert seen.body == {"password": PASSWORD}
     assert seen.headers["apikey"] == SECRET_KEY
     assert "authorization" not in seen.headers
+
+
+def test_set_password_says_when_the_sign_in_is_gone(supabase) -> None:
+    supabase.answer_with(404, {"error_code": "user_not_found"})
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().set_password("abc-123", PASSWORD)
+
+    assert (str(caught.value), caught.value.field) == (SIGN_IN_GONE, None)
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (500, {"error_code": "user_not_found"}),
+        (404, None),
+        (404, {"error_code": "something_else"}),
+    ],
+)
+def test_set_password_never_calls_a_fault_a_missing_sign_in(supabase, status, body) -> None:
+    """Such as a 404 for a wrong address: removing the person wouldn't put that right."""
+    supabase.answer_with(status, body)
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().set_password("abc-123", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
 
 
 def test_an_id_is_quoted_into_the_address(supabase) -> None:
@@ -264,6 +297,25 @@ def test_choose_password_uses_the_persons_own_token(supabase) -> None:
     assert seen.body == {"current_password": "Temp-pass-1", "password": PASSWORD}
     assert seen.headers["authorization"] == f"Bearer {TOKEN}"
     assert seen.headers["apikey"] == PUBLISHABLE_KEY
+
+
+def test_choose_password_says_when_an_authenticator_app_is_in_the_way(supabase) -> None:
+    supabase.answer_with(401, {"error_code": "insufficient_aal"})
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().choose_password(TOKEN, "Temp-pass-1", PASSWORD)
+
+    assert (str(caught.value), caught.value.field) == (AUTHENTICATOR_ADDED, None)
+
+
+def test_choose_password_does_not_speak_to_someone_about_themselves(supabase) -> None:
+    """The message for a missing sign-in is for the manager who resets it."""
+    supabase.answer_with(403, {"error_code": "user_not_found"})
+
+    with pytest.raises(SignInError) as caught:
+        supabase.client().choose_password(TOKEN, "Temp-pass-1", PASSWORD)
+
+    assert str(caught.value) == UNREACHABLE
 
 
 def test_sign_out_everywhere_uses_the_persons_own_token(supabase) -> None:
