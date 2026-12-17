@@ -182,6 +182,8 @@ describe('each call goes to its address', () => {
     follow_up_date: null,
   }
 
+  const person = { name: 'Sam Ortiz', email: 'sam@example.com', role: 'rep' as const }
+
   test.each([
     ['GET /api/organizations', () => api.organizations()],
     ['GET /api/organizations/4', () => api.organization(4)],
@@ -205,6 +207,13 @@ describe('each call goes to its address', () => {
     ['DELETE /api/activities/7', () => api.deleteRecord('activity', 7)],
     ['GET /api/deletions', () => api.deletions()],
     ['POST /api/deletions/8/restore', () => api.restore(8)],
+    ['GET /api/me', () => api.me()],
+    ['POST /api/me/password', () => api.choosePassword('old', 'new')],
+    ['GET /api/people', () => api.people()],
+    ['POST /api/people', () => api.addPerson({ ...person, your_password: 'mine' })],
+    ['PATCH /api/people/9', () => api.updatePerson(9, { role: 'rep', your_password: 'mine' })],
+    ['POST /api/people/9/reset', () => api.resetPerson(9, { your_password: 'mine' })],
+    ['POST /api/people/9/remove', () => api.removePerson(9, { your_password: 'mine' })],
     ['GET /api/dashboard', () => api.dashboard()],
     [
       'GET /api/funnel?from=2026-10-01&to=2026-12-31',
@@ -223,6 +232,15 @@ describe('each call goes to its address', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       stage: 'proposal',
       index: 2,
+    })
+  })
+
+  test('a choice of password sends the one it replaces too', async () => {
+    const { fetchMock } = stubFetch({ status: 204 })
+    await api.choosePassword('the old one', 'a better one')
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      current_password: 'the old one',
+      password: 'a better one',
     })
   })
 })
@@ -416,6 +434,25 @@ describe('useMarkDone', () => {
     expect(queryClient.getQueriesData({})).toEqual(before)
   })
 
+  test('a failure never brings back who was signed in when it was ticked', async () => {
+    let fail = () => {}
+    const refused = new Response('{}', { status: 500 })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (fail = () => resolve(refused)))),
+    )
+    const { queryClient, wrapper } = setUp()
+    queryClient.setQueryData(['me'], { id: 1, name: 'Mia Chen' })
+    const { result } = renderHook(() => useMarkDone(), { wrapper })
+    act(() => result.current.mutate(1))
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+
+    queryClient.setQueryData(['me'], { id: 2, name: 'Sam Ortiz' })
+    fail()
+    expect(await screen.findByText("Couldn't mark it done. Try again.")).toBeInTheDocument()
+    expect(queryClient.getQueryData(['me'])).toEqual({ id: 2, name: 'Sam Ortiz' })
+  })
+
   test('works before the dashboard has loaded', async () => {
     stubFetch({ status: 200, body: {} })
     const { queryClient, wrapper } = setUp()
@@ -434,6 +471,7 @@ describe('useUndo and useSnapshot', () => {
     const { result } = renderHook(() => ({ undo: useUndo(), snapshot: useSnapshot() }), {
       wrapper,
     })
+    queryClient.setQueryData(['me'], { id: 1, role: 'manager' }) // not something to go back to
     const before = result.current.snapshot()
     expect(before).toEqual([[['deals'], [deal({ id: 1 }), deal({ id: 2 })]]])
 

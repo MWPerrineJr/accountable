@@ -1,0 +1,80 @@
+import type { UseFormReturn } from 'react-hook-form'
+import { Input } from '@/components/ui/input'
+import { Field } from './FormDialog'
+
+// Named as the server names them, so its messages land under the right field.
+export type PasswordValues = {
+  current_password: string
+  password: string
+  password_again: string
+}
+
+export const NO_PASSWORDS: PasswordValues = {
+  current_password: '',
+  password: '',
+  password_again: '',
+}
+
+/** The fields the server can send a message about. */
+export const PASSWORD_FIELDS = ['current_password', 'password']
+
+const HINT_ID = 'password-hint'
+
+/** The password someone has now, and the one they choose, typed twice (R34, R35). */
+export function PasswordFields({
+  form,
+  currentLabel,
+}: {
+  form: UseFormReturn<PasswordValues>
+  currentLabel: string
+}) {
+  const { errors } = form.formState
+  return (
+    <>
+      <Field id="current-password" label={currentLabel} error={errors.current_password?.message}>
+        <Input
+          id="current-password"
+          type="password"
+          autoComplete="current-password"
+          aria-invalid={!!errors.current_password}
+          aria-describedby={errors.current_password && 'current-password-error'}
+          {...form.register('current_password', {
+            validate: (value) => value.trim() !== '' || 'Required.',
+          })}
+        />
+      </Field>
+      <Field id="new-password" label="New password" error={errors.password?.message}>
+        <Input
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={!!errors.password}
+          aria-describedby={errors.password ? `new-password-error ${HINT_ID}` : HINT_ID}
+          {...form.register('password', {
+            validate: (value) => value !== '' || 'Required.',
+            deps: 'password_again', // so that putting this one right clears the mismatch
+          })}
+        />
+      </Field>
+      <Field
+        id="new-password-again"
+        label="New password again"
+        error={errors.password_again?.message}
+      >
+        <Input
+          id="new-password-again"
+          type="password"
+          autoComplete="new-password"
+          aria-invalid={!!errors.password_again}
+          aria-describedby={errors.password_again && 'new-password-again-error'}
+          {...form.register('password_again', {
+            validate: (value, { password }) => value === password || "The passwords don't match.",
+          })}
+        />
+      </Field>
+      <p id={HINT_ID} className="text-xs font-medium text-muted-text">
+        At least 8 characters.
+      </p>
+    </>
+  )
+}

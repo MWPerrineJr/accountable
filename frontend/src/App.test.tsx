@@ -2,11 +2,13 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
+import { MANAGER } from './test/render'
 
 // What has to answer before a page opens.
 const ANSWERS: Record<string, unknown> = {
   '/config.json': { local: true },
   '/api/changes': { version: 1 },
+  '/api/me': MANAGER,
 }
 
 // Every page's data stays loading, so these tests see the shell around the pages. The tests
@@ -52,5 +54,30 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Deals' }))
     expect(window.location.pathname).toBe('/deals')
     expect(screen.getByRole('link', { name: 'Deals' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('someone who must choose a password does that first, at the address they asked for', async () => {
+    let hasChosen = false
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (input === '/api/me/password') {
+        hasChosen = true
+        return new Response(null, { status: 204 })
+      }
+      const answer =
+        input === '/api/me' ? { ...MANAGER, must_change_password: !hasChosen } : ANSWERS[`${input}`]
+      return answer ? new Response(JSON.stringify(answer)) : new Promise(() => {})
+    })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    // The tests above have asked for /config.json already.
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/me'])
+
+    await userEvent.type(screen.getByLabelText('Temporary password'), 'Kf7m-Qz3p-Wn8x')
+    await userEvent.type(screen.getByLabelText('New password'), 'a better one')
+    await userEvent.type(screen.getByLabelText('New password again'), 'a better one{Enter}')
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/deals')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/deals', expect.anything()))
   })
 })

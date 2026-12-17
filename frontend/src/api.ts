@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import type { AuthClient } from '@/lib/auth'
 import { moveDeal } from '@/lib/pipeline'
 import { isoDate } from '@/lib/periods'
+import { ME_KEY } from '@/lib/me'
 
 // Types, as the API sends them
 
@@ -10,6 +11,7 @@ export type Stage = 'new' | 'qualified' | 'proposal' | 'negotiation' | 'won' | '
 export type ContactStatus = 'lead' | 'qualified' | 'customer'
 export type ActivityType = 'note' | 'call' | 'email' | 'stage_change'
 export type RecordType = 'organization' | 'contact' | 'deal' | 'activity'
+export type Role = 'manager' | 'rep'
 
 export type Organization = {
   id: number
@@ -141,6 +143,16 @@ export type Funnel = {
   lost_value: number
 }
 
+export type Person = {
+  id: number
+  name: string
+  email: string
+  role: Role
+  must_change_password: boolean
+}
+/** Someone just added or reset. This is the only time their temporary password is seen. */
+export type PersonWithPassword = { person: Person; temporary_password: string }
+
 export type OrganizationInput = { name: string; website: string; industry: string; notes: string }
 export type ContactInput = {
   name: string
@@ -168,6 +180,10 @@ export type ActivityInput = {
   contact_id?: number
   deal_id?: number
 }
+
+export type PersonInput = { name: string; email: string; role: Role }
+/** Every change to people carries the password of the manager making it (R36). */
+type Confirmed = { your_password: string }
 
 /** On an edit: the record's `updated_at` when the form opened, so a clash is refused (R31). */
 type Seen = { seen_updated_at?: string }
@@ -269,6 +285,20 @@ export const api = {
   deletions: () => request<Deletion[]>('GET', '/deletions'),
   restore: (deletionId: number) => request<void>('POST', `/deletions/${deletionId}/restore`),
 
+  me: () => request<Person>('GET', '/me'),
+  choosePassword: (currentPassword: string, password: string) =>
+    request<void>('POST', '/me/password', { current_password: currentPassword, password }),
+
+  people: () => request<Person[]>('GET', '/people'),
+  addPerson: (input: PersonInput & Confirmed) =>
+    request<PersonWithPassword>('POST', '/people', input),
+  updatePerson: (id: number, input: Partial<Pick<PersonInput, 'name' | 'role'>> & Confirmed) =>
+    request<Person>('PATCH', `/people/${id}`, input),
+  resetPerson: (id: number, input: Confirmed) =>
+    request<PersonWithPassword>('POST', `/people/${id}/reset`, input),
+  removePerson: (id: number, input: Confirmed) =>
+    request<void>('POST', `/people/${id}/remove`, input),
+
   dashboard: () => request<Dashboard>('GET', '/dashboard'),
   funnel: (start: Date, end: Date) =>
     request<Funnel>('GET', `/funnel?from=${isoDate(start)}&to=${isoDate(end)}`),
@@ -284,6 +314,14 @@ export const PATHS: Record<RecordType, string> = {
 // Mutations that update the screen before the save
 
 type Snapshot = [QueryKey, unknown][]
+
+/**
+ * The records on the screen, for a failure or an Undo to put back. Who's signed in is left out:
+ * a slow save could fail after someone else has signed in, and would bring the last person back.
+ */
+function takeSnapshot(queryClient: QueryClient): Snapshot {
+  return queryClient.getQueriesData({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] })
+}
 
 /** Move a deal on the board. Every total is worked out from the cached deals, so they change at once. */
 export function useMoveDeal() {
@@ -317,7 +355,7 @@ export function useMarkDone() {
     mutationFn: (id: number) => api.updateActivity(id, { done: true }),
     onMutate: async (id) => {
       await queryClient.cancelQueries()
-      const snapshot: Snapshot = queryClient.getQueriesData({})
+      const snapshot = takeSnapshot(queryClient)
       queryClient.setQueryData<Dashboard>(['dashboard'], (board) => {
         if (!board) return board
         const overdue = board.overdue.filter((a) => a.id !== id)
@@ -356,7 +394,7 @@ export function useUndo() {
       api.restore(deletionId),
     onMutate: async ({ before }) => {
       await queryClient.cancelQueries()
-      const snapshot: Snapshot = queryClient.getQueriesData({})
+      const snapshot = takeSnapshot(queryClient)
       before.forEach(([key, data]) => queryClient.setQueryData(key, data))
       return { snapshot }
     },
@@ -371,5 +409,5 @@ export function useUndo() {
 /** The cache as it is now, for Undo to go back to. */
 export function useSnapshot() {
   const queryClient = useQueryClient()
-  return (): Snapshot => queryClient.getQueriesData({})
+  return (): Snapshot => takeSnapshot(queryClient)
 }

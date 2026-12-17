@@ -104,6 +104,22 @@ export function Field({
   )
 }
 
+/** Puts each of the server's messages under its field, and returns any that has no field here. */
+export function showFieldErrors<T extends FieldValues>(
+  error: ApiError,
+  setError: UseFormSetError<T>,
+  fields: string[],
+): string | undefined {
+  const messages = Object.entries(error.fieldErrors)
+  if (messages.length === 0) return error.message
+  const other: string[] = []
+  for (const [field, message] of messages) {
+    if (fields.includes(field)) setError(field as Path<T>, { message })
+    else other.push(message)
+  }
+  return other.join(' ') || undefined
+}
+
 /**
  * Saves a form: refreshes every query afterwards, and on a 422 puts each message under its
  * field. A save refused because the record changed or went also refreshes, so the page behind
@@ -122,16 +138,8 @@ export function useSaveHandler<T extends FieldValues>(
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (OUT_OF_DATE.includes(error.status)) void queryClient.invalidateQueries()
-      const other: string[] = []
-      for (const [field, message] of Object.entries(error.fieldErrors)) {
-        if (fields.includes(field)) setError(field as Path<T>, { message })
-        else other.push(message)
-      }
-      if (Object.keys(error.fieldErrors).length === 0) {
-        toast.error(error.message)
-        return { ok: false, message: error.message }
-      }
-      return { ok: false, message: other.join(' ') || undefined }
+      if (Object.keys(error.fieldErrors).length === 0) toast.error(error.message)
+      return { ok: false, message: showFieldErrors(error, setError, fields) }
     }
   }
 }

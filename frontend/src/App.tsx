@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router'
 import { AuthGate } from '@/components/AuthGate'
 import { Loading } from '@/components/EmptyState'
+import { MeGate } from '@/components/MeGate'
 import { TopBar } from '@/components/TopBar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -56,7 +57,9 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={200}>
         <AuthGate>
-          <RouterProvider router={router} />
+          <MeGate>
+            <RouterProvider router={router} />
+          </MeGate>
         </AuthGate>
         <Toaster position="bottom-center" />
       </TooltipProvider>

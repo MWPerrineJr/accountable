@@ -51,6 +51,57 @@ async function signIn(page: Page, password = PASSWORD, email = EMAIL): Promise<v
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
+const TEMPORARY = 'Kf7m-Qz3p-Wn8x'
+
+/** Someone just added: the API refuses them every page until they've chosen a password. */
+async function useTemporaryPassword(context: BrowserContext): Promise<void> {
+  let hasChosen = false
+  let wrongPasswords = 0
+  await context.route('**/api/**', (route) =>
+    hasChosen
+      ? route.continue()
+      : route.fulfill({ status: 403, json: { detail: 'Choose your own password first.' } }),
+  )
+  await context.route('**/api/me', (route) =>
+    route.fulfill({
+      json: {
+        id: 7,
+        name: 'Ann Lee',
+        email: EMAIL,
+        role: 'rep',
+        must_change_password: !hasChosen,
+      },
+    }),
+  )
+  await context.route('**/api/me/password', (route) => {
+    const body = route.request().postDataJSON() as { current_password: string }
+    if (body.current_password === TEMPORARY) {
+      hasChosen = true
+      return route.fulfill({ status: 204 })
+    }
+    wrongPasswords += 1
+    return wrongPasswords < 5
+      ? route.fulfill({
+          status: 422,
+          json: {
+            detail: 'Check the highlighted fields.',
+            errors: { current_password: 'Wrong password.' },
+          },
+        })
+      : route.fulfill({ status: 401, json: { detail: 'Sign in to use Accountable.' } })
+  })
+}
+
+async function choosePassword(page: Page, temporary: string): Promise<void> {
+  await page.getByLabel('Temporary password').fill(temporary)
+  await page.getByLabel('New password', { exact: true }).fill('a better one')
+  await page.getByLabel('New password again').fill('a better one')
+  await page.getByRole('button', { name: 'Save password' }).click()
+}
+
+const chooseTitle = (page: Page) =>
+  page.getByRole('heading', { level: 1, name: 'Choose your password' })
+
 function apiRequests(page: Page): Request[] {
   const requests: Request[] = []
   page.on('request', (request) => {
@@ -143,6 +194,54 @@ test.describe('shared mode', () => {
     const token = requests[0].headers()['authorization'].split('.')[1]
     expect(JSON.parse(Buffer.from(token, 'base64url').toString())).toMatchObject({
       name: 'renewed',
+    })
+  })
+})
+
+test.describe('a temporary password', () => {
+  test.beforeEach(async ({ context }) => {
+    await useSharedMode(context)
+    await useTemporaryPassword(context)
+  })
+
+  test('has to be replaced first, then the page that was asked for opens', async ({ page }) => {
+    const requests = apiRequests(page)
+    await page.goto('/deals?stage=won')
+    await signIn(page)
+    await expect(chooseTitle(page)).toBeVisible()
+    await expect(page.getByRole('navigation')).toHaveCount(0)
+    await page.reload()
+    await expect(chooseTitle(page)).toBeVisible()
+    expect(new Set(requests.map((r) => new URL(r.url()).pathname))).toEqual(new Set(['/api/me']))
+
+    await choosePassword(page, TEMPORARY)
+    await expect(page.getByRole('heading', { level: 1, name: 'Deals' })).toBeVisible()
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/deals?stage=won')
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Deals' })).toBeVisible()
+  })
+
+  test('Sign out leaves without choosing', async ({ page }) => {
+    await page.goto('/')
+    await signIn(page)
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(signInTitle(page)).toBeVisible()
+  })
+
+  test.describe('typed wrong', () => {
+    test.use({ allowedErrors: [/status of 4(22|01)/] })
+    test('says so under its field, and the fifth time signs out', async ({ page }) => {
+      await page.goto('/')
+      await signIn(page)
+      for (let attempt = 1; attempt < 5; attempt += 1) {
+        const answered = page.waitForResponse('**/api/me/password')
+        await choosePassword(page, 'wrong')
+        await answered
+        await expect(page.locator('#current-password-error')).toHaveText('Wrong password.')
+        await expect(page.getByLabel('New password again')).toHaveValue('a better one')
+      }
+      await choosePassword(page, 'wrong')
+      await expect(signInTitle(page)).toBeVisible()
     })
   })
 })

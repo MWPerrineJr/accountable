@@ -2,12 +2,12 @@ import { useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { api, ApiError } from '@/api'
 
-const POLL_MS = 3000
+export const POLL_MS = 3000
 const CHANGES_KEY = 'changes'
 const UNKNOWN = -1
 
 /** Whether a page failed because of the server or the connection, so asking again may work. */
-function mayRecover(error: unknown): boolean {
+export function mayRecover(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500)
 }
 

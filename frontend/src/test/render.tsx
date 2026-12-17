@@ -5,9 +5,11 @@ import { act, render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
+import type { Person } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthContext, type AuthClient } from '@/lib/auth'
+import { MeContext } from '@/lib/me'
 
 type Options = {
   // The address the page opens at, such as '/deals/3'.
@@ -16,6 +18,17 @@ type Options = {
   route?: string
   // Who is signed in, for the parts that ask.
   auth?: AuthClient
+  // Who they are and what they may do.
+  me?: Person
+}
+
+/** Who is signed in unless a test says otherwise. */
+export const MANAGER: Person = {
+  id: 1,
+  name: 'Mia Chen',
+  email: 'mia@example.com',
+  role: 'manager',
+  must_change_password: false,
 }
 
 /** A signed-in person, with whatever the test changes about them. */
@@ -35,7 +48,7 @@ export function fakeAuth(changed: Partial<AuthClient> = {}): AuthClient {
 
 export function renderWithProviders(
   element: ReactElement,
-  { path = '/', route = '*', auth = fakeAuth() }: Options = {},
+  { path = '/', route = '*', auth = fakeAuth(), me = MANAGER }: Options = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -51,7 +64,9 @@ export function renderWithProviders(
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthContext value={auth}>
-          <RouterProvider router={router} />
+          <MeContext value={me}>
+            <RouterProvider router={router} />
+          </MeContext>
         </AuthContext>
         <Toaster />
       </TooltipProvider>
@@ -63,7 +78,8 @@ export function renderWithProviders(
 type Reply = unknown | ((body: unknown) => unknown)
 
 // Replaces fetch. Keys are 'METHOD /path', without the /api prefix and the query string,
-// such as 'GET /deals'. An unknown call answers 404, so a test sees what it forgot.
+// such as 'GET /deals'. A reply is the JSON to answer with, or a whole Response, such as a
+// refusal's, or a promise of either. An unknown call answers 404, so a test sees what it forgot.
 export function mockApi(replies: Record<string, Reply>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost')
@@ -72,7 +88,8 @@ export function mockApi(replies: Record<string, Reply>) {
       return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
     const body = init?.body ? JSON.parse(String(init.body)) : undefined
     const reply = replies[key]
-    const data = typeof reply === 'function' ? reply(body) : reply
+    const data = await (typeof reply === 'function' ? reply(body) : reply)
+    if (data instanceof Response) return data
     return new Response(JSON.stringify(data ?? null), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },

@@ -2,6 +2,10 @@ import { screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 // Loaded before the test, so the test times the app starting rather than every page loading.
 import './App'
+import { MANAGER } from './test/render'
+
+// What has to answer before a page opens.
+const ANSWERS: Record<string, unknown> = { '/config.json': { local: true }, '/api/me': MANAGER }
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -13,11 +17,10 @@ test('mounts the app into #root', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) =>
-      url === '/config.json'
-        ? Promise.resolve(new Response(JSON.stringify({ local: true })))
-        : new Promise(() => {}),
-    ),
+    vi.fn((url: string) => {
+      const answer = ANSWERS[url]
+      return answer ? Promise.resolve(new Response(JSON.stringify(answer))) : new Promise(() => {})
+    }),
   )
   const root = document.createElement('div')
   root.id = 'root'
