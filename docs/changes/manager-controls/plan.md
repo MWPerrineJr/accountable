@@ -10,6 +10,8 @@
 
 **Spec:** `docs/changes/manager-controls/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
+**Status:** Tasks 1 to 8 are built, and so are Steps 0 and 1 of Task 9. Its check against Supabase, the final review and the deploy (Steps 2 to 4) are still to do. `docs/STATUS.md` has the details.
+
 ## Global constraints
 
 - The branch is `manager-controls`, made from `main` once `multi-user` was merged.
@@ -19,7 +21,7 @@
 - Being signed in is never enough to change people or a password. The server checks the person's own password with Supabase each time.
 - A typed password is never stored, logged, or repeated in an answer.
 - Roles are `manager` and `rep`, shown as "Manager" and "Sales rep".
-- A chosen password has at least 8 characters. A temporary one looks like `Kf7m-Qz3p-Wn8x`.
+- A chosen password has at least 8 characters, and at most 72 bytes (Task 9, Step 0). A temporary one looks like `Kf7m-Qz3p-Wn8x`.
 - Routes read and write through `db.Conn`, like the others. The person's password is checked **before** that, in a dependency, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's called **last** in the route, so if it fails the database change is undone. Adding someone is the one exception: the row needs the id Supabase gives, so the route checks everything it can, calls `create`, then inserts the row. `signed_out_at` is also set after Supabase has answered, never before: a laptop that renews its sign-in while a reset is running would otherwise get a token that looks later than the reset.
 - Follow `docs/STANDARDS.md`. Colors come only from the tokens. Load the `brand` skill before any UI work.
 - Each task ends with `npm run check:quick` passing and a commit. The user has approved committing on this branch. Pushing, merging and anything that reaches Supabase still need asking.
@@ -54,14 +56,14 @@ Each has a test in the task named.
 
 **Files:** modify `docs/spec.md`.
 
-- [ ] **Step 1:** Add these requirements, with the messages exactly as here:
+- [x] **Step 1:** Add these requirements, with the messages exactly as here:
   - **R33. Roles.** Everyone is a manager or a sales rep. Only managers can see or change people, and the server refuses anyone else with a 403. Everything else is open to both.
   - **R34. People page.** The table, Add, Edit, Reset password, Remove and Change password, as in the intent. A temporary password is shown once, with a Copy button. A manager can't remove themselves or change their own role.
   - **R35. Choosing a password.** After being added or reset, a person sees only the "Choose your password" screen until they've chosen one. Every other `/api` route but `GET /me` refuses them with a 403.
   - **R36. A lost or stolen laptop.** The four rules in the intent, with the messages in Tasks 5 and 6.
-- [ ] **Step 2:** Change what these say today: Concern 16 (people are added in Accountable, and a removal is immediate), Concern 18 (side labels show from 1440 px, not 1280), R26 (the sentence about adding people in Supabase), R28 (the server also holds the secret key), "Not in Accountable yet" (roles go, deal owners stay out), the settings list, the architecture diagram, the data model, the API table and Screens.
-- [ ] **Step 3:** Add a concern: **MANAGER_EMAIL only counts while there's no manager.** After that, roles change on the People page only. It's also the way back in if the shared data is ever emptied.
-- [ ] **Step 4:** Commit "Describe roles and the People page in the spec".
+- [x] **Step 2:** Change what these say today: Concern 16 (people are added in Accountable, and a removal is immediate), Concern 18 (side labels show from 1440 px, not 1280), R26 (the sentence about adding people in Supabase), R28 (the server also holds the secret key), "Not in Accountable yet" (roles go, deal owners stay out), the settings list, the architecture diagram, the data model, the API table and Screens.
+- [x] **Step 3:** Add a concern: **MANAGER_EMAIL only counts while there's no manager.** After that, roles change on the People page only. It's also the way back in if the shared data is ever emptied.
+- [x] **Step 4:** Commit "Describe roles and the People page in the spec".
 
 ### Task 2: The two settings
 
@@ -69,16 +71,16 @@ Each has a test in the task named.
 
 **Produces:** `SharedSettings.secret_key: str` (with `field(repr=False)`) and `SharedSettings.manager_email: str` (trimmed, lower case). `SHARED_NAMES` gains `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `test_shared_mode_names_every_missing_setting` expects the two new names too.
   - `test_the_secret_key_must_be_one`: `sb_publishable_x` in `SUPABASE_SECRET_KEY` raises `SettingsError` matching `sb_secret_`, and the message doesn't contain the value.
   - `test_settings_never_show_the_secret_key`: `"sb_secret_made-up" not in repr(settings.shared())`.
   - `test_the_managers_email_is_tidied`: `" Dana@Example.com "` gives `"dana@example.com"`.
   - `test_config_for_shared_mode_is_only_what_the_browser_may_have` already pins `/config.json` to three fields. Leave it unchanged: it proves the key isn't sent.
-- [ ] **Step 2:** Run `uv run pytest tests/test_settings.py tests/test_auth.py`. The new tests fail.
-- [ ] **Step 3:** Implement. Both settings are required, so a forgotten one stops the app like the others.
-- [ ] **Step 4:** In `render.yaml`, add both with `sync: false`. In `.env.example`, add both with where to find them (Project Settings, API Keys, Secret keys).
-- [ ] **Step 5:** The tests pass. Commit "Add the secret key and manager settings".
+- [x] **Step 2:** Run `uv run pytest tests/test_settings.py tests/test_auth.py`. The new tests fail.
+- [x] **Step 3:** Implement. Both settings are required, so a forgotten one stops the app like the others.
+- [x] **Step 4:** In `render.yaml`, add both with `sync: false`. In `.env.example`, add both with where to find them (Project Settings, API Keys, Secret keys).
+- [x] **Step 5:** The tests pass. Commit "Add the secret key and manager settings".
 
 ### Task 3: Who the signed-in person is
 
@@ -90,7 +92,7 @@ Each has a test in the task named.
 - `auth.signed_in_person(authorization) -> Person`: a 401 or the person. `auth.current_person(...) -> Person`: the same, and a 403 "Choose your own password first." if they must. `auth.manager(...) -> Person`: the same, and a 403 "Only a manager can do this." for a rep.
 - `auth.LOCAL_AUTH_ID = "local"` and `auth.LOCAL_EMAIL = "you@localhost"`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/test_roles.py`, using `test_auth.py`'s `shared_client`, `token` and `bearer` (move them to `conftest.py`). `MANAGER_EMAIL` is `dana@example.com`.
+- [x] **Step 1: Write the failing tests** in `tests/test_roles.py`, using `test_auth.py`'s `shared_client`, `token` and `bearer` (move them to `conftest.py`). `MANAGER_EMAIL` is `dana@example.com`.
   - `test_someone_new_becomes_a_rep`: after one request from `ann@example.com`, the table has one row with role `rep` and `must_change_password` false.
   - `test_the_named_email_becomes_the_first_manager`: Dana's row is `manager`, also when her row was already there as a `rep`.
   - `test_the_named_email_changes_nothing_once_there_is_a_manager`: with another manager there, Dana stays `rep`.
@@ -100,11 +102,11 @@ Each has a test in the task named.
   - `test_first_requests_together_make_one_row`: four requests through a `ThreadPoolExecutor` all answer 200, and there's one row.
   - `test_the_made_up_user_is_a_manager`: in local mode.
   - `test_reading_does_not_count` in `test_changes.py` still passes unchanged: adding the row must not call `record_change`.
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Write the migration. It also turns on row-level security for `people`, following `0004`, with its own `SECURED_TABLES`.
-- [ ] **Step 4:** Implement in `auth.py`. Look the person up by the token's `sub`. If there's no row, insert one in a transaction of its own, and on `IntegrityError` read again, because another request got there first. Refuse a token whose `iat` is before `signed_out_at` (both in UTC), or missing, unless its `session_id` is `kept_session`. An empty `kept_session` or a token with no `session_id` never counts as a match. In local mode the same path runs with `LOCAL_AUTH_ID` and `LOCAL_EMAIL`, with `LOCAL_EMAIL` as the manager's email. Local mode has no token, so it skips the `signed_out_at` check.
-- [ ] **Step 5:** In `main.py`, the `/api` router depends on `signed_in_person`, so no route can be open by mistake. Give every feature router but the one in Task 6 `current_person` as well, and the catch-all and `/health` too.
-- [ ] **Step 6:** All backend tests pass. The Postgres run (`docs/STATUS.md` has the commands) needs Docker: if it isn't running, say so, and Task 9 does it. Commit "Give everyone a role".
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Write the migration. It also turns on row-level security for `people`, following `0004`, with its own `SECURED_TABLES`.
+- [x] **Step 4:** Implement in `auth.py`. Look the person up by the token's `sub`. If there's no row, insert one in a transaction of its own, and on `IntegrityError` read again, because another request got there first. Refuse a token whose `iat` is before `signed_out_at` (both in UTC), or missing, unless its `session_id` is `kept_session`. An empty `kept_session` or a token with no `session_id` never counts as a match. In local mode the same path runs with `LOCAL_AUTH_ID` and `LOCAL_EMAIL`, with `LOCAL_EMAIL` as the manager's email. Local mode has no token, so it skips the `signed_out_at` check.
+- [x] **Step 5:** In `main.py`, the `/api` router depends on `signed_in_person`, so no route can be open by mistake. Give every feature router but the one in Task 6 `current_person` as well, and the catch-all and `/health` too.
+- [x] **Step 6:** All backend tests pass. The Postgres run (`docs/STATUS.md` has the commands) needs Docker: if it isn't running, say so, and Task 9 does it. Commit "Give everyone a role".
 
 ### Task 4: Talking to Supabase
 
@@ -129,14 +131,14 @@ def temporary_password() -> str
 | --- | --- | --- |
 | `create` | `POST /admin/users` with `email`, `password`, `email_confirm: true` | secret |
 | `set_password` | `PUT /admin/users/{auth_id}` with `password` | secret |
-| `delete` | `DELETE /admin/users/{auth_id}`; a 404 counts as done | secret |
+| `delete` | `DELETE /admin/users/{auth_id}`; a 404 with `user_not_found` counts as done (Task 9, Step 0) | secret |
 | `check_password` | `POST /token?grant_type=password` with `email`, `password`. True only if the answer's `user.id` is `auth_id`; `invalid_credentials` is False. Then `POST /logout?scope=local` with the new token, so no extra sign-in is left behind; a failure there is ignored | publishable |
 | `choose_password` | `PUT /user` with `current_password`, `password`, and the person's own token as `Authorization: Bearer` | publishable |
 | `sign_out_everywhere` | `POST /logout?scope=global` with the person's own token | publishable |
 
 `choose_password` uses the person's own token on purpose: Supabase then refuses the password they already have, keeps this browser signed in, and signs out their others.
 
-- [ ] **Step 1: Write the failing tests** against a small `http.server` on this computer that records what it's sent:
+- [x] **Step 1: Write the failing tests** against a small `http.server` on this computer that records what it's sent:
   - each method sends the method, path, body and headers in the table, and the secret key is never in `Authorization`;
   - `email_exists` gives field `email` and "Someone with this email already has a sign-in. If they're not listed here, they will be once they sign in.";
   - `weak_password` gives field `password` and "Choose a longer or less common password.";
@@ -146,9 +148,9 @@ def temporary_password() -> str
   - 200 temporary passwords match `^[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){2}$`, all differ, each has a capital, a small letter and a digit, and none has `0`, `O`, `1`, `l` or `I`;
   - `check_password` is False for a wrong password and for another person's `user.id`, and raises `SignInError` when Supabase doesn't answer, so a fault never counts as a wrong guess;
   - in local mode, `client()` makes no request, `create` gives a new id each time, and `check_password` takes anything but `wrong`, so the tests can show a refusal.
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Implement with `urllib.request`, a 5 second timeout and `secrets.choice`. Supabase's error code is in the answer's `error_code`.
-- [ ] **Step 4:** They pass. Commit "Create and remove sign-ins through Supabase".
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Implement with `urllib.request`, a 5 second timeout and `secrets.choice`. Supabase's error code is in the answer's `error_code`.
+- [x] **Step 4:** They pass. Commit "Create and remove sign-ins through Supabase".
 
 ### Task 5: Managing people
 
@@ -179,7 +181,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 | `POST /people/{id}/reset` | `your_password` | `{person: PersonRow, temporary_password: str}` |
 | `POST /people/{id}/remove` | `your_password` | 204. Not a `DELETE`, because that can't reliably carry a body |
 
-- [ ] **Step 1: Write the failing tests,** with a fake `SignIns` that records calls and can be told to fail:
+- [x] **Step 1: Write the failing tests,** with a fake `SignIns` that records calls and can be told to fail:
   - a rep gets a 403 "Only a manager can do this." from all five routes, even with the right password;
   - each of the four changes, sent by a signed-in manager with `your_password` missing, blank or wrong, gives a 422 under `your_password`, changes nothing and never reaches `create`, `set_password` or `delete`;
   - four wrong and one right leaves the manager signed in with the count at 0. Five wrong gives a 401, the next request with the same token is refused, and `sign_out_everywhere` was called;
@@ -196,9 +198,9 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - taking away the last manager gives a 409 "Accountable needs at least one manager.". Test it by calling the function directly, as a manager who has just been removed by someone else;
   - an id that's missing or removed gives a 404 "Person not found";
   - with the fake failing, an add, a reset and a removal each give a 503 and leave the table as it was.
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Implement. `db.Conn` has already locked the row in `changes`, so a count of managers made inside the route can't be out of date. Turn a `SignInError` with a field into `FieldErrors`, and one without into a 503.
-- [ ] **Step 4:** They pass. The Postgres run is as in Task 3. Commit "Let managers add, edit, reset and remove people".
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Implement. `db.Conn` has already locked the row in `changes`, so a count of managers made inside the route can't be out of date. Turn a `SignInError` with a field into `FieldErrors`, and one without into a 503.
+- [x] **Step 4:** They pass. The Postgres run is as in Task 3. Commit "Let managers add, edit, reset and remove people".
 
 ### Task 6: Choosing a password
 
@@ -206,7 +208,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 
 **Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. A dependency calls `confirm_password(person, current_password, "current_password")` before `db.Conn`, as in Task 5. The route then sets `must_change_password` to false and `kept_session` to this session, calls `choose_password`, and sets `signed_out_at` once that has answered.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - someone who must choose gets a 403 "Choose your own password first." from every route in `api_routes()` but these two;
   - after `POST /me/password` the flag is off, `/api/deals` answers with the same token, and the fake was given the person's own token;
   - a token from another of their sessions is refused straight afterwards;
@@ -214,13 +216,13 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - 7 characters gives a 422 "Use at least 8 characters." under `password`;
   - `same_password` gives its message under `password`, and the flag stays on;
   - it works the same for someone who doesn't have to choose.
-- [ ] **Step 2:** Run them, implement, and run them again until they pass. A new password of only spaces gets "Use at least 8 characters." too, because a blank one could never be confirmed later.
-- [ ] **Step 3:** Commit "Have new people choose their own password".
-- [ ] **Step 4: A renewed sign-in is still an old one.** A laptop that renews its sign-in gets a token with a new `iat`. Supabase's tokens may also say when the person signed in: `amr`, a list like `[{"method": "password", "timestamp": 1640991600}]`. In `auth._was_signed_out`, compare the earliest of `iat` and those timestamps with `signed_out_at`. The claim is optional, so without it, or with anything unexpected in it, `iat` alone decides as before. Failing tests first, in `tests/test_roles.py`: a token with `iat` after the sign-out and an `amr` time before it is refused; one with both after is let in; the kept session is let in either way; a missing, empty or malformed `amr` leaves today's answer and never gives a 500. Change the spec's sentences about it to match.
-- [ ] **Step 5:** Commit "Refuse a renewed sign-in from before a reset".
-- [ ] **Step 6: Check again once the request has its turn.** The password is checked before `db.Conn`, so a person can be removed, reset or made a rep between that check and their save. Inside `db.Conn`, before anything is changed, reread the row of the person making the request: a 401 if they've been removed or `signed_out_at` has changed, and, on the four people routes, the 403 "Only a manager can do this." if they're no longer a manager. `POST /me/password` does it too: otherwise a reset could be undone by a change of password that was already under way. Failing tests first: of two managers removing each other, the second is refused even when a third manager is left; a manager who is reset or made a rep after their password was checked changes nothing; a person reset after their password was checked keeps `must_change_password`, and Supabase isn't asked. The last-manager rule keeps its own test.
-- [ ] **Step 7: Small leftovers from Task 5's review,** each with a test: a removal sets `signed_out_at` and clears `kept_session`; deeply nested JSON sent to reset or remove gets a 422, not a 500; a name with a NUL character gets a plain message, "Use letters, numbers and symbols only.", not a pattern.
-- [ ] **Step 8:** Commit "Check who's asking again before changing people".
+- [x] **Step 2:** Run them, implement, and run them again until they pass. A new password of only spaces gets "Use at least 8 characters." too, because a blank one could never be confirmed later.
+- [x] **Step 3:** Commit "Have new people choose their own password".
+- [x] **Step 4: A renewed sign-in is still an old one.** A laptop that renews its sign-in gets a token with a new `iat`. Supabase's tokens may also say when the person signed in: `amr`, a list like `[{"method": "password", "timestamp": 1640991600}]`. In `auth._was_signed_out`, compare the earliest of `iat` and those timestamps with `signed_out_at`. The claim is optional, so without it, or with anything unexpected in it, `iat` alone decides as before. Failing tests first, in `tests/test_roles.py`: a token with `iat` after the sign-out and an `amr` time before it is refused; one with both after is let in; the kept session is let in either way; a missing, empty or malformed `amr` leaves today's answer and never gives a 500. Change the spec's sentences about it to match.
+- [x] **Step 5:** Commit "Refuse a renewed sign-in from before a reset".
+- [x] **Step 6: Check again once the request has its turn.** The password is checked before `db.Conn`, so a person can be removed, reset or made a rep between that check and their save. Inside `db.Conn`, before anything is changed, reread the row of the person making the request: a 401 if they've been removed or `signed_out_at` has changed, and, on the four people routes, the 403 "Only a manager can do this." if they're no longer a manager. `POST /me/password` does it too: otherwise a reset could be undone by a change of password that was already under way. Failing tests first: of two managers removing each other, the second is refused even when a third manager is left; a manager who is reset or made a rep after their password was checked changes nothing; a person reset after their password was checked keeps `must_change_password`, and Supabase isn't asked. The last-manager rule keeps its own test.
+- [x] **Step 7: Small leftovers from Task 5's review,** each with a test: a removal sets `signed_out_at` and clears `kept_session`; deeply nested JSON sent to reset or remove gets a 422, not a 500; a name with a NUL character gets a plain message, "Use letters, numbers and symbols only.", not a pattern.
+- [x] **Step 8:** Commit "Check who's asking again before changing people".
 
 ### Task 7: The "Choose your password" screen
 
@@ -232,21 +234,21 @@ It saves in a transaction of its own, because the request's is undone when it's 
 - `<MeGate>`, inside `AuthGate` and around the router. It reads `['me']`, so a new role arrives with the other live updates.
 - `renderWithProviders` takes `me?: Person`, a manager by default.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - someone who must choose sees the heading "Choose your password" and no navigation, and afterwards the page they asked for;
   - two passwords that differ say "The passwords don't match." and send nothing;
   - a message from the server shows under the field, and what was typed stays;
   - if `/me` can't be read, the panel says "Couldn't reach Accountable. Check your connection." with "Try again", which works;
   - once `/me` has been read, a later failure leaves the page as it is.
-- [ ] **Step 2:** Run `npm run test:frontend`. They fail.
-- [ ] **Step 3:** Implement with `SignInPanel`, `SignInMessage` and `Field`. First "Temporary password" (`autoComplete="current-password"`), then two boxes for the new one (`autoComplete="new-password"`). Put the three fields in `forms/PasswordFields.tsx`, because Task 8 uses them too. Add the line "At least 8 characters.", a "Save password" button and a Sign out link.
-- [ ] **Step 4:** They pass, and so does `npm run test:e2e`, because `MeGate` now sits in front of every page. Commit "Add the Choose your password screen".
+- [x] **Step 2:** Run `npm run test:frontend`. They fail.
+- [x] **Step 3:** Implement with `SignInPanel`, `SignInMessage` and `Field`. First "Temporary password" (`autoComplete="current-password"`), then two boxes for the new one (`autoComplete="new-password"`). Put the three fields in `forms/PasswordFields.tsx`, because Task 8 uses them too. Add the line "At least 8 characters.", a "Save password" button and a Sign out link.
+- [x] **Step 4:** They pass, and so does `npm run test:e2e`, because `MeGate` now sits in front of every page. Commit "Add the Choose your password screen".
 
 ### Task 8: The People page
 
 **Files:** create `frontend/src/pages/People.tsx`, `forms/PersonForm.tsx`, `components/TemporaryPassword.tsx`, a test for each, and `e2e/people.spec.ts`. Modify `App.tsx`, `components/TopBar.tsx`, `TopBar.test.tsx`, `e2e/layout.spec.ts`.
 
-- [ ] **Step 1: Write the failing unit tests:**
+- [x] **Step 1: Write the failing unit tests:**
   - a manager sees a People link in the top bar, and a rep doesn't;
   - a rep who opens `/people` sees "Only managers can see this page." and nothing is asked of `/api/people`;
   - the table shows Name, Email and Role, "You" beside your own name, the email where there's no name yet, and "Hasn't signed in yet" while `must_change_password` is true;
@@ -256,11 +258,11 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - Reset and Remove ask first. Remove says "Sam Ortiz won't be able to sign in. The records they worked on stay."
   - Add, Edit, Reset and Remove each have a "Your password" field with "To make sure it's you." under it. It's empty every time one opens, "Wrong password." shows under it, and the other fields keep what was typed;
   - your own row has Change password in place of Reset. It asks for the current password and the new one twice, then says "Password changed. Your other devices are signed out."
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Implement, following `Contacts.tsx`, `FormDialog` and `DeleteDialog`. The People link sits with Recently deleted and Sign out, with lucide's `Users` icon.
-- [ ] **Step 4:** Four labels don't fit beside the menu at 1280 px, so the side labels now show from 1440 px, for everyone. Below that they're icons with tooltips, as they are today below 1280. In `e2e/layout.spec.ts`, add 1440 to `WIDTHS`, set `labelled = width >= 1440`, and add `/people` to `pages()`. The menu must be within 2 px of the centre at all three widths.
-- [ ] **Step 5: Write `e2e/people.spec.ts`** (local mode): add a person, see the password, close, and find them in the table; edit their role; try a reset with the password `wrong` and see it refused; remove them; change the made-up user's own password. It cleans up after itself, because the suite shares one database.
-- [ ] **Step 6:** Check the page, the dialogs and the new screen in light and dark mode. `npm run check` passes. Commit "Add the People page".
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Implement, following `Contacts.tsx`, `FormDialog` and `DeleteDialog`. The People link sits with Recently deleted and Sign out, with lucide's `Users` icon.
+- [x] **Step 4:** Four labels don't fit beside the menu at 1280 px, so the side labels now show from 1440 px, for everyone. Below that they're icons with tooltips, as they are today below 1280. In `e2e/layout.spec.ts`, add 1440 to `WIDTHS`, set `labelled = width >= 1440`, and add `/people` to `pages()`. The menu must be within 2 px of the centre at all three widths.
+- [x] **Step 5: Write `e2e/people.spec.ts`** (local mode): add a person, see the password, close, and find them in the table; edit their role; try a reset with the password `wrong` and see it refused; remove them; change the made-up user's own password. It cleans up after itself, because the suite shares one database.
+- [x] **Step 6:** Check the page, the dialogs and the new screen in light and dark mode. `npm run check` passes. Commit "Add the People page".
 
 ### Task 9: Documents, the real Supabase, and deploying
 
@@ -272,7 +274,7 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
 - deleting someone already gone is a 404 with `user_not_found`;
 - **a recovery link sets a new password without the current one.** Supabase's built-in email goes only to members of the project's Supabase organization, so a sales rep can't be sent one, but the owner can. Accountable can't prevent it.
 
-- [ ] **Step 0: Leftovers from the reviews,** each with a failing test first, in a commit of their own, "Close the reviews' leftovers":
+- [x] **Step 0: Leftovers from the reviews,** each with a failing test first, in a commit of their own, "Close the reviews' leftovers":
   - a chosen password over 72 bytes in UTF-8 gets "Use at most 72 characters." under `password`, before Supabase is asked, and the spec says so;
   - `choose_password` turns `current_password_invalid` into field `current_password`, "Wrong password.";
   - `delete` counts a 404 as done only with `user_not_found`;
@@ -284,7 +286,7 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
   - the spec's list of what loses a temporary password adds being made a sales rep in the middle of a save and then leaving the page;
   - the tests for choosing your own password move out of `tests/test_people.py` into `tests/test_own_password.py`, with the shared fixtures in `conftest.py`.
 
-- [ ] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why. The lost-laptop section also says: sign out of the mailbox and the Supabase dashboard from another device, because a recovery email or the dashboard is a way round Accountable; turn on two-step verification for both; don't save the Accountable password in a laptop's browser; and look at recovery links again before adding an email service (SMTP) to Supabase. Add a short "If something goes wrong" list: the answer to a change of password was lost (the new one may already work); an add that failed halfway leaves a sign-in to delete in Supabase's dashboard; a temporary password that was missed (reset again). In R36, say what a recovery link can do.
+- [x] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why. The lost-laptop section also says: sign out of the mailbox and the Supabase dashboard from another device, because a recovery email or the dashboard is a way round Accountable; turn on two-step verification for both; don't save the Accountable password in a laptop's browser; and look at recovery links again before adding an email service (SMTP) to Supabase. Add a short "If something goes wrong" list: the answer to a change of password was lost (the new one may already work); an add that failed halfway leaves a sign-in to delete in Supabase's dashboard; a temporary password that was missed (reset again). In R36, say what a recovery link can do.
 - [ ] **Step 2: By hand against Supabase,** with `npm start` and the user's go-ahead, because it adds and removes a real sign-in:
   - add a test rep, sign in as them in a private window, and choose a password; using the temporary one again is refused;
   - reset them with their page open: the page goes to the sign-in screen within 5 seconds, and the old sign-in can't be renewed;

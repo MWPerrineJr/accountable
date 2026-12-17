@@ -19,7 +19,7 @@ uv sync
 
 ```bash
 npm run dev     # backend on :8000, app on http://localhost:5173, with no sign-in needed
-npm start       # the shared app on http://localhost:8000, as Render runs it (needs .env, below)
+npm start       # the shared app on http://localhost:8000, as Render runs it (needs five settings in .env, below)
 npm run seed    # empty the local database and fill it with sample data (asks first)
 npm test        # pytest, then Vitest, then Playwright; all three run, and it fails if any test fails; -- --quick leaves out Playwright
 npm run check   # every check, then every test; check:quick leaves out the end-to-end tests
@@ -37,12 +37,72 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 1. In Supabase, create a project in US East, which is closest to Render's `virginia` region in `render.yaml`.
 2. Under JWT signing keys, check the current key is ES256 or RS256, not the legacy shared secret. Accountable refuses tokens signed with that.
 3. Under Authentication, turn off new user sign-ups and anonymous sign-ins. The publishable key is public, so otherwise anyone could make an account.
-4. Copy `.env.example` to `.env` and fill in the three settings. It says where each one is. `uv run course/check_supabase.py` then checks them, and changes nothing.
-5. Run `npm start`. The first start sets up the tables and fills them with the sample data. Later starts leave the data alone.
+4. Under Authentication, in the Email sign-in settings, turn on both of these:
+   - **"Require current password when changing password".** Without it, someone at a laptop that's still signed in could set a new password by asking Supabase directly, and never go through Accountable.
+   - **"Secure email change".** Without it, they could move the sign-in to an email address of their own, with nobody asked at the old one.
+5. Under Authentication, Users, choose Add user. Add the first manager, with a password and their email already confirmed. This is the only person you add in Supabase.
+6. Copy `.env.example` to `.env` and fill in the five settings. It says where each one is. Take care with these:
+   - `SUPABASE_PUBLISHABLE_KEY` starts with `sb_publishable_`. Every browser is sent it.
+   - `SUPABASE_SECRET_KEY` starts with `sb_secret_`. Only the server may have it.
+   - `MANAGER_EMAIL` is the email from step 5.
+7. Run `uv run course/check_supabase.py`. It checks the first three settings and changes nothing. The app looks at all five each time it starts. If one is missing or plainly wrong, it stops and says which.
+8. Run `npm start`. The first start sets up the tables and fills them with the sample data. Later starts leave the data alone.
+9. Sign in as the first manager. You should see People at the top right.
 
-**Add a person:** in Supabase, under Authentication, Users, choose Add user, with a password and their email already confirmed. **Remove one** there too: a page they have open can keep working for up to an hour.
+`npm start` won't start without all five settings. `npm run dev` needs none of them.
 
-**Put it on Render:** push to your fork, check GitHub Actions is turned on there, then in Render choose New, Blueprint and pick the repo. Render reads `render.yaml` and asks for the three settings. After that it deploys each push to the branch once CI passes. On the free plan the app stops after 15 minutes with no visits, and the next visit waits about a minute.
+**If you set it up before managers could add people,** do step 4, and add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` to your `.env`. Read "There's no going back" below before you run `npm start`.
+
+**Who is a manager.** `MANAGER_EMAIL` only names the first one. Once there's a manager it does nothing, and roles change on the People page only. Anyone else who already has a sign-in in Supabase becomes a sales rep the first time they open Accountable. Make a second manager soon, so that each can reset the other's password.
+
+**Add a person:** a manager opens People and chooses Add person, gives a name, an email and a role, and types their own password. Accountable then shows a temporary password, once. Pass it on yourself, because no email is sent. The new person signs in with it and chooses their own. **Remove one** there too: they're cut off at once, and the records they worked on stay. Don't add or remove people in Supabase any more: someone deleted there is still listed in Accountable.
+
+**Put this version on Render.** The service is already there and follows the `multi-user` branch. Do these in order, in one sitting:
+
+1. **Add the two new settings first.** In Render, open the service, then Environment, and add both by hand:
+   - `SUPABASE_SECRET_KEY`. In Supabase it's under Project Settings, API Keys, Secret keys. Check that it starts with `sb_secret_`. The publishable key is a different one, which starts with `sb_publishable_` and stays in `SUPABASE_PUBLISHABLE_KEY`. The two have been mixed up before.
+   - `MANAGER_EMAIL`, the first manager's email. That person needs a sign-in in Supabase already.
+
+   Render asks for settings only when a service is first made, so it won't ask for these, and the new version won't start without them. The version running now ignores them, so it's safe to add them early.
+2. In Supabase, check that both settings in step 4 above are on.
+3. Merge `manager-controls` into `main`, push `main` to your fork, and wait for GitHub Actions to pass.
+4. In Render, open the service's Settings and change its branch from `multi-user` to `main`.
+5. Deploy. If Render hasn't started by itself, choose Manual Deploy, then the latest commit.
+6. Open the app, sign in as the first manager, and check that you see People.
+
+If it doesn't start, open Logs in Render: the message says which setting to fix.
+
+**There's no going back to the older version.** The first time the new version starts, it adds a table to the shared data, and the older version won't start once that's there. This includes `npm start` on this computer: after you run this branch against the shared data, the app on Render won't start again after its next sleep until you deploy this version there.
+
+**To make a new service on Render** instead: push to your fork, check GitHub Actions is turned on there, then in Render choose New, Blueprint and pick the repo. Render reads `render.yaml` and asks for the five settings.
+
+Either way, Render then deploys each push to the branch once CI passes. On the free plan the app stops after 15 minutes with no visits, and the next visit waits about a minute.
+
+### If a laptop is lost
+
+Do these at once, from another device:
+
+1. **A sales rep's laptop:** a manager opens People and chooses Reset password for that person. The laptop's open pages stop working within seconds. Give them the temporary password in person or by phone, not by email: the laptop may have their mailbox open.
+2. **A manager's own laptop:** sign in on another device, open People and choose Change password. That signs out every other device. Or ask another manager to reset you.
+3. **Sign out of the mailbox and the Supabase dashboard** on every device, and out of Render's dashboard, which holds the secret key. A recovery email from Supabase, or the dashboard itself, is a way round Accountable.
+4. **If this project was on the laptop,** its `.env` holds the secret key and the database password. In Supabase, make a new secret key, delete the old one, and reset the database password. Then put the new ones in Render and in your own `.env`.
+
+Until the reset, whoever has the laptop can see and edit records. They can't change people or passwords, because each change asks for the password again, and five wrong ones sign the laptop out.
+
+To be ready for it:
+
+- Turn on two-step verification for the mailbox and for Supabase.
+- Don't save your Accountable password in a laptop's browser. Accountable asks the browser not to fill it in, but the browser may still offer.
+- Before you add an email service (SMTP) to Supabase, look at recovery links again. One sets a new password without asking for the current one. Today Supabase emails them only to members of the project's Supabase organization, so the owner can be sent one and a sales rep can't. With an email service, anyone could be.
+
+### If something goes wrong
+
+- **You changed your password and got no answer.** The new one may already work, so try it first. Where Accountable asks for the current or temporary password, give the new one there too. Five wrong ones in a row sign you out.
+- **A reset or a removal says "Couldn't reach the sign-in service."** Do it again until it works. Until then the person isn't cut off, even if their password has already stopped working.
+- **An add failed, and trying again says the email already has a sign-in.** If the person isn't listed on the People page, the first try left half of it behind. In Supabase, under Authentication, Users, delete that email. Then add them again.
+- **You missed a temporary password.** Choose Reset password for that person. It gives a new one.
+
+### Looking after the data
 
 **Keep the data safe.** Supabase's free plan has no backups. It also pauses a project that's hardly used for a week, and Accountable can't start until someone resumes it in Supabase's dashboard, within 90 days. To take a copy, use Supabase's command-line tool with the address from `.env`, and save it outside this folder, so that it's never committed:
 
@@ -134,7 +194,7 @@ Two project subagents, both on Sonnet. Harness only, so no change folder and no 
 - **Tests:** `npm test` runs the hook and launcher tests as its Harness suite (`node --test`, 9 tests), after the frontend unit tests.
 - **Known limits:** this build of Claude Code has no Grep or Glob tool, so the reviewer greps through Bash (`git grep` or `rg -t`, since `grep -r` is refused) and ui-check reads whole files. Prettier's check covers `frontend`, `e2e` and `scripts` only, so the hook files in `.claude/hooks/` aren't format-checked. Nothing pins Node, and the scripts need 20.11 or later for `import.meta.dirname`. ui-check can't click, so it doesn't check dialogs, dragging or chart point tooltips.
 
-## Sign-in and a shared database (`multi-user` branch): in progress
+## Sign-in and a shared database (`multi-user` branch): merged into `main`
 
 From `docs/changes/multi-user/`.
 
@@ -164,7 +224,44 @@ From `docs/changes/multi-user/`.
   - a computer whose clock is more than about 100 seconds slow is signed out about once an hour, and loses unsaved typing;
   - on Postgres, a huge id in the address, or pasted text with a hidden NUL character, says "Something went wrong.";
   - a message under When in the Log activity form lifts that field a little above its neighbor.
-- **To do:** the last part of the check against Supabase (plan Task 10, step 2), adding, editing, moving, deleting and undoing with two people signed in, which needs a second user; and putting it on Render, when the user says so.
+- **To do:** the last part of the check against Supabase (plan Task 10, step 2), adding, editing, moving, deleting and undoing with two people signed in, which needs a second user.
+
+## Managers add people (`manager-controls` branch): in progress
+
+From `docs/changes/manager-controls/`.
+
+- **Built, plan tasks 1 to 8:**
+  - two roles, manager and sales rep, in a `people` table (migration `0005`). Each request looks the person up, so a removal, a reset or a new role counts on their next one (`backend/auth.py`);
+  - the only file that calls Supabase's Auth API, with a stand-in for local mode (`backend/sign_ins.py`);
+  - adding, editing, resetting and removing people (`backend/people.py`). Each asks for the manager's own password, and five wrong ones in a row sign that person out everywhere;
+  - the Choose your password screen for someone added or reset (`components/MeGate.tsx`, `pages/ChoosePassword.tsx`), and Change password for a manager;
+  - a reset or removal refuses the pages already open, and a sign-in renewed from before it;
+  - the People page (`pages/People.tsx`), where a temporary password stays up until Done and Back can't lose it;
+  - two new settings, `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL`. The app won't start without them.
+- **Leftovers from the reviews, closed** (plan Task 9, step 0):
+  - a new password over 72 bytes is refused with a message of its own, before it's sent to Supabase;
+  - if Supabase says the current password is wrong, so does the message, under its field;
+  - a removal counts as done only if Supabase deleted the sign-in, or says the person is already gone;
+  - a sign-in whose time isn't a number is refused, rather than failing;
+  - the app won't start if `MANAGER_EMAIL` isn't an email address or `SUPABASE_URL` isn't `https://`;
+  - Back is blocked from the moment Save is pressed.
+- **Checked on this computer:**
+  - `npm run check` passes: 542 backend tests (97% coverage), 514 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17;
+  - the People page, its dialogs and the Choose your password screen were looked at in light and dark mode;
+  - Supabase's own Auth server (v2.197.0) was tried in throwaway containers, not against your project. A renewed sign-in keeps the time of the first one, which is how Accountable tells it's old. A reset ends every sign-in the person has. With "Require current password when changing password" on, a change without the current password is refused, and so is one with a wrong one. A recovery link isn't asked for it.
+- **Known and left:**
+  - if Supabase's clock is ahead of the server's, a sign-in from the last moments before a reset can keep working until it runs out, up to an hour;
+  - if someone has Choose your password open in two windows side by side and chooses in one, saving in the other costs one wrong guess, and then the app opens;
+  - a recovery link from Supabase sets a new password without the current one ("If a laptop is lost", above);
+  - a browser may still offer to fill in a saved password, though it's asked not to;
+  - a password manager may save a new password without the email it goes with;
+  - if Supabase does what was asked but its answer is lost, Accountable saves nothing and says to try again ("If something goes wrong", above);
+  - if Supabase is slow, a change to a person can take about 15 seconds to give up;
+  - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
+- **To do:**
+  - the check by hand against Supabase (plan Task 9, step 2). It runs this version against the shared data, so deploy soon after: the version on Render can't start again once that's done ("There's no going back", above);
+  - the final review and the harness improvements (step 3);
+  - the deploy, when the user says so (step 4).
 
 ## Seen once
 

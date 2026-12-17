@@ -3,16 +3,16 @@ This project will use the following high level technical stack:
 1. Node.js 26, the current LTS (24 or later works) / TypeScript for the frontend, using React and Vite, in `frontend/`
 2. Python 3.12 for the backend using uv, with FastAPI, in `backend/`, with `pyproject.toml` and `uv.lock` at the repo root
 
-The frontend gets its data from the backend's JSON API. The backend keeps the data in a database, using SQLAlchemy Core and Alembic, and fills it with the sample data when the database is new. There's no raw SQL, apart from turning on row-level security in one migration.
+The frontend gets its data from the backend's JSON API. The backend keeps the data in a database, using SQLAlchemy Core and Alembic, and fills it with the sample data when the database is new. There's no raw SQL, apart from turning on row-level security in the migrations.
 
 Prefer popular, well-supported libraries to custom code, such as for the data tables, the charts and the drag-and-drop pipeline. Don't hand-roll what a mature library does well.
 
 The app has two modes:
 
-- **Shared mode**, the default, is what the team uses. Supabase provides sign-in (supabase-js in the browser) and the Postgres database (psycopg). The backend checks each request's token itself, with PyJWT and Supabase's public keys. It runs on Render as one web service, described in `render.yaml`, where FastAPI serves the built frontend and the API.
-- **Local mode**, asked for with `--local`, is for working on the code. It uses a SQLite file and a made-up user, and never touches Supabase. `npm run dev`, `npm run seed` and every test use it.
+- **Shared mode**, the default, is what the team uses. Supabase provides sign-in (supabase-js in the browser) and the Postgres database (psycopg). The backend checks each request's token itself, with PyJWT and Supabase's public keys, and looks up the person's role in its own `people` table. It also adds and removes sign-ins and checks passwords through Supabase's Auth API, with `urllib` from the standard library and a secret key that only the server has. It runs on Render as one web service, described in `render.yaml`, where FastAPI serves the built frontend and the API.
+- **Local mode**, asked for with `--local`, is for working on the code. It uses a SQLite file, a made-up user and a stand-in for Supabase's Auth API, and never touches Supabase. `npm run dev`, `npm run seed` and every test use it.
 
-Shared mode reads its three settings from the environment, or from `.env` (python-dotenv). `.env.example` lists them.
+Shared mode reads its five settings from the environment, or from `.env` (python-dotenv). `.env.example` lists them.
 
 Commands are npm scripts in a `package.json` at the repo root, with `frontend/` as an npm workspace, so they work the same on Mac, Linux and Windows:
 
