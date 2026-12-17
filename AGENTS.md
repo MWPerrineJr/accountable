@@ -42,6 +42,14 @@ Run `npm run check` before you call any change done, and fix failures until it p
 
 Give every fallback the spec states a test, such as what happens with no connection or when storage can't be read. Test it in each state it can start from, not only the easy one: "Sign out works without a connection" was tested with a good token, and failed with one that had run out.
 
+See each new test fail for the right reason before you write the code. If the code came first, break it and see the test fail. Tests that could never fail got through twice, such as one that passed only because a folder was missing.
+
+Use one clock in a test. If the app's clock is stopped, stamp everything the test makes, such as tokens, from that clock and not the real one, and freeze the browser's clock in a screenshot comparison. Otherwise the test fails only now and then.
+
+After a change to the database code or its tests, run the backend tests on Postgres too. `docs/STATUS.md` has the commands. SQLite ignores a column's length, for one, and hides faults that Postgres refuses.
+
+Always run Python with `uv run`, never `python3`, for one-off edits and scripts too. Say so in the instructions you give a subagent.
+
 `npm test` runs every suite, even after one fails, and exits non-zero if any test failed:
 
 1. Backend: pytest, every `tests/test_*.py`, with coverage of `backend/`

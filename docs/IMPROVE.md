@@ -3,7 +3,7 @@
 Run this at Deploy, after the review fixes and before the merge. If the change goes through more than one review, run it after each round's fixes.
 
 1. Look at what went wrong on this change. Sources:
-   - the review's findings;
+   - the review's findings, and those of each task's review if the work was split between agents (their log is in the git-ignored `.superpowers/sdd/`, so read it before it's deleted);
    - what the person corrected, in the conversation and in the history of the change's `intent.md` and `plan.md` (`git log -p main.. -- docs/changes/<branch name>/`);
    - what the checks caught;
    - what the by-hand check and any screenshots found;

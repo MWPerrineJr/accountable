@@ -45,7 +45,7 @@ Read enough of the surrounding code to judge each change, not just the diff line
 
 ## How to review
 
-Make a separate pass for each pass `docs/REVIEW.md` lists: Bugs, Security, Matches spec.md and plan.md, Described by spec.md, Follows STANDARDS.md. Check each finding against the code before you report it, and drop any you can't support.
+Make a separate pass for each pass `docs/REVIEW.md` lists: Bugs, Security, Matches spec.md and plan.md, Described by spec.md, The guide can be followed, Follows STANDARDS.md. Check each finding against the code before you report it, and drop any you can't support.
 
 ## Report
 

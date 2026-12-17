@@ -10,7 +10,7 @@
 
 **Spec:** `docs/changes/manager-controls/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
-**Status:** Tasks 1 to 8 are built, and so are Steps 0 and 1 of Task 9. The final review's findings are fixed (Step 3). The check against Supabase (Step 2), the harness improvements (the rest of Step 3) and the deploy (Step 4) are still to do. `docs/STATUS.md` has the details.
+**Status:** Tasks 1 to 8 are built, and so are Steps 0 and 1 of Task 9. The final review and the harness improvements are done (Step 3). The check against Supabase (Step 2) and the deploy (Step 4) are still to do. `docs/STATUS.md` has the details.
 
 ## Global constraints
 
@@ -295,7 +295,7 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
   - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. With the same token, call `POST /auth/v1/factors` to add an authenticator app (`{"factor_type": "totp"}`). It must be refused too, with `mfa_totp_enroll_not_enabled`. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
-- [ ] **Step 3:** Run the backend tests on Postgres again. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`. Done so far: the review, the fixes below and the Postgres run. `docs/IMPROVE.md` is still to do.
+- [x] **Step 3:** Run the backend tests on Postgres again. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`. What the review found, now fixed:
   - An authenticator app added at Supabase blocks every change of password (above). Setup turns the setting off, and `insufficient_aal` gets its own message.
   - `docs/STATUS.md` has a way back in for the only manager, and a test covers the whole path.
   - Resetting someone whose sign-in is gone (`user_not_found`) says to remove them and add them again. For a removal it still counts as done.

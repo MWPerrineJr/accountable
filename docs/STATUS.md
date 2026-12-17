@@ -103,14 +103,14 @@ Either way, Render then deploys each push to the branch once CI passes. On the f
 Do these at once, from another device:
 
 1. **A sales rep's laptop:** a manager opens People and chooses Reset password for that person. The laptop's open pages stop working within seconds. Give them the temporary password in person or by phone, not by email: the laptop may have their mailbox open.
-2. **A manager's own laptop:** sign in on another device, open People and choose Change password. That signs out every other device. Or ask another manager to reset you. If Change password says an authenticator app was added, the laptop is still signed in: go straight to "An authenticator app was added" under "If something goes wrong", below.
+2. **A manager's own laptop:** sign in on another device, open People and choose Change password. That signs out every other device. Or ask another manager to reset you. If Change password says an authenticator app was added, the laptop is still signed in: do "An authenticator app was added" under "If something goes wrong", below, then come back here for step 3.
 3. **Sign out of these on every device.** Each is a way round Accountable:
    - the mailbox and the Supabase dashboard, because a recovery email from Supabase, or the dashboard itself, can change a password;
    - Render's dashboard, because it holds the secret key;
-   - GitHub, because Render deploys every push to its branch, so a laptop signed in to GitHub can publish code that reads the secret key. In GitHub's settings, revoke its access tokens and SSH keys too, because they work without signing in.
+   - GitHub, because Render deploys every push to its branch, so a laptop signed in to GitHub can publish code that reads the secret key. In GitHub's settings, revoke its access tokens and SSH keys too, because they work without signing in. Do the same for any access tokens or API keys you made in Supabase or Render.
 
    Then turn on two-step verification for GitHub and Render, if it isn't on already.
-4. **If this project was on the laptop, or the laptop was signed in to Supabase, Render or GitHub,** someone may have the secret key and the database password. Your `.env` holds both. In Supabase, make a new secret key, delete the old one, and reset the database password. Then put the new ones in your own `.env` and in Render, where you choose "Save and deploy".
+4. **If this project was on the laptop, or the laptop was signed in to Supabase, Render or GitHub,** someone may have the secret key and the database password. First check that the latest commits on GitHub are yours, because Render would give the new key to whatever code is there. Your `.env` holds both. In Supabase, make a new secret key, delete the old one, and reset the database password. Then put the new ones in your own `.env` and in Render, where you choose "Save and deploy".
 
 Until the reset or the change of password, whoever has the laptop can see and edit records. They can't change people or passwords, because each change asks for the password again, and five wrong ones sign the laptop out.
 
@@ -126,13 +126,13 @@ To be ready for it:
 - **You forgot your password.** A manager opens People and chooses Reset password for you. If you're the only manager, see "If the only manager is locked out", below.
 - **You changed your password and got no answer.** The new one may already work, so try it first. Where Accountable asks for the current or temporary password, give the new one there too. Five wrong ones in a row sign you out.
 - **A reset or a removal says "Couldn't reach the sign-in service."** Do it again until it works. Until then the person isn't cut off, even if their password has already stopped working.
-- **A reset says "This person's sign-in is gone."** Someone deleted it in Supabase, so trying again won't help. On the People page, choose Remove for that person. Then add them again with the same email.
+- **A reset says "This person's sign-in is gone."** Someone deleted it in Supabase, so trying again won't help. On the People page, choose Remove for that person. Then add them again with the same email and role.
 - **An add failed, and trying again says the email already has a sign-in.** If the person isn't listed on the People page, the first try left half of it behind. In Supabase, under Authentication, Users, delete that email. Then add them again.
 - **You missed a temporary password.** Choose Reset password for that person. It gives a new one.
 - **An authenticator app was added.** The message says "An authenticator app was added to this sign-in, so the password can't be changed." Supabase refuses every change of password on that sign-in from now on, so it needs replacing. If its owner didn't add the app, someone with a laptop that's still signed in may have. Do these in order:
-  1. **A manager who sees this in Change password:** cut the laptop off first. Type a wrong current password, with any new password twice, and choose Save. Do it five times in a row. That signs you out everywhere, the laptop included. Your password stays the same, so you can sign in again. **Someone who sees this in Choose your password** can skip this: their reset already cut the laptop off.
+  1. **A manager who sees this in Change password:** cut the laptop off first. Type a wrong current password, and any new password of 8 characters or more, twice, and choose Save. Each try should say "Wrong password." If it says anything else, it didn't count. The fifth in a row signs you out everywhere, the laptop included. Your password stays the same, so you can sign in again. **Someone who sees this in Choose your password** can skip this: their reset already cut the laptop off.
   2. In Supabase, check that the authenticator app is turned off (step 4 of "Set it up"), so that it can't happen again. That doesn't take away the one already there.
-  3. A manager opens People, chooses Remove for that person, then adds them again with the same email. The new sign-in has no authenticator app. You can't remove yourself, so if it's your own, ask another manager. If you're the only manager, do "If the only manager is locked out" instead.
+  3. A manager opens People, chooses Remove for that person, then adds them again with the same email and role. The form starts on Sales rep, so change it for a manager. The new sign-in has no authenticator app. You can't remove yourself, so if it's your own, ask another manager. If you're the only manager, do "If the only manager is locked out" instead.
 
 ### If the only manager is locked out
 
@@ -308,20 +308,19 @@ From `docs/changes/manager-controls/`.
   - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
 - **To do:**
   - the check by hand against Supabase (plan Task 9, step 2). It runs this version against the shared data, so deploy soon after: the version on Render can't start again once that's done ("There's no going back", above);
-  - the harness improvements (step 3);
   - the deploy, when the user says so (step 4).
 
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.
 
-- **dark-mode:** the first screenshot baseline used the real clock, so time fields changed between runs. Freeze the browser clock in any screenshot comparison.
 - **dark-mode:** the dark checkpoint looked at still pages, so the dragged card's missing shadow was found later. At a visual checkpoint, also look at dragging, hover labels, dialogs and toasts.
 - **multi-user:** new tests for the board and forms passed before the code existed, because a change to TanStack Query's cache reaches the page a tick later. Use `arrive()` from `frontend/src/test/render.tsx`, and see each test fail first.
 - **multi-user:** a field's message from the server had nowhere to show, so a refused save looked like nothing happened. Give every `Field` an `error`.
 - **multi-user:** a by-hand script waited for "Required." and matched hidden text instead. Look at the screenshot as well, or find the message by its id.
-- **multi-user:** a test passed only because `frontend/dist` didn't exist on this computer. Point a test at its own folder, never at what a command may have left behind.
-- **dark-mode:** the agent ran `python3` instead of `uv run` for a one-off doc edit, which the user's global instructions forbid.
+- **manager-controls:** the plan listed the Supabase settings that had to be on, but not the one that had to be off: anyone signed in could add an authenticator app. For an outside service, list what a signed-in browser's own token can do there, and which settings start on.
+- **manager-controls:** the docs didn't say how Supabase's Auth server behaves, so the plan guessed until late. Its own server runs in a throwaway container: try it before writing the plan.
+- **manager-controls:** setup steps named dashboard pages from memory, and two names were wrong. Look them up in the service's docs, and say which the docs don't confirm.
 
 ## Where the build differs from the plan
 
