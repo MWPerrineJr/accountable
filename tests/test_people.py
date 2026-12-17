@@ -69,7 +69,7 @@ class FakeSignIns:
 
     def create(self, email: str, password: str) -> str:
         self._called("create", email, password)
-        return f"made-for-{email}"
+        return f"made-for-{email}"[:36]  # as long as a real one, and Postgres checks
 
     def set_password(self, auth_id: str, password: str) -> None:
         self._called("set_password", auth_id, password)
