@@ -8,7 +8,7 @@
 
 **Tech stack:** FastAPI, SQLAlchemy Core, Alembic, `urllib` from the standard library, React, TanStack Query, React Hook Form.
 
-**Spec:** `docs/changes/people/intent.md`, and `docs/spec.md` once Task 1 has updated it.
+**Spec:** `docs/changes/manager-controls/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
 ## Global constraints
 
@@ -20,9 +20,9 @@
 - A typed password is never stored, logged, or repeated in an answer.
 - Roles are `manager` and `rep`, shown as "Manager" and "Sales rep".
 - A chosen password has at least 8 characters. A temporary one looks like `Kf7m-Qz3p-Wn8x`.
-- Routes read and write through `db.Conn`, like the others. The person's password is checked **before** that, in a dependency, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's called **last** in the route, so if it fails the database change is undone.
+- Routes read and write through `db.Conn`, like the others. The person's password is checked **before** that, in a dependency, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's called **last** in the route, so if it fails the database change is undone. Adding someone is the one exception: the row needs the id Supabase gives, so the route checks everything it can, calls `create`, then inserts the row.
 - Follow `docs/STANDARDS.md`. Colors come only from the tokens. Load the `brand` skill before any UI work.
-- Each task ends with `npm run check:quick` passing and a commit. Committing needs the user's go-ahead for this plan.
+- Each task ends with `npm run check:quick` passing and a commit. The user has approved committing on this branch. Pushing, merging and anything that reaches Supabase still need asking.
 
 ## Review focus
 
@@ -102,9 +102,9 @@ Each has a test in the task named.
   - `test_reading_does_not_count` in `test_changes.py` still passes unchanged: adding the row must not call `record_change`.
 - [ ] **Step 2:** Run them. They fail.
 - [ ] **Step 3:** Write the migration. It also turns on row-level security for `people`, following `0004`, with its own `SECURED_TABLES`.
-- [ ] **Step 4:** Implement in `auth.py`. Look the person up by the token's `sub`. If there's no row, insert one in a transaction of its own, and on `IntegrityError` read again, because another request got there first. Refuse a token whose `iat` is before `signed_out_at` (both in UTC), or missing, unless its `session_id` is `kept_session`. In local mode the same path runs with `LOCAL_AUTH_ID` and `LOCAL_EMAIL`, with `LOCAL_EMAIL` as the manager's email. Local mode has no token, so it skips the `signed_out_at` check.
+- [ ] **Step 4:** Implement in `auth.py`. Look the person up by the token's `sub`. If there's no row, insert one in a transaction of its own, and on `IntegrityError` read again, because another request got there first. Refuse a token whose `iat` is before `signed_out_at` (both in UTC), or missing, unless its `session_id` is `kept_session`. An empty `kept_session` or a token with no `session_id` never counts as a match. In local mode the same path runs with `LOCAL_AUTH_ID` and `LOCAL_EMAIL`, with `LOCAL_EMAIL` as the manager's email. Local mode has no token, so it skips the `signed_out_at` check.
 - [ ] **Step 5:** In `main.py`, the `/api` router depends on `signed_in_person`, so no route can be open by mistake. Give every feature router but the one in Task 6 `current_person` as well, and the catch-all and `/health` too.
-- [ ] **Step 6:** All backend tests pass, also on Postgres (`docs/STATUS.md` has the commands). Commit "Give everyone a role".
+- [ ] **Step 6:** All backend tests pass. The Postgres run (`docs/STATUS.md` has the commands) needs Docker: if it isn't running, say so, and Task 9 does it. Commit "Give everyone a role".
 
 ### Task 4: Talking to Supabase
 
@@ -163,7 +163,13 @@ def temporary_password() -> str
 - wrong: `wrong_passwords` goes up by one, and a 422 says "Wrong password." under `field`;
 - the fifth wrong one in a row (`MAX_WRONG_PASSWORDS = 5`): sets `signed_out_at`, clears `kept_session`, sets the count to 0, calls `sign_out_everywhere`, and answers 401.
 
-It saves in a transaction of its own, because the request's is undone when it's refused.
+It saves in a transaction of its own, because the request's is undone when it's refused. Also:
+- a missing or blank password is a 422 "Required." under `field`. It isn't a guess, so it isn't counted or sent to Supabase;
+- the count goes up in a single `UPDATE`, so guesses sent together are all counted;
+- a right password is still refused with a 401 if the person was signed out while it was being checked;
+- if `sign_out_everywhere` fails, the answer is still the 401: `signed_out_at` is already saved.
+
+`your_password` travels in the same flat body as the other fields. FastAPI nests the fields under their parameter names when a dependency and a route each declare a body, so the dependency reads it from the request itself. List `confirmed_manager` before `conn` in each route, because FastAPI runs dependencies in that order and the password check must come before `db.Conn` locks anything.
 
 | Route | Body | Answer |
 | --- | --- | --- |
@@ -190,19 +196,19 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - with the fake failing, an add, a reset and a removal each give a 503 and leave the table as it was.
 - [ ] **Step 2:** Run them. They fail.
 - [ ] **Step 3:** Implement. `db.Conn` has already locked the row in `changes`, so a count of managers made inside the route can't be out of date. Turn a `SignInError` with a field into `FieldErrors`, and one without into a 503.
-- [ ] **Step 4:** They pass, on SQLite and Postgres. Commit "Let managers add, edit, reset and remove people".
+- [ ] **Step 4:** They pass. The Postgres run is as in Task 3. Commit "Let managers add, edit, reset and remove people".
 
 ### Task 6: Choosing a password
 
 **Files:** modify `backend/people.py`, `backend/schemas.py`, `backend/main.py`, `tests/test_people.py`.
 
-**Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. It calls `confirm_password(person, current_password, "current_password")`, then sets `must_change_password` to false, `signed_out_at` to now and `kept_session` to this session, then calls `choose_password`.
+**Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. A dependency calls `confirm_password(person, current_password, "current_password")` before `db.Conn`, as in Task 5. The route then sets `must_change_password` to false, `signed_out_at` to now and `kept_session` to this session, then calls `choose_password`.
 
 - [ ] **Step 1: Write the failing tests:**
   - someone who must choose gets a 403 "Choose your own password first." from every route in `api_routes()` but these two;
   - after `POST /me/password` the flag is off, `/api/deals` answers with the same token, and the fake was given the person's own token;
   - a token from another of their sessions is refused straight afterwards;
-  - a missing or wrong `current_password` gives a 422 under it, changes nothing, and counts towards the five;
+  - a missing or wrong `current_password` gives a 422 under it and changes nothing, and a wrong one counts towards the five;
   - 7 characters gives a 422 "Use at least 8 characters." under `password`;
   - `same_password` gives its message under `password`, and the flag stays on;
   - it works the same for someone who doesn't have to choose.
@@ -227,7 +233,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - once `/me` has been read, a later failure leaves the page as it is.
 - [ ] **Step 2:** Run `npm run test:frontend`. They fail.
 - [ ] **Step 3:** Implement with `SignInPanel`, `SignInMessage` and `Field`. First "Temporary password" (`autoComplete="current-password"`), then two boxes for the new one (`autoComplete="new-password"`). Put the three fields in `forms/PasswordFields.tsx`, because Task 8 uses them too. Add the line "At least 8 characters.", a "Save password" button and a Sign out link.
-- [ ] **Step 4:** They pass. Commit "Add the Choose your password screen".
+- [ ] **Step 4:** They pass, and so does `npm run test:e2e`, because `MeGate` now sits in front of every page. Commit "Add the Choose your password screen".
 
 ### Task 8: The People page
 
@@ -258,7 +264,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
-- [ ] **Step 3:** Review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`.
+- [ ] **Step 3:** Run the backend tests on Postgres. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`.
 - [ ] **Step 4: Deploy, only when the user says so.** **Before** merging, add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` by hand in Render, under Environment. Render asks for `sync: false` settings only when a service is first made, so it won't ask for these. Without them the new version won't start.
 
 ## Success criteria and where they're met
