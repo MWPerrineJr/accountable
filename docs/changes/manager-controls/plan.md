@@ -20,7 +20,7 @@
 - A typed password is never stored, logged, or repeated in an answer.
 - Roles are `manager` and `rep`, shown as "Manager" and "Sales rep".
 - A chosen password has at least 8 characters. A temporary one looks like `Kf7m-Qz3p-Wn8x`.
-- Routes read and write through `db.Conn`, like the others. The person's password is checked **before** that, in a dependency, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's called **last** in the route, so if it fails the database change is undone. Adding someone is the one exception: the row needs the id Supabase gives, so the route checks everything it can, calls `create`, then inserts the row.
+- Routes read and write through `db.Conn`, like the others. The person's password is checked **before** that, in a dependency, so a slow answer doesn't hold up other people's saves. Where Supabase is then asked to change something, it's called **last** in the route, so if it fails the database change is undone. Adding someone is the one exception: the row needs the id Supabase gives, so the route checks everything it can, calls `create`, then inserts the row. `signed_out_at` is also set after Supabase has answered, never before: a laptop that renews its sign-in while a reset is running would otherwise get a token that looks later than the reset.
 - Follow `docs/STANDARDS.md`. Colors come only from the tokens. Load the `brand` skill before any UI work.
 - Each task ends with `npm run check:quick` passing and a commit. The user has approved committing on this branch. Pushing, merging and anything that reaches Supabase still need asking.
 
@@ -152,7 +152,7 @@ def temporary_password() -> str
 
 ### Task 5: Managing people
 
-**Files:** create `backend/people.py` and `tests/test_people.py`. Modify `backend/schemas.py` and `backend/main.py`.
+**Files:** create `backend/people.py` and `tests/test_people.py`. Modify `backend/schemas.py` and `backend/main.py`. Also widen `people.email` to String(320), the longest an email can be, in `backend/tables.py` and migration `0005`, which no shared database has run yet. A longer one in an add gets "Enter an email address."
 
 **Consumes:** `auth.manager`, `sign_ins.client()`, `sign_ins.temporary_password()`, `SignInError`.
 
@@ -167,7 +167,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 - a missing or blank password is a 422 "Required." under `field`. It isn't a guess, so it isn't counted or sent to Supabase;
 - the count goes up in a single `UPDATE`, so guesses sent together are all counted;
 - a right password is still refused with a 401 if the person was signed out while it was being checked;
-- if `sign_out_everywhere` fails, the answer is still the 401: `signed_out_at` is already saved.
+- `signed_out_at` is saved before `sign_out_everywhere` is called, so guessing stops at once, and again after it answers, so a sign-in renewed meanwhile is refused too. If the call fails, the answer is still the 401.
 
 `your_password` travels in the same flat body as the other fields. FastAPI nests the fields under their parameter names when a dependency and a route each declare a body, so the dependency reads it from the request itself. List `confirmed_manager` before `conn` in each route, because FastAPI runs dependencies in that order and the password check must come before `db.Conn` locks anything.
 
@@ -188,6 +188,8 @@ It saves in a transaction of its own, because the request's is undone when it's 
   - `" Sam@Example.com "` is saved as `sam@example.com`, and `"sam"` gives a 422 "Enter an email address." under `email`;
   - a repeated email gives a 422 under `email` with Task 4's message;
   - both answers with a password carry `Cache-Control: no-store`, and nothing logged (`caplog`) contains it;
+  - a manager who must still choose a password gets the 403 "Choose your own password first." from `GET /people`;
+  - a token issued while the fake's `set_password` is still running is refused once the reset is done. The same goes for `sign_out_everywhere`;
   - a reset sets `must_change_password` and `signed_out_at`, and clears `kept_session`. Resetting yourself gives a 409 "Use Change password for your own.", because the sign-out would take the temporary password off the screen;
   - a removal sets `removed_at`, and the person is gone from the list and refused on their next request;
   - removing yourself, or changing your own role, gives a 409 "You can't remove yourself or change your own role. Another manager can.", and changing your own name works;
@@ -202,7 +204,7 @@ It saves in a transaction of its own, because the request's is undone when it's 
 
 **Files:** modify `backend/people.py`, `backend/schemas.py`, `backend/main.py`, `tests/test_people.py`.
 
-**Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. A dependency calls `confirm_password(person, current_password, "current_password")` before `db.Conn`, as in Task 5. The route then sets `must_change_password` to false, `signed_out_at` to now and `kept_session` to this session, then calls `choose_password`.
+**Produces:** a second router, `people.own_router`, open to someone who must still choose: `GET /me` → `PersonRow`, and `POST /me/password` with `{current_password, password}` → 204. It serves both the first choice and Change password. A dependency calls `confirm_password(person, current_password, "current_password")` before `db.Conn`, as in Task 5. The route then sets `must_change_password` to false and `kept_session` to this session, calls `choose_password`, and sets `signed_out_at` once that has answered.
 
 - [ ] **Step 1: Write the failing tests:**
   - someone who must choose gets a 403 "Choose your own password first." from every route in `api_routes()` but these two;
