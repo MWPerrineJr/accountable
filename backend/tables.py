@@ -15,10 +15,13 @@ metadata = MetaData()
 
 
 def bookkeeping_columns() -> list[Column]:
-    """Columns every record table has: timestamps and the soft-delete stamp."""
+    """Columns every record table has: when and by whom (who.py), and the soft-delete stamp."""
     return [
         Column("created_at", DateTime, nullable=False),
         Column("updated_at", DateTime, nullable=False),
+        # Empty when it isn't known who it was: a record from before this was kept.
+        Column("created_by_id", Integer, ForeignKey("people.id")),
+        Column("updated_by_id", Integer, ForeignKey("people.id")),
         Column("deleted_at", DateTime, index=True),
         Column("deletion_id", Integer, ForeignKey("deletions.id"), index=True),
     ]
@@ -33,6 +36,7 @@ deletions = Table(
     Column("label", String(200), nullable=False),
     Column("summary", String(200), nullable=False),
     Column("deleted_at", DateTime, nullable=False, index=True),
+    Column("deleted_by_id", Integer, ForeignKey("people.id")),
 )
 
 # One row, whose number goes up with every save, so open pages know when to reload.

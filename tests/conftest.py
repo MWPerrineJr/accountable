@@ -218,9 +218,31 @@ def all_people() -> list[Row]:
         return list(conn.execute(select(tables.people).order_by(tables.people.c.id)))
 
 
+def someone(conn: Connection) -> int:
+    """Who the tests below save as: local mode's made-up user, added if they're not there yet."""
+    made_up = select(tables.people.c.id).where(tables.people.c.auth_id == auth.LOCAL_AUTH_ID)
+    found = conn.execute(made_up).scalar()
+    if found is not None:
+        return found
+    now = db.utc_now()
+    row = {
+        "auth_id": auth.LOCAL_AUTH_ID,
+        "email": auth.LOCAL_EMAIL,
+        "role": "manager",
+        "must_change_password": False,
+        "created_at": now,
+        "updated_at": now,
+    }
+    return conn.execute(
+        tables.people.insert().values(row).returning(tables.people.c.id)
+    ).scalar_one()
+
+
 def make_org(conn: Connection, **fields) -> int:
     fields.setdefault("name", f"Org {next(_names)}")
-    organization_id = organizations.create_organization(conn, OrganizationCreate(**fields))
+    organization_id = organizations.create_organization(
+        conn, OrganizationCreate(**fields), someone(conn)
+    )
     conn.commit()
     return organization_id
 
@@ -229,7 +251,7 @@ def make_contact(conn: Connection, organization_id: int | None = None, **fields)
     fields.setdefault("name", f"Contact {next(_names)}")
     organization_id = organization_id or make_org(conn)
     contact_id = contacts.create_contact(
-        conn, ContactCreate(organization_id=organization_id, **fields)
+        conn, ContactCreate(organization_id=organization_id, **fields), someone(conn)
     )
     conn.commit()
     return contact_id
@@ -254,6 +276,7 @@ def make_deal(
         conn,
         DealCreate(organization_id=organization_id, contact_id=contact_id, **fields),
         today,
+        someone(conn),
     )
     if created_at is not None:
         conn.execute(
@@ -268,7 +291,9 @@ def make_deal(
 def make_activity(conn: Connection, **fields) -> int:
     fields.setdefault("type", "note")
     fields.setdefault("description", f"Activity {next(_names)}")
-    activity_id = activities.create_activity(conn, ActivityCreate(**fields), Clock(None))
+    activity_id = activities.create_activity(
+        conn, ActivityCreate(**fields), Clock(None), someone(conn)
+    )
     conn.commit()
     return activity_id
 

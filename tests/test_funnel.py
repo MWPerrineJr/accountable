@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, timedelta
 
-from conftest import make_contact, make_deal, make_org
+from conftest import make_contact, make_deal, make_org, someone
 
 from backend.clock import Clock
 from backend.crm import deals, reports
@@ -36,7 +36,7 @@ def build(conn, today) -> None:
     deal("negotiation", 30_000, date(2026, 12, 1))
     deal("won", 40_000, date(2026, 12, 31))
     lost = deal("proposal", 50_000, date(2026, 10, 20))
-    deals.move_deal(conn, lost, DealMove(stage="lost", index=0), today)
+    deals.move_deal(conn, lost, DealMove(stage="lost", index=0), today, someone(conn))
     deal("won", 99_000, date(2026, 9, 30))  # outside the range
     deal("new", 99_000, date(2027, 1, 1))  # outside the range
 

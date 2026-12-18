@@ -93,6 +93,15 @@ class Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class WhoAndWhen(BaseModel):
+    """Base for a record page's answer: who added and last changed it, where it's known (R37)."""
+
+    created_at: datetime
+    created_by: str | None
+    updated_at: datetime
+    updated_by: str | None
+
+
 class Edit(Request):
     """Base for edits: the fields to change, and what the form saw when it opened."""
 

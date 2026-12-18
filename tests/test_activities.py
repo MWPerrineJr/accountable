@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from conftest import make_activity, make_contact, make_deal, make_org
+from conftest import make_activity, make_contact, make_deal, make_org, someone
 
 from backend.crm import activities, deals
 from backend.crm.schemas import DealMove, DealUpdate
@@ -56,7 +56,7 @@ def test_a_deal_activity_shows_on_its_main_contact_and_follows_a_new_one(conn, t
     assert timeline_of_contact(conn, first) == ["Demo booked"]
     assert timeline_of_contact(conn, second) == []
 
-    deals.update_deal(conn, deal_id, DealUpdate(contact_id=second), today)
+    deals.update_deal(conn, deal_id, DealUpdate(contact_id=second), today, someone(conn))
     assert timeline_of_contact(conn, first) == []
     assert timeline_of_contact(conn, second) == ["Demo booked"]
 
@@ -77,7 +77,7 @@ def test_newest_first(conn) -> None:
 
 def test_deal_page_timeline_has_its_stage_changes(conn, client, today) -> None:
     deal_id = make_deal(conn, stage="proposal")
-    deals.move_deal(conn, deal_id, DealMove(stage="negotiation", index=0), today)
+    deals.move_deal(conn, deal_id, DealMove(stage="negotiation", index=0), today, someone(conn))
     conn.commit()
     timeline = client.get(f"/api/deals/{deal_id}").json()["timeline"]
     assert [(a["type"], a["description"]) for a in timeline] == [
@@ -100,7 +100,7 @@ def test_marking_done_and_editing(conn, client) -> None:
 
 def test_stage_change_entries_refuse_edit_and_delete(conn, client, today) -> None:
     deal_id = make_deal(conn, stage="new")
-    deals.move_deal(conn, deal_id, DealMove(stage="qualified", index=0), today)
+    deals.move_deal(conn, deal_id, DealMove(stage="qualified", index=0), today, someone(conn))
     conn.commit()
     entry = client.get(f"/api/deals/{deal_id}").json()["timeline"][0]
     response = client.patch(f"/api/activities/{entry['id']}", json={"description": "Changed"})

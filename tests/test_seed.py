@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 
 import pytest
-from conftest import make_deal, sqlite_only
+from conftest import make_deal, someone, sqlite_only
 from sqlalchemy import select
 
 from backend import db, seed
@@ -89,7 +89,7 @@ def test_dates_are_relative_to_the_day_it_is_made(conn, today) -> None:
 
 
 def test_reseeding_empties_recently_deleted(conn, today) -> None:
-    deletions.delete_record(conn, "deal", make_deal(conn), NOW)
+    deletions.delete_record(conn, "deal", make_deal(conn), NOW, someone(conn))
     seed.fill(conn, "sample", today)
     assert deletions.list_deletions(conn, NOW) == []
 

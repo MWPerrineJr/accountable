@@ -217,6 +217,10 @@ def current_person(person: Annotated[Person, Depends(signed_in_person)]) -> Pers
     return person
 
 
+# For a route that saves something, to say who did (who.py).
+CurrentPerson = Annotated[Person, Depends(current_person)]
+
+
 def manager(person: Annotated[Person, Depends(current_person)]) -> Person:
     """FastAPI dependency: the signed-in person, who must be a manager (R33)."""
     if person.role != MANAGER_ROLE:

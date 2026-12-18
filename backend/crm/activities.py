@@ -7,7 +7,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Select, func, or_, select, update
 from sqlalchemy.engine import Connection
 
-from backend import db
+from backend import db, who
+from backend.auth import CurrentPerson
 from backend.clock import BrowserClock, Clock
 from backend.crm import stages
 from backend.crm.schemas import ActivityCreate, ActivityRow, ActivityUpdate
@@ -46,6 +47,7 @@ def select_activity_rows() -> Select:
             live_activities.c.from_stage,
             live_activities.c.to_stage,
             live_activities.c.updated_at,
+            who.name_of(live_activities.c.created_by_id).label("created_by"),
         )
         .select_from(live_activities)
         .outerjoin(live_contacts, live_contacts.c.id == live_activities.c.contact_id)
@@ -95,20 +97,21 @@ def get_activity(conn: Connection, activity_id: int) -> dict:
     return dict(row._mapping)
 
 
-def add_stage_change(conn: Connection, deal_id: int, from_stage: str, to_stage: str) -> None:
+def add_stage_change(
+    conn: Connection, deal_id: int, from_stage: str, to_stage: str, person_id: int
+) -> None:
     """Add the entry a stage change leaves on its deal's timeline."""
-    now = db.utc_now()
+    stamps = who.added(person_id)
     conn.execute(
         activities.insert().values(
             deal_id=deal_id,
             type="stage_change",
             description=f"Moved from {stages.LABELS[from_stage]} to {stages.LABELS[to_stage]}",
-            occurred_at=now,
+            occurred_at=stamps["created_at"],
             done=False,
             from_stage=from_stage,
             to_stage=to_stage,
-            created_at=now,
-            updated_at=now,
+            **stamps,
         )
     )
 
@@ -119,19 +122,19 @@ def _check_record(conn: Connection, table: Any, record_id: int, field: str) -> N
         raise FieldErrors({field: "That record doesn't exist."})
 
 
-def create_activity(conn: Connection, data: ActivityCreate, clock: Clock) -> int:
+def create_activity(conn: Connection, data: ActivityCreate, clock: Clock, person_id: int) -> int:
     """Log an activity on a contact or a deal and return its id."""
     if data.contact_id is not None:
         _check_record(conn, contacts, data.contact_id, "contact_id")
     if data.deal_id is not None:
         _check_record(conn, deals, data.deal_id, "deal_id")
-    now = db.utc_now()
+    stamps = who.added(person_id)
     values = data.model_dump()
-    values["occurred_at"] = occurred_at_utc(data.occurred_at, clock) if data.occurred_at else now
+    values["occurred_at"] = (
+        occurred_at_utc(data.occurred_at, clock) if data.occurred_at else stamps["created_at"]
+    )
     return conn.execute(
-        activities.insert()
-        .values(**values, created_at=now, updated_at=now)
-        .returning(activities.c.id)
+        activities.insert().values(**values, **stamps).returning(activities.c.id)
     ).scalar_one()
 
 
@@ -152,7 +155,9 @@ def get_editable(conn: Connection, activity_id: int) -> Any:
     return row
 
 
-def update_activity(conn: Connection, activity_id: int, data: ActivityUpdate, clock: Clock) -> None:
+def update_activity(
+    conn: Connection, activity_id: int, data: ActivityUpdate, clock: Clock, person_id: int
+) -> None:
     """Edit an activity or mark its follow-up done."""
     current = get_editable(conn, activity_id)
     check_unchanged(data.seen_updated_at, current.updated_at, "activity")
@@ -165,13 +170,15 @@ def update_activity(conn: Connection, activity_id: int, data: ActivityUpdate, cl
     conn.execute(
         update(activities)
         .where(activities.c.id == activity_id)
-        .values(**changes, updated_at=db.utc_now())
+        .values(**changes, **who.changed(person_id))
     )
 
 
 @router.post("/activities", response_model=ActivityRow, status_code=201)
-def create_route(data: ActivityCreate, clock: BrowserClock, conn: db.Conn) -> dict:
-    return get_activity(conn, create_activity(conn, data, clock))
+def create_route(
+    data: ActivityCreate, clock: BrowserClock, person: CurrentPerson, conn: db.Conn
+) -> dict:
+    return get_activity(conn, create_activity(conn, data, clock, person.id))
 
 
 @router.patch("/activities/{activity_id}", response_model=ActivityRow)
@@ -179,7 +186,8 @@ def update_route(
     activity_id: int,
     data: ActivityUpdate,
     clock: BrowserClock,
+    person: CurrentPerson,
     conn: db.Conn,
 ) -> dict:
-    update_activity(conn, activity_id, data, clock)
+    update_activity(conn, activity_id, data, clock, person.id)
     return get_activity(conn, activity_id)

@@ -63,10 +63,10 @@ Each has a test in the task named.
 
 **Produces:** `created_by_id` and `updated_by_id` on every table that uses `bookkeeping_columns()`, and `deletions.deleted_by_id`. Each is an Integer that may be empty, with a foreign key to `people.id`.
 
-- [ ] **Step 1: Write the failing test,** `test_upgrading_keeps_every_record_and_link`. Migrate a blank database to `0005`. Add an organization, a contact at it, a deal, an activity and a deletion. Migrate to head: every row is there with the same values, the new columns are empty, and on SQLite `PRAGMA foreign_key_check` returns nothing. Downgrade to `0005`: the rows are still there.
-- [ ] **Step 2:** Run `uv run pytest tests/test_who.py`. It fails, because the columns don't exist.
-- [ ] **Step 3:** Write the migration as plain SQL, the same for both databases: `ALTER TABLE <table> ADD COLUMN <column> INTEGER REFERENCES people (id)`, and `DROP COLUMN` to undo it. Don't use Alembic's `add_column` or batch mode. Both were tried on a copy of the sample data: `add_column` can't add a link on SQLite, and batch mode rebuilds the table, which fails with "FOREIGN KEY constraint failed". The plain SQL kept every row.
-- [ ] **Step 4:** Add the columns to `tables.py`. All backend tests pass, `test_clock.py`'s downgrade to `0001` included.
+- [x] **Step 1: Write the failing test,** `test_upgrading_keeps_every_record_and_link`. Migrate a blank database to `0005`. Add an organization, a contact at it, a deal, an activity and a deletion. Migrate to head: every row is there with the same values, the new columns are empty, and on SQLite `PRAGMA foreign_key_check` returns nothing. Downgrade to `0005`: the rows are still there.
+- [x] **Step 2:** Run `uv run pytest tests/test_who.py`. It fails, because the columns don't exist.
+- [x] **Step 3:** Write the migration as plain SQL, the same for both databases: `ALTER TABLE <table> ADD COLUMN <column> INTEGER REFERENCES people (id)`, and `DROP COLUMN` to undo it. Don't use Alembic's `add_column` or batch mode. Both were tried on a copy of the sample data: `add_column` can't add a link on SQLite, and batch mode rebuilds the table, which fails with "FOREIGN KEY constraint failed". The plain SQL kept every row.
+- [x] **Step 4:** Add the columns to `tables.py`. All backend tests pass, `test_clock.py`'s downgrade to `0001` included.
 
 ### Task 3: Save and return who
 
@@ -76,11 +76,12 @@ Each has a test in the task named.
 - `who.added(person_id: int) -> dict`: `created_at` and `updated_at` (the same moment), `created_by_id` and `updated_by_id`.
 - `who.changed(person_id: int) -> dict`: `updated_at` and `updated_by_id`.
 - `who.name_of(column) -> ScalarSelect`: the person's name, or their email if it's blank, or nothing.
+- `who.who_and_when(conn, table, record_id) -> dict`: both times and both names, for a record's own page. The lists don't show names, so they don't look them up.
 - `auth.CurrentPerson = Annotated[Person, Depends(current_person)]`.
 - The functions that create, update, move or delete a record, and `add_stage_change`, take a required `person_id: int`.
 - `created_at`, `created_by` and `updated_by` (a name or nothing) on the organization, contact and deal pages' answers. `created_by` on each activity. `deleted_by` on each deletion. The table lists stay as they are.
 
-- [ ] **Step 1: Write the failing tests,** as Mia and Sam in shared mode. For each kind of record, Mia adds and Sam changes:
+- [x] **Step 1: Write the failing tests,** as Mia and Sam in shared mode. For each kind of record, Mia adds and Sam changes:
   - `test_adding_names_the_person`: `created_by` and `updated_by` are both "Mia Cole", and `created_at == updated_at`.
   - `test_changing_names_the_second_person`: `created_by` stays "Mia Cole", and `updated_by` is "Sam Ortiz".
   - `test_what_is_sent_cannot_name_someone_else`: `created_by_id` in the body never changes who is stored.
@@ -89,10 +90,10 @@ Each has a test in the task named.
   - `test_a_delete_names_the_person`, and `test_undo_leaves_who_changed_it_alone`.
   - `test_a_removed_person_keeps_their_name`, and `test_no_name_shows_the_email`.
   - `test_an_old_record_has_no_names`: with the columns empty, the answers have `null` and nothing fails.
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Implement. In `conftest.py`, the record makers save as local mode's made-up user, adding their row if it isn't there.
-- [ ] **Step 4:** The sample data stays without names. In the shared database it's made before anyone has signed in, and made-up people would appear on the People page.
-- [ ] **Step 5:** All backend tests pass, the speed tests included.
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Implement. In `conftest.py`, the record makers save as local mode's made-up user, adding their row if it isn't there.
+- [x] **Step 4:** The sample data stays without names. In the shared database it's made before anyone has signed in, and made-up people would appear on the People page.
+- [x] **Step 5:** All backend tests pass, the speed tests included.
 
 ### Task 4: Show it
 

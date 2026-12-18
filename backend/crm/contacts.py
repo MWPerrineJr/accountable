@@ -6,7 +6,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Select, select, update
 from sqlalchemy.engine import Connection
 
-from backend import db
+from backend import db, who
+from backend.auth import CurrentPerson
 from backend.clock import BrowserClock
 from backend.crm import activities as activity_rules
 from backend.crm import deals as deal_rules
@@ -66,18 +67,17 @@ def check_organization(conn: Connection, organization_id: int | None) -> None:
         raise FieldErrors({"organization_id": "Choose an organization."})
 
 
-def create_contact(conn: Connection, data: ContactCreate) -> int:
+def create_contact(conn: Connection, data: ContactCreate, person_id: int) -> int:
     """Add a contact and return its id."""
     check_organization(conn, data.organization_id)
-    now = db.utc_now()
     return conn.execute(
         contacts.insert()
-        .values(**data.model_dump(), created_at=now, updated_at=now)
+        .values(**data.model_dump(), **who.added(person_id))
         .returning(contacts.c.id)
     ).scalar_one()
 
 
-def update_contact(conn: Connection, contact_id: int, data: ContactUpdate) -> None:
+def update_contact(conn: Connection, contact_id: int, data: ContactUpdate, person_id: int) -> None:
     """Change a contact's fields. Their existing deals keep them if they change organization."""
     current = get_contact(conn, contact_id)
     check_unchanged(data.seen_updated_at, current["updated_at"], "contact")
@@ -90,7 +90,7 @@ def update_contact(conn: Connection, contact_id: int, data: ContactUpdate) -> No
     conn.execute(
         update(contacts)
         .where(contacts.c.id == contact_id)
-        .values(**changes, updated_at=db.utc_now())
+        .values(**changes, **who.changed(person_id))
     )
 
 
@@ -101,18 +101,20 @@ def list_route(conn: db.Conn) -> list[dict]:
 
 @router.get("/contacts/{contact_id}", response_model=ContactDetail)
 def read_route(contact_id: int, clock: BrowserClock, conn: db.Conn) -> dict:
-    contact = get_contact(conn, contact_id)
+    contact = get_contact(conn, contact_id) | who.who_and_when(conn, contacts, contact_id)
     contact["deals"] = deal_rules.list_deals(conn, clock.today(), contact_id=contact_id)
     contact["timeline"] = activity_rules.timeline(conn, contact_id=contact_id)
     return contact
 
 
 @router.post("/contacts", response_model=ContactRow, status_code=201)
-def create_route(data: ContactCreate, conn: db.Conn) -> dict:
-    return get_contact(conn, create_contact(conn, data))
+def create_route(data: ContactCreate, person: CurrentPerson, conn: db.Conn) -> dict:
+    return get_contact(conn, create_contact(conn, data, person.id))
 
 
 @router.patch("/contacts/{contact_id}", response_model=ContactRow)
-def update_route(contact_id: int, data: ContactUpdate, conn: db.Conn) -> dict:
-    update_contact(conn, contact_id, data)
+def update_route(
+    contact_id: int, data: ContactUpdate, person: CurrentPerson, conn: db.Conn
+) -> dict:
+    update_contact(conn, contact_id, data, person.id)
     return get_contact(conn, contact_id)

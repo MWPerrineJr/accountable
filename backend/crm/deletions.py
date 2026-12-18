@@ -8,7 +8,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import Table, delete, or_, select, update
 from sqlalchemy.engine import Connection
 
-from backend import db
+from backend import db, who
+from backend.auth import CurrentPerson
 from backend.crm import activities as activity_rules
 from backend.crm.schemas import DeletePreview, DeletionRow, RecordType
 from backend.crm.tables import activities, contacts, deals, organizations
@@ -157,7 +158,9 @@ def preview(conn: Connection, record_type: str, record_id: int) -> dict:
     }
 
 
-def delete_record(conn: Connection, record_type: str, record_id: int, now: datetime) -> int:
+def delete_record(
+    conn: Connection, record_type: str, record_id: int, now: datetime, person_id: int
+) -> int:
     """Soft-delete a record and everything that goes with it, under one deletion. Returns its id."""
     if record_type == "activity":
         activity_rules.get_editable(conn, record_id)
@@ -175,6 +178,7 @@ def delete_record(conn: Connection, record_type: str, record_id: int, now: datet
             label=label,
             summary=summarize(taken, record_type),
             deleted_at=now,
+            deleted_by_id=person_id,
         )
         .returning(deletions.c.id)
     ).scalar_one()
@@ -287,7 +291,9 @@ def list_deletions(conn: Connection, now: datetime) -> list[dict]:
     Each also says whether its restore would be refused, so the page can say so up front.
     """
     rows = conn.execute(
-        select(deletions).order_by(deletions.c.deleted_at.desc(), deletions.c.id.desc())
+        select(deletions, who.name_of(deletions.c.deleted_by_id).label("deleted_by")).order_by(
+            deletions.c.deleted_at.desc(), deletions.c.id.desc()
+        )
     )
     return [
         {
@@ -321,9 +327,9 @@ def restore_route(deletion_id: int, conn: db.Conn) -> None:
 
 
 def _delete_route(record_type: str):  # type: ignore[no-untyped-def]
-    def route(record_id: int, conn: db.Conn) -> dict:
+    def route(record_id: int, person: CurrentPerson, conn: db.Conn) -> dict:
         now = db.utc_now()
-        return _deletion_row(conn, delete_record(conn, record_type, record_id, now), now)
+        return _deletion_row(conn, delete_record(conn, record_type, record_id, now, person.id), now)
 
     return route
 

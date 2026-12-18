@@ -17,6 +17,7 @@ from backend.schemas import (
     RequiredLongText,
     RequiredText,
     UtcMoment,
+    WhoAndWhen,
 )
 
 Stage = Literal["new", "qualified", "proposal", "negotiation", "won", "lost"]
@@ -196,6 +197,7 @@ class ActivityRow(BaseModel):
     organization_name: str | None
     from_stage: Stage | None
     to_stage: Stage | None
+    created_by: str | None
 
 
 # Record pages
@@ -206,9 +208,8 @@ class LinkedRecord(BaseModel):
     name: str
 
 
-class OrganizationDetail(BaseModel):
+class OrganizationDetail(WhoAndWhen):
     id: int
-    updated_at: datetime
     name: str
     website: str
     industry: str
@@ -217,12 +218,12 @@ class OrganizationDetail(BaseModel):
     deals: list[DealRow]
 
 
-class ContactDetail(ContactRow):
+class ContactDetail(ContactRow, WhoAndWhen):
     deals: list[DealRow]
     timeline: list[ActivityRow]
 
 
-class DealDetail(DealRow):
+class DealDetail(DealRow, WhoAndWhen):
     timeline: list[ActivityRow]
 
 
@@ -245,6 +246,7 @@ class DeletionRow(BaseModel):
     label: str
     summary: str
     deleted_at: datetime
+    deleted_by: str | None
     days_left: int
     blocked: str | None
 

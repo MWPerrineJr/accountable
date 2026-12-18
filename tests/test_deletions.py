@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
-from conftest import make_activity, make_contact, make_deal, make_org
+from conftest import make_activity, make_contact, make_deal, make_org, someone
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
@@ -72,7 +72,7 @@ def test_preview_names_only_the_first_few(conn) -> None:
 
 def test_organization_delete_takes_its_contacts_deals_and_activities(conn, book) -> None:
     before = everything_live(conn)
-    deletions.delete_record(conn, "organization", book["northwind"], NOW)
+    deletions.delete_record(conn, "organization", book["northwind"], NOW, someone(conn))
     after = everything_live(conn)
     assert before["organization"] - after["organization"] == {book["northwind"]}
     assert before["contact"] - after["contact"] == {book["ann"], book["bob"]}
@@ -82,7 +82,7 @@ def test_organization_delete_takes_its_contacts_deals_and_activities(conn, book)
 
 def test_contact_delete_takes_their_deals_and_activities(conn, book) -> None:
     before = everything_live(conn)
-    deletions.delete_record(conn, "contact", book["ann"], NOW)
+    deletions.delete_record(conn, "contact", book["ann"], NOW, someone(conn))
     after = everything_live(conn)
     assert before["organization"] == after["organization"]
     assert before["contact"] - after["contact"] == {book["ann"]}
@@ -91,9 +91,9 @@ def test_contact_delete_takes_their_deals_and_activities(conn, book) -> None:
 
 
 def test_deal_delete_takes_its_activities(conn, book, today) -> None:
-    deals.move_deal(conn, book["d2"], DealMove(stage="negotiation", index=0), today)
+    deals.move_deal(conn, book["d2"], DealMove(stage="negotiation", index=0), today, someone(conn))
     before = everything_live(conn)
-    deletions.delete_record(conn, "deal", book["d2"], NOW)
+    deletions.delete_record(conn, "deal", book["d2"], NOW, someone(conn))
     after = everything_live(conn)
     assert before["deal"] - after["deal"] == {book["d2"]}
     taken = before["activity"] - after["activity"]
@@ -103,39 +103,45 @@ def test_deal_delete_takes_its_activities(conn, book, today) -> None:
 
 def test_activity_delete_goes_alone(conn, book) -> None:
     before = everything_live(conn)
-    deletions.delete_record(conn, "activity", book["a_d1"], NOW)
+    deletions.delete_record(conn, "activity", book["a_d1"], NOW, someone(conn))
     after = everything_live(conn)
     assert before["activity"] - after["activity"] == {book["a_d1"]}
     assert before["deal"] == after["deal"]
 
 
 def test_summary_wording(conn, book) -> None:
-    deletion_id = deletions.delete_record(conn, "organization", book["northwind"], NOW)
+    deletion_id = deletions.delete_record(
+        conn, "organization", book["northwind"], NOW, someone(conn)
+    )
     row = deletions.list_deletions(conn, NOW)[0]
     assert row["id"] == deletion_id
     assert row["summary"] == "2 contacts, 2 deals and 3 activities"
     assert row["days_left"] == 30
-    deletions.delete_record(conn, "activity", book["a_d3"], NOW)
+    deletions.delete_record(conn, "activity", book["a_d3"], NOW, someone(conn))
     assert deletions.list_deletions(conn, NOW)[0]["summary"] == "Nothing else"
 
 
 def test_an_organization_delete_never_takes_another_organizations_deals(conn, book, today) -> None:
     # Cat moves to Northwind, but stays the main contact on Gamma at Contoso.
-    update_contact(conn, book["cat"], ContactUpdate(organization_id=book["northwind"]))
+    update_contact(
+        conn, book["cat"], ContactUpdate(organization_id=book["northwind"]), someone(conn)
+    )
     preview = deletions.preview(conn, "organization", book["northwind"])
     assert preview["blocked"] == (
         "Cat Diaz is the main contact on 1 deal at Contoso. Give it a new main contact first."
     )
     before = everything_live(conn)
     with pytest.raises(HTTPException) as refused:
-        deletions.delete_record(conn, "organization", book["northwind"], NOW)
+        deletions.delete_record(conn, "organization", book["northwind"], NOW, someone(conn))
     assert refused.value.status_code == 409
     assert "Cat Diaz" in refused.value.detail
     assert everything_live(conn) == before
 
 
 def test_blocked_delete_through_the_api(conn, client, book) -> None:
-    update_contact(conn, book["cat"], ContactUpdate(organization_id=book["northwind"]))
+    update_contact(
+        conn, book["cat"], ContactUpdate(organization_id=book["northwind"]), someone(conn)
+    )
     conn.commit()
     response = client.delete(f"/api/organizations/{book['northwind']}")
     assert response.status_code == 409
@@ -145,15 +151,17 @@ def test_blocked_delete_through_the_api(conn, client, book) -> None:
 
 def test_restore_brings_back_everything_with_links_history_and_places(conn, book, today) -> None:
     # Give Alpha some stage history and a place below another proposal.
-    deals.move_deal(conn, book["d1"], DealMove(stage="negotiation", index=0), today)
-    deals.move_deal(conn, book["d1"], DealMove(stage="proposal", index=1), today)
+    deals.move_deal(conn, book["d1"], DealMove(stage="negotiation", index=0), today, someone(conn))
+    deals.move_deal(conn, book["d1"], DealMove(stage="proposal", index=1), today, someone(conn))
     proposal_before = [d["id"] for d in deals.list_deals(conn, today, stage="proposal")]
     alpha_before = deals.get_deal(conn, book["d1"], today)
     before = everything_live(conn)
 
-    deletion_id = deletions.delete_record(conn, "organization", book["northwind"], NOW)
+    deletion_id = deletions.delete_record(
+        conn, "organization", book["northwind"], NOW, someone(conn)
+    )
     # The board changes while it's deleted: Gamma moves to the top again.
-    deals.move_deal(conn, book["d3"], DealMove(stage="proposal", index=0), today)
+    deals.move_deal(conn, book["d3"], DealMove(stage="proposal", index=0), today, someone(conn))
     deletions.restore(conn, deletion_id)
 
     assert everything_live(conn) == before
@@ -171,8 +179,10 @@ def test_restore_brings_back_everything_with_links_history_and_places(conn, book
 
 
 def test_restore_after_a_parent_delete_is_refused(conn, book) -> None:
-    contact_deletion = deletions.delete_record(conn, "contact", book["bob"], NOW)
-    deletions.delete_record(conn, "organization", book["northwind"], NOW + timedelta(days=1))
+    contact_deletion = deletions.delete_record(conn, "contact", book["bob"], NOW, someone(conn))
+    deletions.delete_record(
+        conn, "organization", book["northwind"], NOW + timedelta(days=1), someone(conn)
+    )
     with pytest.raises(HTTPException) as refused:
         deletions.restore(conn, contact_deletion)
     assert refused.value.status_code == 409
@@ -183,8 +193,8 @@ def test_restore_after_a_parent_delete_is_refused(conn, book) -> None:
 
 
 def test_restore_of_a_deal_whose_contact_was_deleted_since(conn, client, book) -> None:
-    deal_deletion = deletions.delete_record(conn, "deal", book["d1"], NOW)
-    deletions.delete_record(conn, "contact", book["ann"], NOW)
+    deal_deletion = deletions.delete_record(conn, "deal", book["d1"], NOW, someone(conn))
+    deletions.delete_record(conn, "contact", book["ann"], NOW, someone(conn))
     conn.commit()
     response = client.post(f"/api/deletions/{deal_deletion}/restore")
     assert response.status_code == 409
@@ -192,8 +202,10 @@ def test_restore_of_a_deal_whose_contact_was_deleted_since(conn, client, book) -
 
 
 def test_records_deleted_earlier_keep_their_own_delete(conn, book) -> None:
-    activity_deletion = deletions.delete_record(conn, "activity", book["a_d1"], NOW)
-    organization_deletion = deletions.delete_record(conn, "organization", book["northwind"], NOW)
+    activity_deletion = deletions.delete_record(conn, "activity", book["a_d1"], NOW, someone(conn))
+    organization_deletion = deletions.delete_record(
+        conn, "organization", book["northwind"], NOW, someone(conn)
+    )
     deletions.restore(conn, organization_deletion)
     assert book["a_d1"] not in live_ids(conn, "activity")
     assert book["d1"] in live_ids(conn, "deal")
@@ -202,8 +214,12 @@ def test_records_deleted_earlier_keep_their_own_delete(conn, book) -> None:
 
 
 def test_purge_removes_only_deletes_older_than_30_days(conn, book) -> None:
-    old = deletions.delete_record(conn, "contact", book["ann"], NOW - timedelta(days=31))
-    recent = deletions.delete_record(conn, "deal", book["d3"], NOW - timedelta(days=29))
+    old = deletions.delete_record(
+        conn, "contact", book["ann"], NOW - timedelta(days=31), someone(conn)
+    )
+    recent = deletions.delete_record(
+        conn, "deal", book["d3"], NOW - timedelta(days=29), someone(conn)
+    )
     deletions.purge(conn, NOW)
     assert [d["id"] for d in deletions.list_deletions(conn, NOW)] == [recent]
     assert [d["days_left"] for d in deletions.list_deletions(conn, NOW)] == [1]
@@ -258,7 +274,7 @@ def test_nothing_deleted_shows_anywhere(conn, client, book, today) -> None:
         ("deal", extra_deal),
         ("activity", extra_activity),
     ):
-        deletions.delete_record(conn, kind, record_id, NOW)
+        deletions.delete_record(conn, kind, record_id, NOW, someone(conn))
     conn.commit()
 
     gone_names = {"Zed Corp", "Zed won", "Zoe Gone", "Zoe lost", "Zeta", "Zap note"}

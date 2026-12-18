@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from conftest import make_deal, sqlite_only, use_blank_database
+from conftest import make_deal, someone, sqlite_only, use_blank_database
 from fastapi.testclient import TestClient
 from sqlalchemy import func, inspect, select
 
@@ -81,8 +81,8 @@ def test_an_existing_database_is_left_as_it_is() -> None:
 
 def test_old_deletes_are_purged_at_startup(conn) -> None:
     now = db.utc_now()
-    deletions.delete_record(conn, "deal", make_deal(conn), now - timedelta(days=31))
-    deletions.delete_record(conn, "deal", make_deal(conn), now - timedelta(days=2))
+    deletions.delete_record(conn, "deal", make_deal(conn), now - timedelta(days=31), someone(conn))
+    deletions.delete_record(conn, "deal", make_deal(conn), now - timedelta(days=2), someone(conn))
     conn.commit()
     start_up()
     assert count(deletions_table) == 1

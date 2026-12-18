@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 
 import pytest
-from conftest import make_contact, make_deal, make_org
+from conftest import make_contact, make_deal, make_org, someone
 from sqlalchemy import select
 
 from backend.crm import deals, stages
@@ -18,7 +18,7 @@ def read(conn, deal_id: int, today: date) -> dict:
 
 
 def move(conn, deal_id: int, stage: Stage, today: date, index: int = 0) -> dict:
-    deals.move_deal(conn, deal_id, DealMove(stage=stage, index=index), today)
+    deals.move_deal(conn, deal_id, DealMove(stage=stage, index=index), today, someone(conn))
     return read(conn, deal_id, today)
 
 
@@ -57,14 +57,16 @@ def test_a_stage_change_resets_a_hand_set_probability(conn, today) -> None:
 
 def test_a_hand_set_probability_is_kept_within_its_stage(conn, today) -> None:
     deal_id = make_deal(conn, stage="proposal")
-    deals.update_deal(conn, deal_id, DealUpdate(probability=65), today)
+    deals.update_deal(conn, deal_id, DealUpdate(probability=65), today, someone(conn))
     assert read(conn, deal_id, today)["probability"] == 65
     assert move(conn, deal_id, "proposal", today, index=0)["probability"] == 65
 
 
 def test_an_edit_changing_stage_resets_probability(conn, today) -> None:
     deal_id = make_deal(conn, stage="new", probability=30)
-    deals.update_deal(conn, deal_id, DealUpdate(stage="qualified", probability=30), today)
+    deals.update_deal(
+        conn, deal_id, DealUpdate(stage="qualified", probability=30), today, someone(conn)
+    )
     assert read(conn, deal_id, today)["probability"] == 25
 
 
@@ -134,7 +136,7 @@ def test_an_edit_changing_stage_adds_an_entry_and_goes_to_the_top(conn, today) -
     contact_id = make_contact(conn, organization_id)
     first = make_deal(conn, organization_id, contact_id, stage="proposal")
     moved = make_deal(conn, organization_id, contact_id, stage="new")
-    deals.update_deal(conn, moved, DealUpdate(stage="proposal"), today)
+    deals.update_deal(conn, moved, DealUpdate(stage="proposal"), today, someone(conn))
     assert stage_entries(conn, moved) == [("new", "proposal")]
     assert column(conn, "proposal", today) == [(moved, 0), (first, 1)]
 

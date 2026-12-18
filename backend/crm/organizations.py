@@ -4,7 +4,8 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select, update
 from sqlalchemy.engine import Connection
 
-from backend import db
+from backend import db, who
+from backend.auth import CurrentPerson
 from backend.clock import BrowserClock
 from backend.crm import contacts as contact_rules
 from backend.crm import deals as deal_rules
@@ -71,17 +72,18 @@ def get_organization(conn: Connection, organization_id: int) -> dict:
     return dict(row._mapping)
 
 
-def create_organization(conn: Connection, data: OrganizationCreate) -> int:
+def create_organization(conn: Connection, data: OrganizationCreate, person_id: int) -> int:
     """Add an organization and return its id."""
-    now = db.utc_now()
     return conn.execute(
         organizations.insert()
-        .values(**data.model_dump(), created_at=now, updated_at=now)
+        .values(**data.model_dump(), **who.added(person_id))
         .returning(organizations.c.id)
     ).scalar_one()
 
 
-def update_organization(conn: Connection, organization_id: int, data: OrganizationUpdate) -> None:
+def update_organization(
+    conn: Connection, organization_id: int, data: OrganizationUpdate, person_id: int
+) -> None:
     """Change an organization's fields."""
     current = get_organization(conn, organization_id)
     check_unchanged(data.seen_updated_at, current["updated_at"], "organization")
@@ -89,7 +91,7 @@ def update_organization(conn: Connection, organization_id: int, data: Organizati
     conn.execute(
         update(organizations)
         .where(organizations.c.id == organization_id)
-        .values(**changes, updated_at=db.utc_now())
+        .values(**changes, **who.changed(person_id))
     )
 
 
@@ -101,6 +103,7 @@ def list_route(conn: db.Conn) -> list[dict]:
 @router.get("/organizations/{organization_id}", response_model=OrganizationDetail)
 def read_route(organization_id: int, clock: BrowserClock, conn: db.Conn) -> dict:
     organization = get_organization(conn, organization_id)
+    organization |= who.who_and_when(conn, organizations, organization_id)
     organization["contacts"] = contact_rules.list_contacts(conn, organization_id=organization_id)
     organization["deals"] = deal_rules.list_deals(
         conn, clock.today(), organization_id=organization_id
@@ -109,12 +112,14 @@ def read_route(organization_id: int, clock: BrowserClock, conn: db.Conn) -> dict
 
 
 @router.post("/organizations", response_model=OrganizationRow, status_code=201)
-def create_route(data: OrganizationCreate, conn: db.Conn) -> dict:
-    organization_id = create_organization(conn, data)
+def create_route(data: OrganizationCreate, person: CurrentPerson, conn: db.Conn) -> dict:
+    organization_id = create_organization(conn, data, person.id)
     return next(o for o in list_organizations(conn) if o["id"] == organization_id)
 
 
 @router.patch("/organizations/{organization_id}", response_model=OrganizationRow)
-def update_route(organization_id: int, data: OrganizationUpdate, conn: db.Conn) -> dict:
-    update_organization(conn, organization_id, data)
+def update_route(
+    organization_id: int, data: OrganizationUpdate, person: CurrentPerson, conn: db.Conn
+) -> dict:
+    update_organization(conn, organization_id, data, person.id)
     return next(o for o in list_organizations(conn) if o["id"] == organization_id)

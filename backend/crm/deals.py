@@ -1,13 +1,14 @@
 """Deals: list, read, create, update and move, with R3's stage rules."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import Select, select, update
 from sqlalchemy.engine import Connection
 
-from backend import db
+from backend import db, who
+from backend.auth import CurrentPerson
 from backend.clock import BrowserClock
 from backend.crm import activities as activity_rules
 from backend.crm import stages
@@ -98,9 +99,7 @@ def check_links(conn: Connection, organization_id: int, contact_id: int) -> None
         raise FieldErrors({"contact_id": "The main contact must work at the deal's organization."})
 
 
-def place_in_column(
-    conn: Connection, deal_id: int, stage: str, index: int, today: date, now: datetime
-) -> None:
+def place_in_column(conn: Connection, deal_id: int, stage: str, index: int, today: date) -> None:
     """Put a deal at an index in its column and renumber the column from 0.
 
     The index counts only the deals the board shows, so closed deals hidden from the
@@ -154,23 +153,28 @@ def stage_change_values(
 
 
 def change_stage(
-    conn: Connection, deal_id: int, new_stage: str, today: date, probability: int | None = None
+    conn: Connection,
+    deal_id: int,
+    new_stage: str,
+    today: date,
+    person_id: int,
+    probability: int | None = None,
 ) -> None:
     """Apply a stage change to a deal and add its stage-change entry."""
     current = conn.execute(select(deals).where(deals.c.id == deal_id)).one()
-    now = db.utc_now()
     values = stage_change_values(current, new_stage, today, probability)
-    conn.execute(update(deals).where(deals.c.id == deal_id).values(**values, updated_at=now))
-    activity_rules.add_stage_change(conn, deal_id, current.stage, new_stage)
+    conn.execute(
+        update(deals).where(deals.c.id == deal_id).values(**values, **who.changed(person_id))
+    )
+    activity_rules.add_stage_change(conn, deal_id, current.stage, new_stage, person_id)
 
 
-def create_deal(conn: Connection, data: DealCreate, today: date) -> int:
+def create_deal(conn: Connection, data: DealCreate, today: date, person_id: int) -> int:
     """Add a deal at the top of its column and return its id."""
     check_links(conn, data.organization_id, data.contact_id)
     close_date = data.close_date or today + timedelta(days=DEFAULT_CLOSE_DAYS)
     if data.stage in stages.CLOSED_STAGES and close_date > today:
         close_date = today
-    now = db.utc_now()
     deal_id = conn.execute(
         deals.insert()
         .values(
@@ -183,16 +187,17 @@ def create_deal(conn: Connection, data: DealCreate, today: date) -> int:
             close_date=close_date,
             furthest_stage=stages.initial_furthest_stage(data.stage),
             position=0,
-            created_at=now,
-            updated_at=now,
+            **who.added(person_id),
         )
         .returning(deals.c.id)
     ).scalar_one()
-    place_in_column(conn, deal_id, data.stage, 0, today, now)
+    place_in_column(conn, deal_id, data.stage, 0, today)
     return deal_id
 
 
-def update_deal(conn: Connection, deal_id: int, data: DealUpdate, today: date) -> None:
+def update_deal(
+    conn: Connection, deal_id: int, data: DealUpdate, today: date, person_id: int
+) -> None:
     """Change a deal's fields. A stage change follows R3 and puts the deal at the top."""
     current = conn.execute(
         select(deals).where(deals.c.id == deal_id, deals.c.deleted_at.is_(None))
@@ -212,25 +217,25 @@ def update_deal(conn: Connection, deal_id: int, data: DealUpdate, today: date) -
     probability = changes.pop("probability", None)
     if probability is not None and new_stage == current.stage:
         changes["probability"] = probability
-    now = db.utc_now()
-    conn.execute(update(deals).where(deals.c.id == deal_id).values(**changes, updated_at=now))
+    conn.execute(
+        update(deals).where(deals.c.id == deal_id).values(**changes, **who.changed(person_id))
+    )
     if new_stage != current.stage:
-        change_stage(conn, deal_id, new_stage, today, probability)
-        place_in_column(conn, deal_id, new_stage, 0, today, now)
+        change_stage(conn, deal_id, new_stage, today, person_id, probability)
+        place_in_column(conn, deal_id, new_stage, 0, today)
         renumber_column(conn, current.stage)
 
 
-def move_deal(conn: Connection, deal_id: int, move: DealMove, today: date) -> None:
+def move_deal(conn: Connection, deal_id: int, move: DealMove, today: date, person_id: int) -> None:
     """Move a deal to a place in a column, changing its stage if the column is new."""
     current = conn.execute(
         select(deals).where(deals.c.id == deal_id, deals.c.deleted_at.is_(None))
     ).first()
     if current is None:
         raise HTTPException(404, "Deal not found")
-    now = db.utc_now()
     if move.stage != current.stage:
-        change_stage(conn, deal_id, move.stage, today)
-    place_in_column(conn, deal_id, move.stage, move.index, today, now)
+        change_stage(conn, deal_id, move.stage, today, person_id)
+    place_in_column(conn, deal_id, move.stage, move.index, today)
     if move.stage != current.stage:
         renumber_column(conn, current.stage)
 
@@ -242,26 +247,32 @@ def list_route(clock: BrowserClock, conn: db.Conn) -> list[dict]:
 
 @router.get("/deals/{deal_id}", response_model=DealDetail)
 def read_route(deal_id: int, clock: BrowserClock, conn: db.Conn) -> dict:
-    deal = get_deal(conn, deal_id, clock.today())
+    deal = get_deal(conn, deal_id, clock.today()) | who.who_and_when(conn, deals, deal_id)
     deal["timeline"] = activity_rules.timeline(conn, deal_ids=[deal_id])
     return deal
 
 
 @router.post("/deals", response_model=DealRow, status_code=201)
-def create_route(data: DealCreate, clock: BrowserClock, conn: db.Conn) -> dict:
+def create_route(
+    data: DealCreate, clock: BrowserClock, person: CurrentPerson, conn: db.Conn
+) -> dict:
     today = clock.today()
-    return get_deal(conn, create_deal(conn, data, today), today)
+    return get_deal(conn, create_deal(conn, data, today, person.id), today)
 
 
 @router.patch("/deals/{deal_id}", response_model=DealRow)
-def update_route(deal_id: int, data: DealUpdate, clock: BrowserClock, conn: db.Conn) -> dict:
+def update_route(
+    deal_id: int, data: DealUpdate, clock: BrowserClock, person: CurrentPerson, conn: db.Conn
+) -> dict:
     today = clock.today()
-    update_deal(conn, deal_id, data, today)
+    update_deal(conn, deal_id, data, today, person.id)
     return get_deal(conn, deal_id, today)
 
 
 @router.post("/deals/{deal_id}/move", response_model=DealRow)
-def move_route(deal_id: int, move: DealMove, clock: BrowserClock, conn: db.Conn) -> dict:
+def move_route(
+    deal_id: int, move: DealMove, clock: BrowserClock, person: CurrentPerson, conn: db.Conn
+) -> dict:
     today = clock.today()
-    move_deal(conn, deal_id, move, today)
+    move_deal(conn, deal_id, move, today, person.id)
     return get_deal(conn, deal_id, today)

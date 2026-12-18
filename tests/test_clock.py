@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
-from conftest import make_contact, make_deal, use_blank_database
+from conftest import make_contact, make_deal, someone, use_blank_database
 from sqlalchemy import select
 
 from backend import db
@@ -118,7 +118,9 @@ def test_a_time_too_far_away_to_store_is_refused(conn, client) -> None:
 
 def test_a_stage_change_is_stamped_in_utc(conn, client, late_evening) -> None:
     deal_id = make_deal(conn)
-    deals.move_deal(conn, deal_id, DealMove(stage="qualified", index=0), date(2026, 12, 9))
+    deals.move_deal(
+        conn, deal_id, DealMove(stage="qualified", index=0), date(2026, 12, 9), someone(conn)
+    )
     conn.commit()
     entry = client.get(f"/api/deals/{deal_id}", headers=NEW_YORK).json()["timeline"][0]
     assert entry["occurred_at"] == "2026-12-10T02:00:00Z"
