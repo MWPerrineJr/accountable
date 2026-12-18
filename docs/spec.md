@@ -99,8 +99,9 @@ Tables show 50 rows per page. Search and sort apply to every record, not just th
 - **Organization page:** its details, its contacts and its deals.
 - **Contact page:** their details, a link to their organization, their deals, and their timeline.
 - **Deal page:** its details (with TCV), links to its organization and main contact, and its timeline.
+- **Each of them** says who added the record and who last changed it (R37).
 
-**R8.** On the contact and deal pages, you can log an activity, edit or delete one, and mark a follow-up as done. Timelines show the newest entry first.
+**R8.** On the contact and deal pages, you can log an activity, edit or delete one, and mark a follow-up as done. Timelines show the newest entry first, and each entry says who logged it (R37).
 
 ### Pipeline
 
@@ -156,7 +157,7 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 
 **R17.** After a delete, a message with an Undo button shows for 8 seconds. Undo brings back everything the delete took.
 
-**R18.** A Recently deleted page lists each delete from the last 30 days, newest first. Each one shows the main record, its type, what went with it, when it was deleted and how many days it has left. Restore brings them all back, with their links, stage history and places on the board as they were. A restore is refused if its parent has been deleted since (Concern 5): the page shows the reason, such as "Restore Northwind Ltd first", in place of that row's Restore button.
+**R18.** A Recently deleted page lists each delete from the last 30 days, newest first. Each one shows the main record, its type, what went with it, when it was deleted, who deleted it and how many days it has left. Restore brings them all back, with their links, stage history and places on the board as they were. A restore is refused if its parent has been deleted since (Concern 5): the page shows the reason, such as "Restore Northwind Ltd first", in place of that row's Restore button.
 
 **R19.** Deletes older than 30 days are removed for good when the app starts and each time Recently deleted is opened.
 
@@ -257,9 +258,18 @@ An authenticator app is a way to block a change of password. While Supabase's se
 
 A recovery link from Supabase is a way round all of this, and Accountable can't prevent it: whoever opens one can set a new password without the current one. Supabase's built-in email goes only to members of the project's Supabase organization, so a sales rep can't be sent one, but the project's owner can, and a lost laptop may have their mailbox open. Adding an email service to Supabase would let anyone be sent one. `docs/STATUS.md` says what to do about it, and about a lost laptop.
 
+### Who added and changed a record
+
+**R37. Who added and last changed a record.** Each organization, contact and deal page has one line under its details, such as "Added 3 Dec 2026 by Dana Lee · Last changed 2 hours ago by Sam Ortiz". A record nobody has changed since it was added shows only the first half. In a timeline, each entry says who logged it, such as "Call · Sam Ortiz", and a stage change says who moved the deal. Recently deleted says who made each delete. Everyone signed in sees these names, sales reps included.
+- **What counts as a change:** saving an Edit form, moving a deal to another stage, and ticking or unticking a follow-up, which changes the activity.
+- **What doesn't:** moving a deal up or down its column, logging an activity on a record, and Undo or Restore, which bring records back just as they were.
+- **Who it was** comes from the sign-in. Nothing sent with a save can say otherwise.
+- **Someone's name** is the one they have now. If they have none it's their email, as on the People page, and it still shows after they're removed.
+- **When it isn't known who it was,** the name is left out: "Added 3 Dec 2026". That's so for records from before this was recorded, and for the sample data.
+
 ### Not in Accountable yet
 
-A sign-up page, a "forgot password" link, Google sign-in or magic links; deal owners, or records only some people can see; a record of who did what; emailed invitations; a Change password button for sales reps (a manager resets theirs); signing people out after a time without use; restoring a removed person (they're added again instead); moving local data to the shared database; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
+A sign-up page, a "forgot password" link, Google sign-in or magic links; deal owners, or records only some people can see; a history of every change, or what a field said before (R37 names only the first and the latest person); emailed invitations; a Change password button for sales reps (a manager resets theirs); signing people out after a time without use; restoring a removed person (they're added again instead); moving local data to the shared database; following the device's own light or dark setting; phone layouts; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the stages; importing or exporting data.
 
 ## Design
 
@@ -302,8 +312,8 @@ Accountable will grow into more than a CRM, so each business area has a folder o
 
 | | The CRM's own | Shared, at the top level |
 | --- | --- | --- |
-| **Backend** | `backend/crm/`: a file for each feature, `stages.py`, `tables.py`, `schemas.py` and `sample_data.py` | `backend/`: the database (`db.py`), sign-in and people, the settings, dates in the browser's time zone (`clock.py`), refusing a save over someone else's change (`edits.py`), the number that goes up with every save (`changes.py`), the checks on text, money, emails and passwords, with the error that carries a message for each field (`schemas.py`), and the tables and columns every area shares (`tables.py`) |
-| **Frontend** | `frontend/src/crm/`: its `pages/`, `forms/`, `components/`, `dashboard/`, `pipeline/` and `lib/`, and its calls to the API and their types (`api.ts`) | `frontend/src/`: one call to the API and its errors (`api.ts`), the form dialog that shows a save's errors beside its fields (`forms/FormDialog.tsx`), the tables, page headers, pickers and other components, the top bar, sign-in and People, refreshing for teammates' changes (`lib/live.ts`), and dates, money and the theme (`lib/`) |
+| **Backend** | `backend/crm/`: a file for each feature, `stages.py`, `tables.py`, `schemas.py` and `sample_data.py` | `backend/`: the database (`db.py`), sign-in and people, the settings, dates in the browser's time zone (`clock.py`), refusing a save over someone else's change (`edits.py`), the number that goes up with every save (`changes.py`), who added and last changed a record (`who.py`), the checks on text, money, emails and passwords, with the error that carries a message for each field (`schemas.py`), and the tables and columns every area shares (`tables.py`) |
+| **Frontend** | `frontend/src/crm/`: its `pages/`, `forms/`, `components/`, `dashboard/`, `pipeline/` and `lib/`, and its calls to the API and their types (`api.ts`) | `frontend/src/`: one call to the API and its errors (`api.ts`), the form dialog that shows a save's errors beside its fields (`forms/FormDialog.tsx`), the tables, page headers, pickers and other components, the line that says who added and last changed a record (`components/WhoLine.tsx`), the top bar, sign-in and People, refreshing for teammates' changes (`lib/live.ts`), and dates, money and the theme (`lib/`) |
 
 - **Shared code never imports an area, and no area imports another.** Something a second area needs moves to the top level first.
 - **Only the files that put the app together import the areas:** `main.py`, `seed.py` and `migrations/env.py` in the backend, and `App.tsx` in the frontend. The top bar names the CRM's pages by their addresses, and imports nothing from it.
@@ -335,7 +345,7 @@ Popular, well-supported libraries do the heavy lifting:
 
 ### Data model
 
-All tables but `deletions`, `changes` and `people` have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), and `deleted_at` and `deletion_id` (both empty unless deleted). `people` has `id`, `created_at` and `updated_at` too, but no `deleted_at`.
+All tables but `deletions`, `changes` and `people` have `id` (integer key), `created_at` and `updated_at` (UTC timestamps), `created_by_id` and `updated_by_id` → people (empty when it isn't known who it was), and `deleted_at` and `deletion_id` (both empty unless deleted). `people` has `id`, `created_at` and `updated_at` too, but no `deleted_at`.
 
 | Table | Columns |
 | --- | --- |
@@ -343,11 +353,11 @@ All tables but `deletions`, `changes` and `people` have `id` (integer key), `cre
 | `contacts` | `organization_id` → organizations, `name`, `email`, `phone`, `job_title`, `status` (`lead`, `qualified`, `customer`) |
 | `deals` | `organization_id`, `contact_id` → contacts, `name`, `stage`, `furthest_stage`, `value_usd` (integer), `term_months`, `probability`, `close_date` (date), `position` (integer, place in its column) |
 | `activities` | `contact_id` or `deal_id` (exactly one), `type` (`note`, `call`, `email`, `stage_change`), `description`, `occurred_at`, `follow_up_date` (date), `done`, `from_stage`, `to_stage` |
-| `deletions` | `id`, `record_type`, `record_id`, `label`, `summary`, `deleted_at` |
+| `deletions` | `id`, `record_type`, `record_id`, `label`, `summary`, `deleted_at`, `deleted_by_id` → people (empty when it isn't known) |
 | `changes` | `id`, `version`: one row, whose number goes up with every save |
 | `people` | `auth_id` (Supabase's id for the sign-in, unique), `name`, `email`, `role` (`manager`, `rep`), `must_change_password`, `wrong_passwords` (in a row), `signed_out_at`, `kept_session`, `removed_at` |
 
-- **Indexes:** every foreign key, `deals.stage` with `position`, `deals.created_at`, `deals.close_date`, `activities.follow_up_date` with `done`, `activities.occurred_at`, and `deleted_at` on each table.
+- **Indexes:** every foreign key but the ones to `people` (nothing searches by them, and a person's row is never deleted), `deals.stage` with `position`, `deals.created_at`, `deals.close_date`, `activities.follow_up_date` with `done`, `activities.occurred_at`, and `deleted_at` on each table.
 - **Soft delete:** a delete creates one `deletions` row and stamps its id on every record it takes. Undo and Restore clear the stamp on every record with that `deletion_id`. Every normal query leaves out rows with `deleted_at` set. Purging removes the stamped rows and the `deletions` row.
 - **People:** a removal sets `removed_at` and keeps the row, and deletes the Supabase sign-in. Removed people are left out of the People page and the email checks, and aren't in Recently deleted. A person's row is made, with role `rep`, the first time their token is seen. Signing someone out everywhere sets `signed_out_at` to now, and a token issued before it, or renewed from a sign-in before it, is refused, unless it belongs to `kept_session`: the session of the browser that has just changed its own password. Five wrong passwords in a row, a reset and a removal all sign the person out everywhere. A reset also sets `must_change_password`, and choosing a password clears it.
 - **Dates and time zone:** dates with no time, such as close and follow-up dates, are stored as plain dates. Moments, such as when an activity happened, are stored in UTC. "Today", months and quarters use the browser's time zone, which it sends with every request as `X-Time-Zone` (Concern 11). Without that header, the server's own time zone is used. The frontend works out period start and end dates and sends them to the API.
@@ -529,8 +539,9 @@ Late and overdue use Raspberry:
 - **Layout:** a two-column page.
   - **On the left:** a details panel with an Edit button, and panels of the linked records.
   - **On the right:** for contacts and deals, the timeline.
+  - **At the foot of the details panel:** who added the record and who last changed it (R37), in small Muted text.
 - **The deal page's header** shows the stage badge, ACV, TCV, probability and close date as a row of small figures.
-- **The timeline** starts with a "Log activity" form: type, description, date, and an optional follow-up date. The entries are under it, newest first. A stage-change entry has its own icon and no Edit or Delete.
+- **The timeline** starts with a "Log activity" form: type, description, date, and an optional follow-up date. The entries are under it, newest first, each with its type and who logged it above its text. A stage-change entry has its own icon and no Edit or Delete.
 
 **Choose your password**
 - **Layout:** the same as Sign in: one panel, 400 px wide, in the middle of the window on the Page background, with the wordmark above it and no top bar.
@@ -544,15 +555,15 @@ Late and overdue use Raspberry:
 - **A rep** who opens `/people` sees "Only managers can see this page." in place of the table.
 
 **Recently deleted**
-- A table with Record, Type, What went with it, Deleted, Days left and a Restore button.
+- A table with Record, Type, What went with it, Deleted, Deleted by ("–" when it isn't known), Days left and a Restore button.
 - **When it's empty:** "Nothing deleted in the last 30 days."
 
 ### Testing
 
 | Layer | Tool | Covers |
 | --- | --- | --- |
-| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative, every API route refusing without a good token, shared mode refusing to start without its settings, or with one of the wrong kind, and local mode refusing to start on Render, dates following the browser's time zone, refused saves, the number in `changes` going up with every save, roles (every people route refusing a rep and someone who must still choose a password, the last manager, taking the first manager from `MANAGER_EMAIL`, two requests on a first visit making one row), the password checks (a wrong, blank or right password, five wrong ones in a row, a reset or removal refusing an open token at once, `kept_session`), and Supabase not answering halfway through an add, a reset or a removal, with the Supabase calls made up by the test, and the layout rules (no shared file or other area importing an area) |
-| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the sign-in screen, the People page and its dialogs, the Choose your password screen, an open form keeping what was typed when its record changes, the contrast of every text and background token pair in both modes, read from `index.css`, and the layout rules, as in the backend |
+| Backend unit | pytest, on a temporary database | Data still there when the database is opened again (a restart), stage rules (probability, close date, furthest stage), TCV, stage-change entries, the move endpoint's ordering, validation (required organization and main contact, contact at the deal's organization), what each delete takes, undo and restore, refusing a restore whose parent is gone, purging after 30 days, the funnel's counts and shares (lost deals included), dashboard figures, sample data dates staying relative, every API route refusing without a good token, shared mode refusing to start without its settings, or with one of the wrong kind, and local mode refusing to start on Render, dates following the browser's time zone, refused saves, the number in `changes` going up with every save, roles (every people route refusing a rep and someone who must still choose a password, the last manager, taking the first manager from `MANAGER_EMAIL`, two requests on a first visit making one row), the password checks (a wrong, blank or right password, five wrong ones in a row, a reset or removal refusing an open token at once, `kept_session`), and Supabase not answering halfway through an add, a reset or a removal, with the Supabase calls made up by the test, who each way of adding, changing, moving and deleting a record names, the upgrade that added those columns keeping every record and link, and the layout rules (no shared file or other area importing an area) |
+| Frontend unit | Vitest with Testing Library | Period maths (quarters, halves, stepping back, rolling ranges), money formatting, the optimistic totals after a drop, the delete dialog's wording, the mode button and saving its choice, the sign-in screen, the People page and its dialogs, the Choose your password screen, an open form keeping what was typed when its record changes, the contrast of every text and background token pair in both modes, read from `index.css`, the line that says who added and last changed a record, and the layout rules, as in the backend |
 | End to end | Playwright Test in the installed Google Chrome, in `e2e/` | Every section and action in this spec, as a salesperson uses it: add, search, sort, edit and delete in each table; refresh keeps changes; the delete dialog, Undo and restore; the status filter; dragging between and within columns, and the totals changing on drop; adding a deal in a column; timelines; follow-ups on the dashboard; funnel periods; light mode by default, switching to dark mode on every page and the choice surviving a reload, other open tabs following a switch, light mode when local storage can't be read; signed out, every page showing the sign-in screen, with Supabase's answers made up by the test; two browsers seeing each other's changes and a refused save; a manager adding, editing, resetting and removing a person, and changing their own password, in local mode; no errors in the console |
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 

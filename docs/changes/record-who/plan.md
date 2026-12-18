@@ -53,9 +53,9 @@ Each has a test in the task named.
 
 **Files:** modify `docs/spec.md`.
 
-- [ ] **Step 1:** Add **R37. Who added and last changed a record**, with the intent's outcome and "What counts as a change".
-- [ ] **Step 2:** Update what it touches: R7 (the line), R8 (who logged each entry), R18 (Deleted by), the data model's columns, "How the code is laid out" (`who.py` and `WhoLine`), Record pages and Recently deleted under Screens, and the Testing table. In Indexes, say the new columns have none, because nothing searches by them and a person's row is never deleted.
-- [ ] **Step 3:** In "Not in Accountable yet", change "a record of who did what" to "a history of every change".
+- [x] **Step 1:** Add **R37. Who added and last changed a record**, with the intent's outcome and "What counts as a change".
+- [x] **Step 2:** Update what it touches: R7 (the line), R8 (who logged each entry), R18 (Deleted by), the data model's columns, "How the code is laid out" (`who.py` and `WhoLine`), Record pages and Recently deleted under Screens, and the Testing table. In Indexes, say the new columns have none, because nothing searches by them and a person's row is never deleted.
+- [x] **Step 3:** In "Not in Accountable yet", change "a record of who did what" to "a history of every change".
 
 ### Task 2: The columns
 
