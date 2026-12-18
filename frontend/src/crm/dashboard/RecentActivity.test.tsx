@@ -19,6 +19,7 @@ function activity(id: number, changes: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    created_by: 'Dana Lee',
     updated_at: '2026-11-02T09:00:00Z',
     ...changes,
   }

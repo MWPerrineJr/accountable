@@ -8,10 +8,11 @@ import { Detail } from '@/crm/components/DealList'
 import { DeleteDialog } from '@/crm/components/DeleteDialog'
 import { Loading } from '@/components/EmptyState'
 import { PageHeader, Panel } from '@/components/PageHeader'
+import { WhoLine } from '@/components/WhoLine'
 import { Timeline } from '@/crm/components/Timeline'
 import { Button } from '@/components/ui/button'
 import { DealForm } from '@/crm/forms/DealForm'
-import { formatDate, formatUtcDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { formatMoney } from '@/lib/money'
 import { stageLabel } from '@/crm/lib/stages'
 import { cn } from '@/lib/utils'
@@ -102,8 +103,8 @@ export default function DealPage() {
             </Detail>
             <Detail label="Contract term">{deal.term_months} months</Detail>
             <Detail label="Furthest stage reached">{stageLabel(deal.furthest_stage)}</Detail>
-            <Detail label="Created">{formatUtcDate(deal.created_at)}</Detail>
           </dl>
+          <WhoLine record={deal} />
         </Panel>
         <Timeline entries={deal.timeline} dealId={id} />
       </div>

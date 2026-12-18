@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ApiError, request, takeSnapshot, type Seen, type Snapshot } from '@/api'
+import { ApiError, request, takeSnapshot, type Seen, type Snapshot, type WhoAndWhen } from '@/api'
 import { moveDeal } from '@/crm/lib/pipeline'
 import { isoDate } from '@/lib/periods'
 
@@ -70,21 +70,22 @@ export type Activity = {
   organization_name: string | null
   from_stage: Stage | null
   to_stage: Stage | null
+  /** Who logged it, or moved the deal. Null when it isn't known. */
+  created_by: string | null
   updated_at: string
 }
 
-export type OrganizationDetail = {
+export type OrganizationDetail = WhoAndWhen & {
   id: number
   name: string
   website: string
   industry: string
   notes: string
-  updated_at: string
   contacts: Contact[]
   deals: Deal[]
 }
-export type ContactDetail = Contact & { deals: Deal[]; timeline: Activity[] }
-export type DealDetail = Deal & { timeline: Activity[] }
+export type ContactDetail = Contact & WhoAndWhen & { deals: Deal[]; timeline: Activity[] }
+export type DealDetail = Deal & WhoAndWhen & { timeline: Activity[] }
 
 export type DeletePreview = {
   record_type: RecordType
@@ -102,6 +103,8 @@ export type Deletion = {
   label: string
   summary: string
   deleted_at: string
+  /** Null when it isn't known. */
+  deleted_by: string | null
   days_left: number
   /** Why a restore would be refused, such as "Restore Northwind Ltd first". */
   blocked: string | null

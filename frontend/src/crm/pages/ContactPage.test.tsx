@@ -20,6 +20,7 @@ function activity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    created_by: 'Dana Lee',
     updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
@@ -60,6 +61,9 @@ function contact(extra: Partial<ContactDetail> = {}): ContactDetail {
     organization_id: 7,
     organization_name: 'Northwind Ltd',
     updated_at: '2026-11-02T09:00:00Z',
+    created_at: '2026-02-01T09:00:00',
+    created_by: 'Dana Lee',
+    updated_by: 'Sam Ortiz',
     deals: [],
     timeline: [],
     ...extra,
@@ -107,6 +111,9 @@ describe('ContactPage', () => {
       'href',
       '/deals/3',
     )
+    expect(
+      screen.getByText('Added 1 Feb 2026 by Dana Lee · Last changed 2 Nov 2026 by Sam Ortiz'),
+    ).toBeInTheDocument()
   })
 
   test('missing details show a dash, and no deals says so', async () => {

@@ -27,6 +27,7 @@ function activity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    created_by: 'Dana Lee',
     updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
@@ -60,22 +61,27 @@ describe('Timeline', () => {
     expect(screen.getByRole('form', { name: 'Log activity' })).toBeInTheDocument()
   })
 
-  test('each entry with its type, description and time; stage changes have no menu', () => {
+  test('each entry with its type, who logged it, description and time; stage changes have no menu', () => {
     mockApi({})
     renderWithProviders(
       <Timeline
         entries={[
           activity({ id: 9, type: 'stage_change', description: 'Moved from New to Qualified' }),
-          activity({ id: 8, type: 'email', description: 'Sent the proposal' }),
-          activity({ id: 7, type: 'note', description: 'Prefers calls' }),
+          activity({
+            id: 8,
+            type: 'email',
+            description: 'Sent the proposal',
+            created_by: 'Sam Ortiz',
+          }),
+          activity({ id: 7, type: 'note', description: 'Prefers calls', created_by: null }),
         ]}
         dealId={4}
       />,
     )
     const entries = screen.getAllByTestId('timeline-entry')
     expect(entries.map((e) => within(e).getAllByRole('paragraph')[0].textContent)).toEqual([
-      'Stage change',
-      'Email',
+      'Stage change · Dana Lee',
+      'Email · Sam Ortiz',
       'Note',
     ])
     expect(entries[0]).toHaveTextContent('Moved from New to Qualified')

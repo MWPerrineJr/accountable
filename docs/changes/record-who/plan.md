@@ -101,15 +101,15 @@ Each has a test in the task named.
 
 **Produces:** `WhoLine({ record: { created_at, created_by, updated_at, updated_by } })`, small Muted text at the foot of the Details panel.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `WhoLine`, with the clock stopped: both halves as in the intent; only "Added" when the two times are equal; "Added 3 Dec 2026 · Last changed yesterday" with no names; "just now" when the time is up to a minute ahead of the browser.
   - Each record page shows the line.
   - A timeline entry shows "Call · Sam Ortiz", and "Call" alone with no name.
   - Recently deleted shows "Deleted by", and "–" with no name.
-- [ ] **Step 2:** Run them. They fail.
-- [ ] **Step 3:** Implement. Take "Created" off the deal page's details, because the line now says it.
-- [ ] **Step 4:** One browser test: add an organization, see "Added" with the person, edit it, and see "Last changed just now".
-- [ ] **Step 5:** Look at the four changed pages in light and dark mode, at 1280 and 1024 px, with a long name.
+- [x] **Step 2:** Run them. They fail.
+- [x] **Step 3:** Implement. Take "Created" off the deal page's details, because the line now says it.
+- [x] **Step 4:** One browser test: add an organization, see "Added" with the person, edit it, and see "Last changed just now".
+- [x] **Step 5:** Look at the four changed pages in light and dark mode, at 1280 and 1024 px, with a long name.
 
 ### Task 5: Check and finish
 

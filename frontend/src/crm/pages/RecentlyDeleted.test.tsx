@@ -13,6 +13,7 @@ function makeDeletion(extra: Partial<Deletion> = {}): Deletion {
     label: 'Northwind Ltd',
     summary: '4 contacts, 2 deals and 31 activities',
     deleted_at: '2026-11-20T10:30:00',
+    deleted_by: 'Sam Ortiz',
     days_left: 12,
     blocked: null,
     ...extra,
@@ -31,7 +32,13 @@ const DELETIONS = [
     blocked: 'Restore Northwind Ltd first',
   }),
   makeDeletion({ id: 3, record_type: 'deal', label: 'Alpha rollout', summary: '2 activities' }),
-  makeDeletion({ id: 4, record_type: 'activity', label: 'Call with Bob', summary: '' }),
+  makeDeletion({
+    id: 4,
+    record_type: 'activity',
+    label: 'Call with Bob',
+    summary: '',
+    deleted_by: null,
+  }),
 ]
 
 function showPage() {
@@ -58,6 +65,14 @@ describe('RecentlyDeleted', () => {
     expect(rows[0]).toHaveTextContent('20 Nov 2026')
     expect(rows[0]).toHaveTextContent('12 days')
     expect(rows[1]).toHaveTextContent('1 day')
+    const deletedBy = within(table).getByRole('columnheader', { name: 'Deleted by' })
+    const column = within(table).getAllByRole('columnheader').indexOf(deletedBy)
+    expect(rows.map((row) => within(row).getAllByRole('cell')[column].textContent)).toEqual([
+      'Sam Ortiz',
+      'Sam Ortiz',
+      'Sam Ortiz',
+      '–',
+    ])
   })
 
   test('a blocked restore shows the reason in place of the button', async () => {

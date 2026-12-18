@@ -316,7 +316,9 @@ function Entry({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-muted-text">{style.label}</p>
+            <p className="text-xs break-words text-muted-text">
+              {[style.label, activity.created_by].filter(Boolean).join(' · ')}
+            </p>
             <p className="font-medium break-words whitespace-pre-line">{activity.description}</p>
             {showDeal && activity.deal_id && (
               <Link

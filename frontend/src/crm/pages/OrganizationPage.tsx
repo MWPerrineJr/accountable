@@ -8,6 +8,7 @@ import { DealList, Detail } from '@/crm/components/DealList'
 import { DeleteDialog } from '@/crm/components/DeleteDialog'
 import { EmptyState, Loading } from '@/components/EmptyState'
 import { PageHeader, Panel } from '@/components/PageHeader'
+import { WhoLine } from '@/components/WhoLine'
 import { Button } from '@/components/ui/button'
 import { ContactForm } from '@/crm/forms/ContactForm'
 import { DealForm } from '@/crm/forms/DealForm'
@@ -66,6 +67,7 @@ export default function OrganizationPage() {
               {org.notes && <span className="whitespace-pre-line">{org.notes}</span>}
             </Detail>
           </dl>
+          <WhoLine record={org} />
         </Panel>
         <div className="grid gap-6">
           <Panel

@@ -20,6 +20,7 @@ function activity(extra: Partial<Activity> = {}): Activity {
     organization_name: 'Northwind Ltd',
     from_stage: null,
     to_stage: null,
+    created_by: 'Dana Lee',
     updated_at: '2026-11-02T09:00:00Z',
     ...extra,
   }
@@ -45,6 +46,8 @@ function deal(extra: Partial<DealDetail> = {}): DealDetail {
     updated_at: '2026-11-02T09:00:00Z',
     late: false,
     on_board: true,
+    created_by: 'Dana Lee',
+    updated_by: 'Sam Ortiz',
     timeline: [],
     ...extra,
   }
@@ -89,7 +92,10 @@ describe('DealPage', () => {
     expect(screen.getByRole('link', { name: 'Ann Lee' })).toHaveAttribute('href', '/contacts/5')
     expect(screen.getByText('24 months')).toBeInTheDocument()
     expect(screen.getByText('Negotiation')).toBeInTheDocument()
-    expect(screen.getByText('1 Feb 2026')).toBeInTheDocument()
+    expect(
+      screen.getByText('Added 1 Feb 2026 by Dana Lee · Last changed 2 Nov 2026 by Sam Ortiz'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Created')).not.toBeInTheDocument()
   })
 
   test('a late deal says so next to its close date', async () => {

@@ -52,6 +52,9 @@ function organization(extra: Partial<OrganizationDetail> = {}): OrganizationDeta
     industry: 'Logistics',
     notes: 'Met at the expo.\nPrefers email.',
     updated_at: '2026-11-02T09:00:00Z',
+    created_at: '2026-02-01T09:00:00',
+    created_by: 'Dana Lee',
+    updated_by: 'Sam Ortiz',
     contacts: [contact(), contact({ id: 6, name: 'Bob Ray', job_title: 'CFO', status: 'lead' })],
     deals: [deal()],
     ...extra,
@@ -109,6 +112,9 @@ describe('OrganizationPage', () => {
       '/deals/3',
     )
     expect(screen.getByRole('button', { name: 'Add deal' })).toBeEnabled()
+    expect(
+      screen.getByText('Added 1 Feb 2026 by Dana Lee · Last changed 2 Nov 2026 by Sam Ortiz'),
+    ).toBeInTheDocument()
   })
 
   test('with nothing in it, it says so and a deal waits for a contact', async () => {

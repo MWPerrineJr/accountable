@@ -8,6 +8,7 @@ import { DealList, Detail } from '@/crm/components/DealList'
 import { DeleteDialog } from '@/crm/components/DeleteDialog'
 import { Loading } from '@/components/EmptyState'
 import { PageHeader, Panel } from '@/components/PageHeader'
+import { WhoLine } from '@/components/WhoLine'
 import { Timeline } from '@/crm/components/Timeline'
 import { Button } from '@/components/ui/button'
 import { ContactForm } from '@/crm/forms/ContactForm'
@@ -68,6 +69,7 @@ export default function ContactPage() {
                 {contact.phone && <span className="num">{contact.phone}</span>}
               </Detail>
             </dl>
+            <WhoLine record={contact} />
           </Panel>
           <Panel
             title="Deals"

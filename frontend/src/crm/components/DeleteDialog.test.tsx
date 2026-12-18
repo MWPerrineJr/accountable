@@ -111,6 +111,7 @@ describe('DeleteDialog', () => {
           label: 'Northwind Ltd',
           summary: '',
           deleted_at: '',
+          deleted_by: null,
           days_left: 30,
         },
       },

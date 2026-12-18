@@ -6,6 +6,14 @@ import { ME_KEY } from '@/lib/me'
 
 export type Role = 'manager' | 'rep'
 
+/** Who added and last changed a record. A name is null when it isn't known who it was (R37). */
+export type WhoAndWhen = {
+  created_at: string
+  created_by: string | null
+  updated_at: string
+  updated_by: string | null
+}
+
 export type Person = {
   id: number
   name: string

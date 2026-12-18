@@ -37,7 +37,22 @@ export function nowForInput(): string {
   return format(new Date(), "yyyy-MM-dd'T'HH:mm")
 }
 
+/** A UTC timestamp from the API, which doesn't always say that it's UTC. */
+function utcMoment(value: string): Date {
+  return new Date(value.endsWith('Z') ? value : `${value}Z`)
+}
+
 /** A UTC timestamp from the API, such as a deal's created time, as a local "15 Jan 2027". */
 export function formatUtcDate(value: string): string {
-  return format(new Date(value.endsWith('Z') ? value : `${value}Z`), 'd MMM yyyy')
+  return format(utcMoment(value), 'd MMM yyyy')
+}
+
+/**
+ * When something happened, for the middle of a sentence: "just now", "2 hours ago", "3 Dec 2026".
+ * The server's clock can be ahead of this one, so a time that's still to come reads as "just now".
+ */
+export function formatPast(value: string, now: Date = new Date()): string {
+  const moment = utcMoment(value)
+  const when = formatWhen((moment > now ? now : moment).toISOString(), now)
+  return when.charAt(0).toLowerCase() + when.slice(1)
 }

@@ -65,6 +65,7 @@ export default function RecentlyDeleted() {
                 <th className="px-4 py-3">Type</th>
                 <th className="px-4 py-3">What went with it</th>
                 <th className="px-4 py-3">Deleted</th>
+                <th className="px-4 py-3">Deleted by</th>
                 <th className="px-4 py-3 text-right">Days left</th>
                 <th className="px-4 py-3 pr-6">
                   <span className="sr-only">Restore</span>
@@ -80,6 +81,7 @@ export default function RecentlyDeleted() {
                   <td className="px-4 py-3 whitespace-nowrap text-muted-text">
                     {formatWhen(`${deletion.deleted_at}Z`)}
                   </td>
+                  <td className="px-4 py-3 text-muted-text">{deletion.deleted_by ?? '–'}</td>
                   <td className="num px-4 py-3 text-right">{plural(deletion.days_left, 'day')}</td>
                   <td className="px-4 py-3 pr-6 text-right">
                     {deletion.blocked ? (

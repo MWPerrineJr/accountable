@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { makeBook, makeContact, unique } from './helpers'
+import { makeBook, makeContact, search, unique } from './helpers'
 
 test("each record's page shows its linked records", async ({ page, request }) => {
   const names = {
@@ -47,4 +47,22 @@ test('the deal page shows ACV, TCV, probability and close date', async ({ page, 
   await expect(page.getByTestId('deal-tcv')).toHaveText('$108,000')
   await expect(page.getByTestId('deal-probability')).toHaveText('80%')
   await expect(page.getByTestId('deal-close-date')).toHaveText('31 Mar 2027')
+})
+
+test("a record's page says who added it and who last changed it", async ({ page }) => {
+  const name = unique('Signed Co')
+  await page.goto('/organizations')
+  await page.getByRole('button', { name: 'Add organization' }).click()
+  await page.getByRole('dialog').getByLabel('Name').fill(name)
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await search(page, 'Search organizations', name)
+  await page.getByRole('cell', { name }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  const line = page.getByText(/^Added /)
+  await expect(line).toHaveText(/^Added \d+ \w+ \d{4} by \S+$/)
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Industry').fill('Logistics')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(line).toHaveText(/^Added \d+ \w+ \d{4} by \S+ · Last changed just now by \S+$/)
 })
