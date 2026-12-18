@@ -166,10 +166,10 @@ Revenue won in a month is the total ACV of deals won with a close date in that m
 **R20.** Every change is saved straight away, for everyone, and is still there after a refresh and a restart.
 
 **R21.** The commands work the same on Mac, Linux and Windows. All but `npm start` use local mode, need no internet and never touch Supabase:
-- `npm run dev` starts the app in local mode;
+- `npm run dev` starts the app in local mode, at `http://localhost:5173`. `ACCOUNTABLE_WEB_PORT` and `ACCOUNTABLE_API_PORT` move the app and its backend to other ports, so a second copy can run beside it, and it stops if a port is taken;
 - `npm start` builds the frontend and runs the app in shared mode, the way Render does;
 - `npm test` runs every test;
-- `npm run check` runs the formatting, lint, complexity, type, secret and coverage checks, then every test, and `npm run check:quick` does the same without the end-to-end tests;
+- `npm run check` runs the formatting, lint, complexity, type, secret and coverage checks, then every test, and `npm run check:quick` does the same without the tests that need a browser. Both can run in several worktrees at once;
 - `npm run format` fixes the formatting;
 - `npm run seed` asks for `yes`, then resets the local SQLite file to the sample data, which also empties Recently deleted. It can't reach the shared database.
 
@@ -288,6 +288,8 @@ Local mode, with `npm run dev`:
 ```
 Browser ── React app (Vite, port 5173) ── /api proxy ──▶ FastAPI (port 8000) ──▶ SQLite file
 ```
+
+Those are the usual ports (R21).
 
 In local mode nothing reaches Supabase: a stand-in takes the place of Supabase's Auth API and makes no request.
 
@@ -568,6 +570,11 @@ Late and overdue use Raspberry:
 | Speed | Playwright and pytest, on a database with the year's worth of data | Each page and action in R23 measured against 200 ms |
 
 The Playwright config starts its own backend and frontend on their own ports, with a test database filled with the year's worth of data, so `npm test` needs nothing else running and never touches your data.
+
+Test runs on one computer share it, such as `npm run check` in two worktrees at once, with nothing to set (`scripts/test-runs.mjs`):
+
+- **Ports:** each step of a run holds one of 16 numbered slots, by listening on a port from 20001 up. The slot gives it the ports for its own servers, and one whose ports are taken is passed over. The slot is free again when the step ends, even in a crash.
+- **Speed tests:** they come last, and take a turn by listening on port 20000. They start once no other run holds a slot, and the other runs wait before their next step until the turn is over. So a run can wait for another's longest step, the end-to-end tests. Their limits are the same as when a run has the computer to itself. They can't tell when some other program is keeping the computer busy.
 
 No test touches Supabase, and CI needs no secrets. The backend tests can also be run against a throwaway Postgres on this computer, which is how the differences between SQLite and Postgres are checked. `docs/STATUS.md` says how.
 

@@ -5,17 +5,29 @@
 // `start` keeps the server's process id and its log in the git-ignored .playwright-mcp/, so
 // `stop` never touches a server someone else started. A kept id counts only while it is still
 // that `npm run dev`: after a crash or reboot the same number can belong to anything.
+// The app answers at port 5173, or the one in ACCOUNTABLE_WEB_PORT. An app there that another
+// folder is running, such as another worktree, is refused: it would show the wrong code.
 // UI_CHECK_APP_STATE_DIR moves that folder, so the tests never touch the real one.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const STATE_DIR = process.env.UI_CHECK_APP_STATE_DIR ?? path.join(ROOT, '.playwright-mcp')
 const PID_FILE = path.join(STATE_DIR, 'app.pid')
 const LOG_FILE = path.join(STATE_DIR, 'app.log')
-// Through the Vite proxy, so an answer means both the app (5173) and the API (8000) are up.
-const HEALTH_URL = 'http://localhost:5173/api/health'
+const WEB_PORT = process.env.ACCOUNTABLE_WEB_PORT || '5173'
+const APP_URL = `http://localhost:${WEB_PORT}`
+// Through the Vite proxy, so an answer means both the app and the API are up.
+const HEALTH_URL = `${APP_URL}/api/health`
 const START_TIMEOUT_MS = 90_000
 const STOP_TIMEOUT_MS = 15_000
 const POLL_INTERVAL_MS = 1_000
@@ -30,6 +42,27 @@ async function isUp() {
   } catch {
     return false
   }
+}
+
+// The folder the app on WEB_PORT is running from, or undefined if lsof can't say.
+function appFolder() {
+  const lsof = (...args) => spawnSync('lsof', args, { encoding: 'utf8' }).stdout ?? ''
+  const pid = lsof('-nP', '-t', `-iTCP:${WEB_PORT}`, '-sTCP:LISTEN').split('\n')[0]
+  if (!pid) return undefined
+  // -F prints one field a line, each after its letter, and n is the name.
+  const fields = lsof('-a', '-p', pid, '-d', 'cwd', '-Fn').split('\n')
+  return fields.find((field) => field.startsWith('n'))?.slice(1)
+}
+
+// Why ui-check can't use the app that's running, or undefined if it's this folder's own.
+function notOurs() {
+  const folder = appFolder()
+  // npm runs Vite in frontend/. Only that exact folder will do, because a worktree can be inside
+  // this one, such as in .claude/worktrees/.
+  if (folder === path.join(realpathSync(ROOT), 'frontend')) return undefined
+  return folder
+    ? `The app at ${APP_URL} is running from another folder: ${folder}.`
+    : `Couldn't tell which folder the app at ${APP_URL} is running from.`
 }
 
 async function waitUntilUp() {
@@ -107,7 +140,14 @@ function logTail() {
 async function start() {
   const savedPid = savedServerPid()
   if (await isUp()) {
-    console.log('The app is already running at http://localhost:5173. Using it as it is.')
+    const problem = notOurs()
+    if (problem) {
+      console.error(
+        `${problem} Stop it, or start Claude Code in this folder with ACCOUNTABLE_WEB_PORT and ACCOUNTABLE_API_PORT set to free ports.`,
+      )
+      return 1
+    }
+    console.log(`The app is already running at ${APP_URL}. Using it as it is.`)
     return 0
   }
   // Ours but not answering, such as from a `start` that was cut short: start afresh.
@@ -124,9 +164,7 @@ async function start() {
   // Kept before the app answers, so that `stop` can still end a `start` that is cut short.
   writeFileSync(PID_FILE, String(server.pid))
   if (await waitUntilUp()) {
-    console.log(
-      'Started the app at http://localhost:5173. Stop it with: node scripts/ui-check-app.mjs stop',
-    )
+    console.log(`Started the app at ${APP_URL}. Stop it with: node scripts/ui-check-app.mjs stop`)
     return 0
   }
   await killGroup(server.pid)
@@ -138,11 +176,12 @@ async function start() {
 }
 
 async function status() {
-  const up = await isUp()
+  if (!(await isUp())) {
+    console.log('The app is not running.')
+    return 0
+  }
   const owner = savedServerPid() ? ', started by ui-check' : ''
-  console.log(
-    up ? `The app is running at http://localhost:5173${owner}.` : 'The app is not running.',
-  )
+  console.log(notOurs() ?? `The app is running at ${APP_URL}${owner}.`)
   return 0
 }
 

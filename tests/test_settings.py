@@ -142,6 +142,22 @@ def test_local_mode_can_reload_and_use_another_port(started) -> None:
     assert (started[0]["port"], started[0]["reload"]) == (8100, True)
 
 
+def test_a_setting_moves_the_port(monkeypatch, started) -> None:
+    # For `npm run dev` in a second worktree. The tests' own --port still wins.
+    monkeypatch.setenv("ACCOUNTABLE_API_PORT", "8010")
+    run.main(["--local"])
+    run.main(["--local", "--port", "8100"])
+    assert [c["port"] for c in started] == [8010, 8100]
+
+
+def test_a_port_that_is_not_a_number_stops_with_a_message(monkeypatch, started, capsys) -> None:
+    monkeypatch.setenv("ACCOUNTABLE_API_PORT", "eighty")
+    with pytest.raises(SystemExit):
+        run.main(["--local"])
+    assert "invalid int value: 'eighty'" in capsys.readouterr().err
+    assert started == []
+
+
 def test_shared_mode_on_a_computer(started, shared_settings) -> None:
     # Without --local it's shared mode, even if ACCOUNTABLE_LOCAL was left set.
     run.main([])

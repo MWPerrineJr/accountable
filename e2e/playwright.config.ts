@@ -1,11 +1,28 @@
 import { defineConfig } from '@playwright/test'
 
-const API_PORT = 8100
-const WEB_PORT = 5174
+/** scripts/test.mjs picks ports no other test run is using, such as one in another worktree. */
+function portFrom(setting: string): number {
+  const port = Number(process.env[setting])
+  if (!port) {
+    throw new Error(
+      'Start the end-to-end tests with `npm run test:e2e`, which gives them their ports. ' +
+        "Playwright's own options go after `--`, such as `npm run test:e2e -- --ui`.",
+    )
+  }
+  return port
+}
+
+const API_PORT = portFrom('ACCOUNTABLE_TEST_API_PORT')
+const WEB_PORT = portFrom('ACCOUNTABLE_TEST_WEB_PORT')
+const SPEED_TESTS = 'speed.spec.ts'
 
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.ts',
+  projects: [
+    { name: 'main', testMatch: '*.spec.ts', testIgnore: SPEED_TESTS },
+    // On their own, because their timings need a quiet computer.
+    { name: 'speed', testMatch: SPEED_TESTS },
+  ],
   // A stray test.only fails the run instead of quietly skipping every other test.
   forbidOnly: true,
   workers: 1,

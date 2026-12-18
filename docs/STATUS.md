@@ -21,12 +21,19 @@ uv sync
 npm run dev     # backend on :8000, app on http://localhost:5173, with no sign-in needed
 npm start       # the shared app on http://localhost:8000, as Render runs it (needs five settings in .env, below)
 npm run seed    # empty the local database and fill it with sample data (asks first)
-npm test        # pytest, then Vitest, then Playwright; all three run, and it fails if any test fails; -- --quick leaves out Playwright
+npm test        # every suite, then the speed tests on their own; it fails if any test fails; -- --quick leaves out Playwright
 npm run check   # every check, then every test; check:quick leaves out the end-to-end tests
 npm run format  # fix the formatting (Prettier and ruff format)
 ```
 
-The first `npm run dev` creates `data/accountable.db` and fills it with sample data: 60 organizations, 200 contacts, 150 deals and about 600 activities, dated around today. `npm run seed -- --size year` gives a year's worth instead (300 organizations, 1,000 contacts, 400 deals, 3,000 activities). The end-to-end tests use their own database, `data/test.db`, on ports 8100 and 5174, so they can run while `npm run dev` is open.
+The first `npm run dev` creates `data/accountable.db` and fills it with sample data: 60 organizations, 200 contacts, 150 deals and about 600 activities, dated around today. `npm run seed -- --size year` gives a year's worth instead (300 organizations, 1,000 contacts, 400 deals, 3,000 activities). The end-to-end tests use their own database, `data/test.db`, and ports of their own, so they can run while `npm run dev` is open.
+
+`npm run check` can run in several worktrees at once, with nothing to set. To run the app itself in a second worktree, give it two free ports, and start Claude Code there the same way so that ui-check finds the app:
+
+```bash
+ACCOUNTABLE_WEB_PORT=5183 ACCOUNTABLE_API_PORT=8010 npm run dev
+ACCOUNTABLE_WEB_PORT=5183 ACCOUNTABLE_API_PORT=8010 claude
+```
 
 ## The shared app
 
@@ -228,13 +235,13 @@ Two project subagents, both on Sonnet. Harness only, so no change folder and no 
   - Its Stop hook runs `report-headings-check.mjs` with `### Important` and `### Nits`.
   - Checked live: the hook refused `cat docs/REVIEW.md > /dev/stdout` and let `git branch --show-current` run.
 - **Done, ui-check** (`.claude/agents/ui-check.md`): opens the 6 list pages and one deal, contact and organization page at 1504 px, in light and dark mode, saves a full-page screenshot of each as `.playwright-mcp/<page>-<mode>.png`, reads the console and failed requests, and reports Broken and Off brand findings against the brand skill and `docs/spec.md`. It has Read, Grep, Glob, Bash and the Playwright tools that only look, and no click, type, Edit or Write, so it changes neither code nor data.
-  - `scripts/ui-check-app.mjs` starts the app for it. `start` uses the app if it answers at `localhost:5173/api/health`, or starts `npm run dev` in its own process group and waits for it. `stop` stops it only if `start` started it, and waits until its process group has exited (SIGKILL after 15 s). `status` says which. The process id and the app's log are kept in `.playwright-mcp/`. A kept id counts only while `ps` still shows that process as `npm run dev`; any other is forgotten, so a stale file after a crash or reboot never makes `stop` signal an unrelated process. If npm can't start, `start` says so and exits 1 rather than crashing. Tested in `scripts/ui-check-app.test.mjs` (4 tests, in a temporary state folder set by `UI_CHECK_APP_STATE_DIR`), and by hand: start, start again (reuses it), status, stop (ports 5173 and 8000 free), stop again (leaves it).
-  - `.claude/hooks/ui-check-guard.mjs` (PreToolUse, Bash and every MCP tool) allows Bash only for the three launcher commands; the browser only at `localhost:5173` or `127.0.0.1:5173`; only the Playwright tools that look; any saved file only inside `.playwright-mcp/` (Playwright resolves a relative name against the repo root), with a name required for screenshots; and `browser_evaluate` only for the two functions that save the light or dark choice. It refuses anything it can't check. Tested in `.claude/hooks/ui-check-guard.test.mjs`: 7 calls it must allow and 14 it must refuse.
+  - `scripts/ui-check-app.mjs` starts the app for it. `start` uses the app if it answers at `localhost:5173/api/health` (or the port in `ACCOUNTABLE_WEB_PORT`) and is running from this folder, refuses one from another folder, such as another worktree, or starts `npm run dev` in its own process group and waits for it. `stop` stops it only if `start` started it, and waits until its process group has exited (SIGKILL after 15 s). `status` says which. The process id and the app's log are kept in `.playwright-mcp/`. A kept id counts only while `ps` still shows that process as `npm run dev`; any other is forgotten, so a stale file after a crash or reboot never makes `stop` signal an unrelated process. If npm can't start, `start` says so and exits 1 rather than crashing. Tested in `scripts/ui-check-app.test.mjs` (6 tests, in a temporary state folder set by `UI_CHECK_APP_STATE_DIR`), and by hand: start, start again (reuses it), status, stop (ports 5173 and 8000 free), stop again (leaves it).
+  - `.claude/hooks/ui-check-guard.mjs` (PreToolUse, Bash and every MCP tool) allows Bash only for the three launcher commands; the browser only at `localhost` or `127.0.0.1`, on port 5173 or the one in `ACCOUNTABLE_WEB_PORT`; only the Playwright tools that look; any saved file only inside `.playwright-mcp/` (Playwright resolves a relative name against the repo root), with a name required for screenshots; and `browser_evaluate` only for the two functions that save the light or dark choice. It refuses anything it can't check. Tested in `.claude/hooks/ui-check-guard.test.mjs`: 7 calls it must allow and 14 it must refuse, then the same address on a moved port.
   - Edit, Write, MultiEdit and NotebookEdit are refused outright.
   - Its Stop hooks run `node scripts/ui-check-app.mjs stop` and `report-headings-check.mjs` with `### Broken` and `### Off brand`.
 - **Done, shared:** `.claude/hooks/report-headings-check.mjs` (Stop, run as SubagentStop) sends a subagent back once if its report lacks the headings it is given. It reads the report from plain text or from the subagent's handback tool call. It was checked on sample transcripts and on a real reviewer transcript.
 - **ui-check checked live:** it started the app, checked the 9 pages in both modes, saved 18 page screenshots and one hover screenshot in `.playwright-mcp/`, and found nothing broken. Its hook refused `git status` and `https://example.com`. It never ran `stop`, and the app was stopped afterwards, so its Stop hook ran. `git status` showed no new files. Its two small notes were not faults: thin outlines on dark-mode buttons and fields (the brand's no-outline rule is for panels), and an empty `href` on the Deals link, which is how Playwright's snapshot shows a link to the page it is on.
-- **Tests:** `npm test` runs the hook and launcher tests as its Harness suite (`node --test`, 9 tests), after the frontend unit tests.
+- **Tests:** `npm test` runs the hook and launcher tests as its Harness suite (`node --test`, 28 tests since the `agents` branch), after the frontend unit tests.
 - **Known limits:** this build of Claude Code has no Grep or Glob tool, so the reviewer greps through Bash (`git grep` or `rg -t`, since `grep -r` is refused) and ui-check reads whole files. Prettier's check covers `frontend`, `e2e` and `scripts` only, so the hook files in `.claude/hooks/` aren't format-checked. Nothing pins Node, and the scripts need 20.11 or later for `import.meta.dirname`. ui-check can't click, so it doesn't check dialogs, dragging or chart point tooltips.
 
 ## Sign-in and a shared database (`multi-user` branch): merged into `main`
@@ -334,6 +341,17 @@ The intent and plan are in `docs/changes/record-who/`. It was built before produ
   1. Take a copy of the shared data ("Keep the data safe", above). The version before this one can't start once the database has the new columns.
   2. Push `main`. Render adds the columns as it starts.
   3. Check that an old record shows its dates without a name, and that editing it names the person.
+
+## Tests that run side by side (`agents` branch): done, not committed yet
+
+Lets two worktrees run `npm run check` at the same time, for the two areas built next. No change folder, because the app does just what it did before.
+
+- **Ports:** each step of a run takes a numbered slot, which gives it ports no other run is using. "Testing" in the spec says how, and the code is `scripts/test-runs.mjs`.
+- **Speed tests:** the 10 backend and 4 browser speed tests are now a step of their own at the end, while no other test run is busy. The limits are the same. The backend ones no longer run under the coverage tool, which slowed them down, so they time the app alone.
+- **`npm run dev`:** `ACCOUNTABLE_WEB_PORT` and `ACCOUNTABLE_API_PORT` move it. It now stops if 5173 is taken, where Vite used to move to the next port by itself.
+- **ui-check** refuses an app that is running from another folder, so it can't check the wrong worktree's code. It needs `lsof` to tell, which Macs have.
+- **Checks:** `npm run check` passed in two worktrees at once, twice: 594 backend tests (98% coverage; 3 more need Postgres), 10 backend speed tests, 530 frontend unit tests (98% coverage), 28 harness tests, 66 end-to-end tests and 4 browser speed tests in each. Started together, they took about 3 minutes 40 seconds. In the second go one started a minute late, and the first one's speed tests waited 64 seconds for it.
+- **Known limits:** two checks at once in the *same* worktree still share its test database. `npm install` in any worktree rewrites the git pre-commit hook they all share, which is harmless: it uses the lefthook of the folder you commit from if the other is gone.
 
 ## Seen once
 

@@ -4,7 +4,8 @@ import type { BrowserContext, Page, Request } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { getJson } from './helpers'
 
-const SUPABASE = 'http://localhost:5174'
+// The app's own address, so a request these tests forget to answer still stays on this computer.
+const SUPABASE = `http://localhost:${process.env.ACCOUNTABLE_TEST_WEB_PORT}`
 const EMAIL = 'ann@example.com'
 const PASSWORD = 'right'
 

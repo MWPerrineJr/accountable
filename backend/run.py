@@ -14,6 +14,7 @@ from backend import db, settings, web
 THIS_COMPUTER = "127.0.0.1"
 EVERY_ADDRESS = "0.0.0.0"
 DEFAULT_PORT = 8000
+PORT_VARIABLE = "ACCOUNTABLE_API_PORT"
 RENDER_DEFAULT_PORT = 10000
 
 
@@ -29,7 +30,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Start Accountable.")
     parser.add_argument("--local", action="store_true", help="SQLite and a made-up user.")
     parser.add_argument("--reload", action="store_true", help="Restart when the code changes.")
-    parser.add_argument("--port", type=int)
+    # frontend/vite.config.ts reads the same setting, to find the backend that npm run dev starts.
+    parser.add_argument("--port", type=int, default=os.environ.get(PORT_VARIABLE) or None)
     args = parser.parse_args(argv)
 
     choose_mode(args.local)

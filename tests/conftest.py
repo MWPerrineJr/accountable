@@ -22,7 +22,7 @@ from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 from sqlalchemy import Engine, MetaData, Row, create_engine, make_url, select, update
 from sqlalchemy.engine import Connection
 
-from backend import auth, db, people, settings, sign_ins, tables, web
+from backend import auth, db, people, run, settings, sign_ins, tables, web
 from backend.clock import Clock
 from backend.crm import activities, contacts, deals, organizations
 from backend.crm import tables as crm_tables
@@ -58,7 +58,7 @@ postgres_only = pytest.mark.skipif(not POSTGRES_URL, reason="Needs TEST_POSTGRES
 def use_local_mode(patch: pytest.MonkeyPatch) -> None:
     """Local mode, with nothing read from the environment or the real settings file."""
     patch.setenv(settings.LOCAL_VARIABLE, "1")
-    for name in ("RENDER", *settings.SHARED_NAMES):
+    for name in ("RENDER", run.PORT_VARIABLE, *settings.SHARED_NAMES):
         patch.delenv(name, raising=False)
     patch.setattr(settings, "ENV_FILE", Path("no-settings-file"))
     settings.shared.cache_clear()

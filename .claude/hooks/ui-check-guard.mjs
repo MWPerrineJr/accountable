@@ -2,8 +2,9 @@
 // PreToolUse hook for the ui-check subagent (.claude/agents/ui-check.md). It keeps ui-check to
 // looking at the app:
 // - Bash runs only the app launcher: node scripts/ui-check-app.mjs start|status|stop.
-// - The browser goes only to the app at localhost:5173, and only the Playwright tools that look
-//   are allowed. Clicking and typing are not, so it can't change any data.
+// - The browser goes only to the app at localhost:5173, or the port in ACCOUNTABLE_WEB_PORT if
+//   Claude Code was started with it, and only the Playwright tools that look are allowed.
+//   Clicking and typing are not, so it can't change any data.
 // - Any file a browser tool saves goes inside the git-ignored .playwright-mcp/ folder.
 //   Playwright resolves a relative name against the repo root, so `x.png` would land there.
 // - JavaScript in the page may only save the light or dark choice.
@@ -28,7 +29,7 @@ const LOOKING_TOOLS = new Set([
   'browser_close',
 ])
 const APP_HOSTS = new Set(['localhost', '127.0.0.1'])
-const APP_PORT = '5173'
+const APP_PORT = process.env.ACCOUNTABLE_WEB_PORT || '5173'
 const SCREENSHOT_DIR = '.playwright-mcp'
 // The key matches THEME_STORAGE_KEY in frontend/src/lib/theme.ts.
 const THEME_FUNCTIONS = new Set(

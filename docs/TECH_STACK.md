@@ -19,7 +19,7 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 - `npm run dev` starts the backend and the frontend together, in local mode
 - `npm start` builds the frontend and runs the app in shared mode, the way Render does
 - `npm test` runs all the tests and fails if any test fails
-- `npm run check` runs every check (formatting, lint, complexity, types, secrets, coverage) and then the tests; `npm run check:quick` leaves out the end-to-end tests
+- `npm run check` runs every check (formatting, lint, complexity, types, secrets, coverage) and then the tests; `npm run check:quick` leaves out the tests that need a browser. Both can run in several worktrees at once
 - `npm run format` fixes the formatting
 - `npm run seed` resets the local database to the sample data. It never touches the shared one
 

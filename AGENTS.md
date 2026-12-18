@@ -54,6 +54,12 @@ Always run Python with `uv run`, never `python3`, for one-off edits and scripts 
 
 1. Backend: pytest, every `tests/test_*.py`, with coverage of `backend/`
 2. Frontend unit: Vitest, every `frontend/src/**/*.test.ts(x)`, with coverage of `frontend/src/`
-3. End-to-end: Playwright, every `e2e/*.spec.ts`, on its own database and ports (8100, 5174)
+3. Harness: `node --test`, every `scripts/*.test.mjs` and `.claude/hooks/*.test.mjs`
+4. End-to-end: Playwright, every `e2e/*.spec.ts` but the speed tests, on its own database and ports
+5. Speed: `tests/test_speed.py` and `e2e/speed.spec.ts`, on their own at the end
 
-A stray `test.only` fails the run rather than skipping the other tests. To run one suite while you work, use `npm run test:backend`, `npm run test:frontend` or `npm run test:e2e`, but finish with the full `npm run check`.
+Test runs in several worktrees can go at the same time, with nothing to set. Each run takes ports no other run is using, and the speed tests wait until the other runs pause, so "Waiting:" in the output is normal. `scripts/test-runs.mjs` says how. Start tests through the npm scripts, not `npx playwright`, so they get their ports and their turn. Don't run two checks at once in the same worktree: they share its test database.
+
+`npm run dev` isn't part of this. It uses ports 5173 and 8000 unless `ACCOUNTABLE_WEB_PORT` and `ACCOUNTABLE_API_PORT` say otherwise, so a second worktree's app needs both set.
+
+A stray `test.only` fails the run rather than skipping the other tests. To run one suite while you work, use `npm run test:backend`, `test:frontend`, `test:harness`, `test:e2e` or `test:speed`, and put a suite's own options after `--`, such as `npm run test:e2e -- theme.spec.ts`. Finish with the full `npm run check`.

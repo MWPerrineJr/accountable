@@ -9,9 +9,11 @@ const HOOK = path.join(import.meta.dirname, 'ui-check-guard.mjs')
 const browser = (tool, input = {}) => [`mcp__playwright__${tool}`, input]
 const bash = (command) => ['Bash', { command }]
 
-function runHook([toolName, toolInput]) {
+// The port is set here, so these pass in a worktree whose app was moved to another one.
+function runHook([toolName, toolInput], webPort = '') {
   const input = JSON.stringify({ tool_name: toolName, tool_input: toolInput })
-  return spawnSync('node', [HOOK], { input, encoding: 'utf8' })
+  const env = { ...process.env, ACCOUNTABLE_WEB_PORT: webPort }
+  return spawnSync('node', [HOOK], { input, env, encoding: 'utf8' })
 }
 
 const ALLOWED = [
@@ -56,4 +58,11 @@ test('blocks everything else', () => {
     BLOCKED.filter((call) => runHook(call).status !== 2),
     [],
   )
+})
+
+test('when the app is moved to another port, only that one is the app', () => {
+  const open = (port) => browser('browser_navigate', { url: `http://localhost:${port}/deals` })
+  assert.equal(runHook(open(5183), '5183').status, 0)
+  assert.equal(runHook(open(5173), '5183').status, 2)
+  assert.equal(runHook(open(5183)).status, 2)
 })

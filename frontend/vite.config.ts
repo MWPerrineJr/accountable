@@ -4,7 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const apiPort = process.env.ACCOUNTABLE_API_PORT ?? '8000'
+// A second worktree's app needs ports of its own. backend/run.py reads ACCOUNTABLE_API_PORT too.
+const webPort = Number(process.env.ACCOUNTABLE_WEB_PORT || 5173)
+const apiPort = process.env.ACCOUNTABLE_API_PORT || '8000'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -12,6 +14,9 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: {
+    port: webPort,
+    // Stop if the port is taken. Vite would otherwise move to the next one without being asked.
+    strictPort: true,
     proxy: {
       '/api': `http://127.0.0.1:${apiPort}`,
       '/config.json': `http://127.0.0.1:${apiPort}`,
