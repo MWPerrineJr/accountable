@@ -320,7 +320,7 @@ Gets the code ready for business areas beside the CRM, such as products and comp
 - **Checked that nothing changed:** the API's description, the tables and the built styles are identical to before.
 - **Checks:** every check in `npm run check` passes: 565 backend tests (97% coverage), 524 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17.
 
-## Who added and changed a record (`record-who` branch): built and reviewed, not merged yet
+## Who added and changed a record (`record-who` branch): merged into `main`, not deployed yet
 
 The intent and plan are in `docs/changes/record-who/`. It was built before products and company settings, because both need it.
 
@@ -332,7 +332,7 @@ The intent and plan are in `docs/changes/record-who/`. It was built before produ
 - **Someone with no name shows by their email,** to sales reps too. Give people names on the People page first.
 - **To do, to deploy:**
   1. Take a copy of the shared data ("Keep the data safe", above). The version before this one can't start once the database has the new columns.
-  2. Merge into `main` and push. Render adds the columns as it starts.
+  2. Push `main`. Render adds the columns as it starts.
   3. Check that an old record shows its dates without a name, and that editing it names the person.
 
 ## Seen once
