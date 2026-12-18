@@ -66,7 +66,7 @@ The first `npm run dev` creates `data/accountable.db` and fills it with sample d
 
 ### Put this version on Render
 
-The service is already there and follows the `multi-user` branch.
+Done on 2026-12-18: the service follows `main` and runs this version. The steps stay here for a copy that still follows the older `multi-user` branch.
 
 **There's no going back to the older version.** The first time the new version starts, it adds a table to the shared data. After that the older version won't start: it stops with "Can't locate revision identified by '0005'". Deploying this version clears that. So:
 
@@ -269,7 +269,7 @@ From `docs/changes/multi-user/`.
   - a message under When in the Log activity form lifts that field a little above its neighbor.
 - **To do:** the last part of the check against Supabase (plan Task 10, step 2), adding, editing, moving, deleting and undoing with two people signed in, which needs a second user.
 
-## Managers add people (`manager-controls` branch): in progress
+## Managers add people (`manager-controls` branch): merged into `main` and deployed
 
 From `docs/changes/manager-controls/`.
 
@@ -297,18 +297,18 @@ From `docs/changes/manager-controls/`.
   - `npm run check` passes: 553 backend tests (97% coverage), 514 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17;
   - the People page, its dialogs and the Choose your password screen were looked at in light and dark mode;
   - Supabase's own Auth server (v2.197.0) was tried in throwaway containers, not against your project. A renewed sign-in keeps the time of the first one, which is how Accountable tells it's old. A reset ends every sign-in the person has. With "Require current password when changing password" on, a change without the current password is refused, and so is one with a wrong one. A recovery link isn't asked for it. A browser that's signed in can add an authenticator app with no password, and can't once that setting is off.
+- **Checked by hand against Supabase** on 2026-12-17 and 18, with `npm start`'s server and a test rep, since removed (plan Task 9, Step 2, has the details). The first try found the authenticator app setting still on in the project. It's off now, and adding one is refused.
+- **Deployed** to Render from `main` on 2026-12-18. The manager signed in there and saw People.
 - **Known and left:**
   - if Supabase's clock is ahead of the server's, a sign-in from the last moments before a reset can keep working until it runs out, up to an hour;
   - if someone has Choose your password open in two windows side by side and chooses in one, saving in the other costs one wrong guess, and then the app opens;
   - a recovery link from Supabase sets a new password without the current one ("If a laptop is lost", above);
   - a browser may still offer to fill in a saved password, though it's asked not to;
+  - Chrome may suggest a new password under "Your password". Using it there counts as a wrong guess;
   - a password manager may save a new password without the email it goes with;
   - if Supabase does what was asked but its answer is lost, Accountable saves nothing and says to try again ("If something goes wrong", above);
   - if Supabase is slow, a change to a person can take about 15 seconds to give up;
   - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
-- **To do:**
-  - the check by hand against Supabase (plan Task 9, step 2). It runs this version against the shared data, so deploy soon after: the version on Render can't start again once that's done ("There's no going back", above);
-  - the deploy, when the user says so (step 4).
 
 ## Seen once
 

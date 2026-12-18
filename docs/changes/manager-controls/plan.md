@@ -10,7 +10,7 @@
 
 **Spec:** `docs/changes/manager-controls/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
-**Status:** Tasks 1 to 8 are built, and so are Steps 0 and 1 of Task 9. The final review and the harness improvements are done (Step 3). The check against Supabase (Step 2) and the deploy (Step 4) are still to do. `docs/STATUS.md` has the details.
+**Status:** All nine tasks are done. The change is merged into `main` and deployed on Render. `docs/STATUS.md` has the details.
 
 ## Global constraints
 
@@ -288,19 +288,21 @@ Supabase's own Auth server (v2.197.0) was tried on this computer in throwaway co
   - the tests for choosing your own password move out of `tests/test_people.py` into `tests/test_own_password.py`, with the shared fixtures in `conftest.py`.
 
 - [x] **Step 1:** Update `docs/STATUS.md` ("Set it up", "Add a person", "Put it on Render", what's done) and `docs/TECH_STACK.md`. Add a short "If a laptop is lost" section: a manager resets that person at once; a manager who loses their own uses Change password from another device, or asks another manager. Say that Supabase's "Require current password when changing password" and "Secure email change" must be on, and why. The lost-laptop section also says: sign out of the mailbox and the Supabase dashboard from another device, because a recovery email or the dashboard is a way round Accountable; turn on two-step verification for both; don't save the Accountable password in a laptop's browser; and look at recovery links again before adding an email service (SMTP) to Supabase. Add a short "If something goes wrong" list: the answer to a change of password was lost (the new one may already work); an add that failed halfway leaves a sign-in to delete in Supabase's dashboard; a temporary password that was missed (reset again). In R36, say what a recovery link can do.
-- [ ] **Step 2: By hand against Supabase,** with `npm start` and the user's go-ahead, because it adds and removes a real sign-in. **The first `npm start` adds the `people` table to the shared data, and the older version on Render can't start again after that.** So tell the user first, take a copy of the data, and do Steps 2 to 4 in one sitting:
+- [x] **Step 2: By hand against Supabase,** with `npm start` and the user's go-ahead, because it adds and removes a real sign-in. **The first `npm start` adds the `people` table to the shared data, and the older version on Render can't start again after that.** So tell the user first, take a copy of the data, and do Steps 2 to 4 in one sitting:
   - add a test rep, sign in as them in a private window, and choose a password; using the temporary one again is refused;
   - reset them with their page open: the page goes to the sign-in screen within 5 seconds, and the old sign-in can't be renewed;
   - check that a real token carries `amr`, and that a recovery email for the test rep is refused;
   - the stolen laptop: signed in as the rep, call Supabase's `PUT /auth/v1/user` directly with the browser's token and a new password but no current one. It must be refused. With the same token, call `POST /auth/v1/factors` to add an authenticator app (`{"factor_type": "totp"}`). It must be refused too, with `mfa_totp_enroll_not_enabled`. Then sign in as a manager and try a reset with a wrong password five times: signed out, and the browser's old refresh token no longer works;
   - remove them: their page signs out, and they can't sign in;
   - search everything the browser received for `sb_secret_`: nothing.
+
+  Done on 2026-12-17 and 18. Adding an authenticator app worked at first, because the project's setting was still on. With it off, it's refused with `mfa_totp_enroll_not_enabled`. Two parts were checked less directly. The search for the secret key covered the built files the browser is sent. The test rep's page wasn't seen signing out at the removal: their sign-in was gone from Supabase, and a page had been refused after a reset.
 - [x] **Step 3:** Run the backend tests on Postgres again. Then review the branch against `docs/REVIEW.md`, fix what it finds, then follow `docs/IMPROVE.md`. What the review found, now fixed:
   - An authenticator app added at Supabase blocks every change of password (above). Setup turns the setting off, and `insufficient_aal` gets its own message.
   - `docs/STATUS.md` has a way back in for the only manager, and a test covers the whole path.
   - Resetting someone whose sign-in is gone (`user_not_found`) says to remove them and add them again. For a removal it still counts as done.
   - The guide in `docs/STATUS.md` is in an order that's safe to follow, and names each dashboard's pages as they are today.
-- [ ] **Step 4: Deploy, only when the user says so.** **Before** merging, add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` by hand in Render, under Environment, and choose "Save only". Render asks for `sync: false` settings only when a service is first made, so it won't ask for these. Without them the new version won't start.
+- [x] **Step 4: Deploy, only when the user says so.** **Before** merging, add `SUPABASE_SECRET_KEY` and `MANAGER_EMAIL` by hand in Render, under Environment, and choose "Save only". Render asks for `sync: false` settings only when a service is first made, so it won't ask for these. Without them the new version won't start.
 
 ## Success criteria and where they're met
 
