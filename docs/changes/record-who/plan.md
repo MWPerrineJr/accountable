@@ -10,7 +10,7 @@
 
 **Spec:** `docs/changes/record-who/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
-**Status:** Approved on 2026-12-18. In progress.
+**Status:** Approved on 2026-12-18. Tasks 1 to 4 are done. Task 5 is waiting for the review, then the deploy.
 
 ## Global constraints
 
@@ -113,8 +113,8 @@ Each has a test in the task named.
 
 ### Task 5: Check and finish
 
-- [ ] **Step 1:** `npm run check` passes.
-- [ ] **Step 2:** The backend tests pass on Postgres 17 (`docs/STATUS.md` has the commands). It needs Docker.
+- [x] **Step 1:** `npm run check` passes.
+- [x] **Step 2:** The backend tests pass on Postgres 17 (`docs/STATUS.md` has the commands). It needs Docker.
 - [ ] **Step 3:** Review the branch against `docs/REVIEW.md`, and fix what's found.
 - [ ] **Step 4:** Update `docs/STATUS.md`: this change, its to-do line and the `prepare` section, which still says "not merged yet". Then follow `docs/IMPROVE.md`.
 - [ ] **Step 5: Deploy, with the user's approval.** The user takes a copy of the shared data first, because the version before this one can't start once the database has changed. Then merge, push and watch Render start. Check that an old record shows its dates without names, and that editing it names the person.

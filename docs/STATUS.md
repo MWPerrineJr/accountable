@@ -310,7 +310,7 @@ From `docs/changes/manager-controls/`.
   - if Supabase is slow, a change to a person can take about 15 seconds to give up;
   - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
 
-## Shared code out of the CRM (`prepare` branch): done, not merged yet
+## Shared code out of the CRM (`prepare` branch): merged into `main` and deployed
 
 Gets the code ready for business areas beside the CRM, such as products and company settings. It has no change folder, because the app does just what it did before.
 
@@ -319,7 +319,21 @@ Gets the code ready for business areas beside the CRM, such as products and comp
 - **New tests:** `tests/test_layout.py` and `frontend/src/layout.test.ts` fail if shared code, or another area, imports an area. Each also tries wrong imports on made-up files, to show that it finds them.
 - **Checked that nothing changed:** the API's description, the tables and the built styles are identical to before.
 - **Checks:** every check in `npm run check` passes: 565 backend tests (97% coverage), 524 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17.
-- **To do, before products or company settings:** record who added and who last changed each record. Both features' intents need it, and Accountable doesn't have it yet.
+
+## Who added and changed a record (`record-who` branch): built, not merged yet
+
+The intent and plan are in `docs/changes/record-who/`. It was built before products and company settings, because both need it.
+
+- **What's new:** organization, contact and deal pages say who added the record and who last changed it, timelines say who logged each entry, and Recently deleted has a "Deleted by" column (R37).
+- **For a new area:** its tables get the columns from `bookkeeping_columns()`, its saves stamp them with `who.added` and `who.changed` (`backend/who.py`), its record pages read them with `who.who_and_when`, and the page shows them with `components/WhoLine.tsx`. Its migration has to add the columns itself.
+- **Migration `0006`** adds the columns as plain SQL. Alembic's `add_column` and batch mode both fail on SQLite for a column that links to another table. The migration's own note says why.
+- **Checks:** every check in `npm run check` passes: 602 backend tests (97% coverage), 530 frontend unit tests (98% coverage), 9 harness tests and 70 end-to-end tests. The backend tests also pass on Postgres 17.
+- **Not known for older records:** they show their dates without a name, and so does the sample data.
+- **Someone with no name shows by their email,** to sales reps too. Give people names on the People page first.
+- **To do, to deploy:**
+  1. Take a copy of the shared data (the steps are under "The shared app"). The version before this one can't start once the database has the new columns.
+  2. Merge into `main` and push. Render adds the columns as it starts.
+  3. Check that an old record shows its dates without a name, and that editing it names the person.
 
 ## Seen once
 
