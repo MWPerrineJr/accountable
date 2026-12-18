@@ -6,9 +6,9 @@ import pytest
 from conftest import make_contact, make_deal, make_org
 from sqlalchemy import select
 
-from backend import deals, stages
-from backend.schemas import DealMove, DealUpdate, Stage
-from backend.tables import activities
+from backend.crm import deals, stages
+from backend.crm.schemas import DealMove, DealUpdate, Stage
+from backend.crm.tables import activities
 
 DEFAULTS = {"new": 10, "qualified": 25, "proposal": 50, "negotiation": 75, "won": 100, "lost": 0}
 

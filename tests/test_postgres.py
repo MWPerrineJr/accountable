@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select, table, text
 
 from backend import db
+from backend.crm.tables import deals
 from backend.main import app
-from backend.tables import deals
 
 pytestmark = postgres_only
 

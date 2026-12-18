@@ -11,10 +11,11 @@ from alembic import command
 from conftest import make_contact, make_deal, use_blank_database
 from sqlalchemy import select
 
-from backend import db, deals
+from backend import db
 from backend.clock import Clock, browser_clock
-from backend.schemas import DealMove
-from backend.tables import activities
+from backend.crm import deals
+from backend.crm.schemas import DealMove
+from backend.crm.tables import activities
 
 NEW_YORK = {"X-Time-Zone": "America/New_York"}
 TOKYO = {"X-Time-Zone": "Asia/Tokyo"}

@@ -22,22 +22,12 @@ from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 from sqlalchemy import Engine, MetaData, Row, create_engine, make_url, select, update
 from sqlalchemy.engine import Connection
 
-from backend import (
-    activities,
-    auth,
-    contacts,
-    db,
-    deals,
-    organizations,
-    people,
-    settings,
-    sign_ins,
-    tables,
-    web,
-)
+from backend import auth, db, people, settings, sign_ins, tables, web
 from backend.clock import Clock
+from backend.crm import activities, contacts, deals, organizations
+from backend.crm import tables as crm_tables
+from backend.crm.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
 from backend.main import app
-from backend.schemas import ActivityCreate, ContactCreate, DealCreate, OrganizationCreate
 from backend.sign_ins import SignInError
 
 TODAY = date(2026, 12, 9)
@@ -267,7 +257,9 @@ def make_deal(
     )
     if created_at is not None:
         conn.execute(
-            tables.deals.update().where(tables.deals.c.id == deal_id).values(created_at=created_at)
+            crm_tables.deals.update()
+            .where(crm_tables.deals.c.id == deal_id)
+            .values(created_at=created_at)
         )
     conn.commit()
     return deal_id

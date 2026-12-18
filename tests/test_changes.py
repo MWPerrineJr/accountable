@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from backend import db, seed
+from backend.crm.tables import organizations
 from backend.main import app
-from backend.tables import changes, organizations
+from backend.tables import changes
 
 
 def version() -> int:

@@ -4,8 +4,8 @@ from datetime import datetime
 
 from conftest import make_activity, make_contact, make_deal, make_org
 
-from backend import activities, deals
-from backend.schemas import DealMove, DealUpdate
+from backend.crm import activities, deals
+from backend.crm.schemas import DealMove, DealUpdate
 
 
 def timeline_of_contact(conn, contact_id: int) -> list[str]:

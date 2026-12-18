@@ -7,9 +7,9 @@ from conftest import make_activity, make_contact, make_deal, make_org
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from backend import deals, deletions, tables
-from backend.contacts import update_contact
-from backend.schemas import ContactUpdate, DealMove
+from backend.crm import deals, deletions, tables
+from backend.crm.contacts import update_contact
+from backend.crm.schemas import ContactUpdate, DealMove
 
 NOW = datetime(2026, 12, 9, 12, 0)
 

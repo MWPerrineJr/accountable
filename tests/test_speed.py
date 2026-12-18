@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from backend import db, seed
+from backend.crm.tables import activities, contacts, deals, organizations
 from backend.main import app
-from backend.tables import activities, contacts, deals, organizations
 
 LIMIT_MS = 50
 RUNS = 5

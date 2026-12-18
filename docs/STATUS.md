@@ -259,7 +259,7 @@ From `docs/changes/multi-user/`.
   - the app won't start with any Supabase key but a publishable one, because every browser is sent it (`backend/settings.py`);
   - a database password with `@`, `/` and `?` in it can't leave part of itself in the log (`backend/db.py`);
   - Sign out is immediate with no connection, even when the token has run out (`lib/auth.ts`);
-  - clearing an activity's When says "Required." instead of doing nothing (`components/Timeline.tsx`).
+  - clearing an activity's When says "Required." instead of doing nothing (`crm/components/Timeline.tsx`).
 - **Checked by hand** in Chrome in local mode, in light and dark: adding, editing, a clashing save from a second tab, dragging, deleting, Undo, restoring, and signing out and in. The only console lines were for the saves refused on purpose.
 - **Checked against Supabase** with `npm start`: the first start set up the tables and sample data, and a second changed nothing; signed out, pages show the sign-in screen and `/api` refuses; the publishable key reads and adds nothing, and sign-ups are refused; the security advisor has no errors (plan Task 10, step 2, has the details).
 - **Fixed by that check:** `npm run check` failed once `npm start` had built the frontend, because a test in `tests/test_auth.py` counted on there being no build.
@@ -310,6 +310,17 @@ From `docs/changes/manager-controls/`.
   - if Supabase is slow, a change to a person can take about 15 seconds to give up;
   - when a change to a person fails, the message shows in the dialog and as a toast, as in the other forms.
 
+## Shared code out of the CRM (`prepare` branch): done, not merged yet
+
+Gets the code ready for business areas beside the CRM, such as products and company settings. It has no change folder, because the app does just what it did before.
+
+- **Moved:** the CRM's code is in `backend/crm/` and `frontend/src/crm/`. What any area needs stays at the top level ("How the code is laid out" in the spec).
+- **Split in two:** `schemas.py` and `tables.py` in the backend, and `api.ts` and its tests in the frontend. The CRM's calls to the API are now `crmApi`. `backend/seed.py` is still the command, and the CRM's sample data is in `backend/crm/sample_data.py`.
+- **New tests:** `tests/test_layout.py` and `frontend/src/layout.test.ts` fail if shared code, or another area, imports an area. Each also tries wrong imports on made-up files, to show that it finds them.
+- **Checked that nothing changed:** the API's description, the tables and the built styles are identical to before.
+- **Checks:** every check in `npm run check` passes: 565 backend tests (97% coverage), 524 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17.
+- **To do, before products or company settings:** record who added and who last changed each record. Both features' intents need it, and Accountable doesn't have it yet.
+
 ## Seen once
 
 Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a second time. When one does, turn it into a rule or a check and take it off this list.
@@ -324,7 +335,7 @@ Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a s
 
 ## Where the build differs from the plan
 
-- Files the plan didn't list: `frontend/src/forms/FormDialog.tsx` (the shared dialog, fields and save handling), `components/Segmented.tsx`, `components/DealList.tsx`, `lib/format.ts` and `lib/utils.ts`.
+- Files the plan didn't list: `frontend/src/forms/FormDialog.tsx` (the shared dialog, fields and save handling), `components/Segmented.tsx`, `crm/components/DealList.tsx`, `lib/format.ts` and `lib/utils.ts`.
 - `httpx2` instead of `httpx` for FastAPI's test client, as Starlette has deprecated httpx for it.
 - The Deals table takes a stage filter (`/deals?stage=won`), so the board's "View all in Deals" link has somewhere to go.
 - Recently deleted shows a refused restore's reason ("Restore Northwind Ltd first") up front, in place of its Restore button.

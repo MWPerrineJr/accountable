@@ -2,7 +2,7 @@ import { onlineManager, useQuery } from '@tanstack/react-query'
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { api, setAuth, type Person } from '@/api'
+import { request, setAuth, type Person } from '@/api'
 import { loadAuth, type AuthClient } from '@/lib/auth'
 import { useMe } from '@/lib/me'
 import { fakeAuth, MANAGER, mockApi, renderWithProviders } from '@/test/render'
@@ -20,7 +20,7 @@ const NO_ANSWER = "Couldn't reach Accountable. Check your connection."
 
 function Page() {
   const me = useMe()
-  useQuery({ queryKey: ['deals'], queryFn: api.deals })
+  useQuery({ queryKey: ['deals'], queryFn: () => request('GET', '/deals') })
   return (
     <p>
       The app for {me.name}, {me.role}

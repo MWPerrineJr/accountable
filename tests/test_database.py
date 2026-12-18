@@ -8,8 +8,9 @@ from conftest import make_contact, make_deal, make_org, sqlite_only
 from sqlalchemy import func, select
 
 from backend import db, run, seed, settings
+from backend.crm.tables import organizations
 from backend.settings import SettingsError
-from backend.tables import metadata, organizations
+from backend.tables import metadata
 
 PASSWORD = "p%40ss"
 

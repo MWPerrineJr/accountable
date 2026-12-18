@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { act, screen, waitFor } from '@testing-library/react'
+import { request } from '@/api'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { api } from '@/api'
 import { mockApi, renderWithProviders } from '@/test/render'
 import { useLiveUpdates } from './live'
 
@@ -15,7 +15,7 @@ afterEach(() => {
 })
 
 function Deals() {
-  const deals = useQuery({ queryKey: ['deals'], queryFn: api.deals })
+  const deals = useQuery({ queryKey: ['deals'], queryFn: () => request('GET', '/deals') })
   return (
     <p>
       Page open {deals.isSuccess && 'with deals'} {deals.isError && 'with an error'}

@@ -7,8 +7,9 @@ import pytest
 from conftest import make_deal, sqlite_only
 from sqlalchemy import select
 
-from backend import db, deletions, reports, seed, stages
-from backend.tables import activities, contacts, deals, organizations
+from backend import db, seed
+from backend.crm import deletions, reports, stages
+from backend.crm.tables import activities, contacts, deals, organizations
 
 NOW = datetime(2026, 12, 9, 12)
 

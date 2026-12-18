@@ -4,9 +4,9 @@ from datetime import date, datetime, timedelta
 
 from conftest import make_contact, make_deal, make_org
 
-from backend import deals, reports
 from backend.clock import Clock
-from backend.schemas import DealMove
+from backend.crm import deals, reports
+from backend.crm.schemas import DealMove
 
 HERE = Clock(None)
 START, END = date(2026, 10, 1), date(2026, 12, 31)

@@ -2,7 +2,7 @@
 
 from conftest import make_contact, make_deal, make_org
 
-from backend import deals
+from backend.crm import deals
 
 
 def test_organization_create_read_update_list(client) -> None:

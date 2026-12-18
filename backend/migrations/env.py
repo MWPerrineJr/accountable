@@ -4,8 +4,9 @@ command line, in batch mode for SQLite."""
 from alembic import context
 from sqlalchemy.engine import Connection
 
+# From the CRM, not `backend.tables`: an area's tables are only known once it's imported.
+from backend.crm.tables import metadata
 from backend.db import local_engine
-from backend.tables import metadata
 
 
 def migrate(connection: Connection) -> None:

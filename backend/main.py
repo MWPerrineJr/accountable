@@ -8,35 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import inspect
 
-from backend import (
-    activities,
-    auth,
-    changes,
-    contacts,
-    db,
-    deals,
-    deletions,
-    organizations,
-    people,
-    reports,
-    seed,
-    web,
-)
-from backend.schemas import MAX_VALUE_USD, FieldErrors
+from backend import auth, changes, db, people, seed, web
+from backend.crm import activities, contacts, deals, deletions, organizations, reports
+from backend.crm.schemas import RANGE_MESSAGES
+from backend.crm.tables import organizations as organizations_table
+from backend.schemas import FieldErrors
 from backend.sign_ins import SignInError
-from backend.tables import organizations as organizations_table
-
-# Friendlier words for the range rules, by field and which end of the range it's past.
-TERM_MESSAGE = "Term must be 1 to 120 months."
-PROBABILITY_MESSAGE = "Probability must be 0 to 100."
-RANGE_MESSAGES = {
-    ("term_months", "greater_than_equal"): TERM_MESSAGE,
-    ("term_months", "less_than_equal"): TERM_MESSAGE,
-    ("probability", "greater_than_equal"): PROBABILITY_MESSAGE,
-    ("probability", "less_than_equal"): PROBABILITY_MESSAGE,
-    ("value_usd", "greater_than_equal"): "Value can't be negative.",
-    ("value_usd", "less_than_equal"): f"Value can be at most ${MAX_VALUE_USD:,}.",
-}
 
 
 def start_up() -> None:

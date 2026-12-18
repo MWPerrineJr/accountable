@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 from conftest import make_activity, make_contact, make_deal, make_org
 
-from backend import reports
+from backend.crm import reports
 
 
 def test_tiles(conn, today) -> None:

@@ -7,10 +7,11 @@ from conftest import make_deal, sqlite_only, use_blank_database
 from fastapi.testclient import TestClient
 from sqlalchemy import func, inspect, select
 
-from backend import db, deletions, seed
+from backend import db, seed
+from backend.crm import deletions, sample_data
+from backend.crm.tables import organizations
 from backend.main import app, start_up
 from backend.tables import deletions as deletions_table
-from backend.tables import organizations
 
 
 def count(table) -> int:
@@ -40,7 +41,7 @@ def test_a_new_database_is_migrated_and_filled(tmp_path, monkeypatch) -> None:
 def test_a_first_start_that_fails_leaves_nothing_behind(tmp_path, monkeypatch) -> None:
     use_blank_database(tmp_path, monkeypatch)
     with monkeypatch.context() as failing:
-        failing.setattr(seed, "make_activities", lambda *_: 1 / 0)  # after tables are made
+        failing.setattr(sample_data, "make_activities", lambda *_: 1 / 0)  # after tables are made
         with pytest.raises(ZeroDivisionError):
             start_up()
     with db.get_engine().connect() as conn:
