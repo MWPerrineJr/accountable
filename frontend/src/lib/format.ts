@@ -51,7 +51,8 @@ export function formatUtcDate(value: string): string {
  * When something happened, for the middle of a sentence: "just now", "2 hours ago", "3 Dec 2026".
  * The server's clock can be ahead of this one, so a time that's still to come reads as "just now".
  */
-export function formatPast(value: string, now: Date = new Date()): string {
+export function formatPast(value: string): string {
+  const now = new Date()
   const moment = utcMoment(value)
   const when = formatWhen((moment > now ? now : moment).toISOString(), now)
   return when.charAt(0).toLowerCase() + when.slice(1)

@@ -320,7 +320,7 @@ Gets the code ready for business areas beside the CRM, such as products and comp
 - **Checked that nothing changed:** the API's description, the tables and the built styles are identical to before.
 - **Checks:** every check in `npm run check` passes: 565 backend tests (97% coverage), 524 frontend unit tests (98% coverage), 9 harness tests and 69 end-to-end tests. The backend tests also pass on Postgres 17.
 
-## Who added and changed a record (`record-who` branch): built, not merged yet
+## Who added and changed a record (`record-who` branch): built and reviewed, not merged yet
 
 The intent and plan are in `docs/changes/record-who/`. It was built before products and company settings, because both need it.
 
@@ -331,7 +331,7 @@ The intent and plan are in `docs/changes/record-who/`. It was built before produ
 - **Not known for older records:** they show their dates without a name, and so does the sample data.
 - **Someone with no name shows by their email,** to sales reps too. Give people names on the People page first.
 - **To do, to deploy:**
-  1. Take a copy of the shared data (the steps are under "The shared app"). The version before this one can't start once the database has the new columns.
+  1. Take a copy of the shared data ("Keep the data safe", above). The version before this one can't start once the database has the new columns.
   2. Merge into `main` and push. Render adds the columns as it starts.
   3. Check that an old record shows its dates without a name, and that editing it names the person.
 
@@ -346,6 +346,8 @@ Mistakes made once, kept so that `docs/IMPROVE.md` can tell when one happens a s
 - **manager-controls:** the plan listed the Supabase settings that had to be on, but not the one that had to be off: anyone signed in could add an authenticator app. For an outside service, list what a signed-in browser's own token can do there, and which settings start on.
 - **manager-controls:** the docs didn't say how Supabase's Auth server behaves, so the plan guessed until late. Its own server runs in a throwaway container: try it before writing the plan.
 - **manager-controls:** setup steps named dashboard pages from memory, and two names were wrong. Look them up in the service's docs, and say which the docs don't confirm.
+- **record-who:** a test moved the stopped clock forward, and the app refused its sign-ins as coming from the future. Start the clock back instead, then move it on.
+- **record-who:** a name added to a query that a page and its list share made the list look up names it never shows. Only an older test that counts queries caught it. Look up what only one page shows in that page's own route.
 
 ## Where the build differs from the plan
 

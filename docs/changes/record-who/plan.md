@@ -10,7 +10,7 @@
 
 **Spec:** `docs/changes/record-who/intent.md`, and `docs/spec.md` once Task 1 has updated it.
 
-**Status:** Approved on 2026-12-18. Tasks 1 to 4 are done. Task 5 is waiting for the review, then the deploy.
+**Status:** Approved on 2026-12-18. Built and reviewed. Only the deploy is left (Task 5, Step 5).
 
 ## Global constraints
 
@@ -31,7 +31,7 @@ Each has a test in the task named.
 1. **A database that already has records:** upgrading it keeps every row and link (Task 2).
 2. **Deals pushed down by a dropped card:** not marked as changed (Task 3).
 3. **Someone removed, or with no name yet:** still shown, by name or email (Task 3).
-4. **A browser whose clock is a little behind the server's:** "Last changed just now", not a date and time in the future (Task 4).
+4. **A browser whose clock is a little behind the server's:** "Last changed just now", not a date and time in the future (Task 4). However far ahead the server is, it says "just now".
 5. **Undo after a delete:** the record still shows who last changed it, not who pressed Undo (Task 3).
 
 ## Files
@@ -76,7 +76,7 @@ Each has a test in the task named.
 - `who.added(person_id: int) -> dict`: `created_at` and `updated_at` (the same moment), `created_by_id` and `updated_by_id`.
 - `who.changed(person_id: int) -> dict`: `updated_at` and `updated_by_id`.
 - `who.name_of(column) -> ScalarSelect`: the person's name, or their email if it's blank, or nothing.
-- `who.who_and_when(conn, table, record_id) -> dict`: both times and both names, for a record's own page. The lists don't show names, so they don't look them up.
+- `who.who_and_when(conn, table, record_id) -> dict`: both times and both names, for a record's own page. The Organizations, Contacts and Deals lists don't show names, so they don't look them up.
 - `auth.CurrentPerson = Annotated[Person, Depends(current_person)]`.
 - The functions that create, update, move or delete a record, and `add_stage_change`, take a required `person_id: int`.
 - `created_at`, `created_by` and `updated_by` (a name or nothing) on the organization, contact and deal pages' answers. `created_by` on each activity. `deleted_by` on each deletion. The table lists stay as they are.
@@ -102,7 +102,7 @@ Each has a test in the task named.
 **Produces:** `WhoLine({ record: { created_at, created_by, updated_at, updated_by } })`, small Muted text at the foot of the Details panel.
 
 - [x] **Step 1: Write the failing tests.**
-  - `WhoLine`, with the clock stopped: both halves as in the intent; only "Added" when the two times are equal; "Added 3 Dec 2026 · Last changed yesterday" with no names; "just now" when the time is up to a minute ahead of the browser.
+  - `WhoLine`, with the clock stopped: both halves as in the intent; only "Added" when the two times are equal; "Added 3 Dec 2026 · Last changed yesterday" with no names; "just now" when the time is ahead of the browser's.
   - Each record page shows the line.
   - A timeline entry shows "Call · Sam Ortiz", and "Call" alone with no name.
   - Recently deleted shows "Deleted by", and "–" with no name.
@@ -115,6 +115,6 @@ Each has a test in the task named.
 
 - [x] **Step 1:** `npm run check` passes.
 - [x] **Step 2:** The backend tests pass on Postgres 17 (`docs/STATUS.md` has the commands). It needs Docker.
-- [ ] **Step 3:** Review the branch against `docs/REVIEW.md`, and fix what's found.
-- [ ] **Step 4:** Update `docs/STATUS.md`: this change, its to-do line and the `prepare` section, which still says "not merged yet". Then follow `docs/IMPROVE.md`.
+- [x] **Step 3:** Review the branch against `docs/REVIEW.md`, and fix what's found.
+- [x] **Step 4:** Update `docs/STATUS.md`: this change, its to-do line and the `prepare` section, which still says "not merged yet". Then follow `docs/IMPROVE.md`.
 - [ ] **Step 5: Deploy, with the user's approval.** The user takes a copy of the shared data first, because the version before this one can't start once the database has changed. Then merge, push and watch Render start. Check that an old record shows its dates without names, and that editing it names the person.
